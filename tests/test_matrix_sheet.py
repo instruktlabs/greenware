@@ -534,3 +534,32 @@ def test_a_part_moved_over_a_part_of_its_own_colour_is_not_caught(building):
         return out
 
     assert _caught(building, "right", moved) == []
+
+
+def test_one_partially_covered_pixel_does_not_swing_the_light_gain():
+    """A large part identical on both sides stays in the gain fit when one of its pixels drops to alpha 249,
+    instead of leaving two small brighter tabs to set the whole view's gain; a view that really is drawn
+    1.6 times as bright still fails at either alpha."""
+    ids = np.ones((128, 128), dtype=np.int32)
+    ids[8:24, 8:24] = 2
+    ids[8:24, 96:112] = 3
+    groups = {1: "body", 2: "left", 3: "right"}
+    reference = np.full((128, 128, 4), (108, 108, 108, 255), np.uint8)
+    engine = reference.copy()
+    reference[ids != 1, :3] = 50
+    engine[ids != 1, :3] = 80
+
+    for alpha in (255, 250, 249):
+        reference[64, 64, 3] = alpha
+        found = sheet.compare_view(engine, reference, ids, groups, engine="three")
+        body = found["parts"]["body"]
+        assert body["solid"] and body["opaque_pixels"] == body["sample_pixels"] - (alpha < 250)
+        assert found["light_gain"] == pytest.approx(0.995, abs=0.001)
+        assert sheet.view_faults("top", "three", found) == []
+
+    engine[ids == 1, :3] = 173  # the whole view really is about 1.6 times as bright
+    for alpha in (255, 249):
+        reference[64, 64, 3] = alpha
+        found = sheet.compare_view(engine, reference, ids, groups, engine="three")
+        assert any("draws the whole view 1.60 times as bright" in fault
+                   for fault in sheet.view_faults("top", "three", found))
