@@ -1197,7 +1197,7 @@ def _api_entries() -> list[dict[str, Any]]:
                 "cameras": "the cameras file an earlier picture wrote draws the same views again. With follow (the "
                            "default) a view aimed at a named thing looks at it where it is now, so it survives an "
                            "edit; without, every saved camera is drawn exactly",
-                "pose": "Draws the authored rest pose unless given pose={'jib': 35}: degrees for a hinge, metres for "
+                "views_pose": "Draws the authored rest pose unless given pose={'jib': 35}: degrees for a hinge, metres for "
                         "a slide, by moving part, inside its limits. Try both ends of each joint for clashes.",
                 "result": "the picture's path (and the image over MCP), the cameras file, each view's resolved camera, "
                           "label and rectangle on the sheet, the device, sheet_size and image_tokens_estimate",
