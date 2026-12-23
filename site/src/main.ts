@@ -30,7 +30,7 @@ const hosted: Page[] = [{
   source: '/code/saltline/',
   cover: '/stills/saltline-1600.webp', srcset: '/stills/saltline-800.webp 800w, /stills/saltline-1600.webp 1600w',
 }, ...(__STUDIES__ ? [{
-  key: 'dove', title: 'Dove Wash', type: 'Desert road', action: 'Ride', alt: 'A concrete culvert under a sandstone bank with Joshua trees',
+  key: 'dove', title: 'Dove Wash', type: 'Desert road', action: 'Ride', alt: 'A concrete culvert beside a red dirt bank with Joshua trees',
   caption: 'Ride across the steel truss or explore the wash on foot.', license: 'CC0-1.0 art · Apache-2.0 code',
   source: '/code/dove/', cover: '/stills/dove-1600.webp', srcset: '/stills/dove-800.webp 800w, /stills/dove-1600.webp 1600w',
 }] : [])]
