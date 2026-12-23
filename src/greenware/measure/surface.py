@@ -78,8 +78,9 @@ class Surface:
         triangles = indices.reshape(-1, 3)
         start = triangles.ravel()
         end = np.roll(triangles, -1, axis=1).ravel()
-        edges = np.stack((np.minimum(start, end), np.maximum(start, end)), axis=1)
-        _, edge, counts = np.unique(edges, axis=0, return_inverse=True, return_counts=True)
+        lo_e = np.minimum(start, end).astype(np.int64)
+        hi_e = np.maximum(start, end).astype(np.int64)
+        _, edge, counts = np.unique((lo_e << 32) | hi_e, return_inverse=True, return_counts=True)
         balance = np.bincount(edge.ravel(), weights=np.sign(end - start))
         normals = np.cross(self.faces[:, 1] - self.faces[:, 0], self.faces[:, 2] - self.faces[:, 0])
         degenerate = int(np.count_nonzero(~normals.any(axis=1)))
@@ -269,9 +270,6 @@ class _Grid:
     def __init__(self, lo: np.ndarray, hi: np.ndarray):
         self.lo = [np.ascontiguousarray(lo[:, i]) for i in range(3)]
         self.hi = [np.ascontiguousarray(hi[:, i]) for i in range(3)]
-        # Along Y and Z: a's (lo, -hi) and b's (-hi, lo). Their sum is <= 0 throughout where the boxes meet.
-        self.box = np.ascontiguousarray(np.concatenate([lo[:, 1:], -hi[:, 1:]], axis=1))
-        self.flip = np.ascontiguousarray(np.concatenate([-hi[:, 1:], lo[:, 1:]], axis=1))
         origin = lo.min(axis=0)
         size = (hi - lo).max(axis=1)
         whole = float((hi.max(axis=0) - origin).max())
@@ -309,8 +307,10 @@ class _Grid:
             self.tables.append((tri[order].astype(np.int32), code[order], tri[found].astype(np.int32), code[found],
                                 start[found].astype(np.int32), count[found].astype(np.int32)))
 
-    def pairs(self):
+    def pairs(self, first: int = 0):
         """Each pair of triangles whose boxes meet, once, in slices of bounded size."""
+        lo0, lo1, lo2 = self.lo
+        hi0, hi1, hi2 = self.hi
         for held, held_code, ask, ask_code, start, count in self.tables:
             ends = np.cumsum(count, dtype=np.int64)
             cut = 0
@@ -324,12 +324,22 @@ class _Grid:
                 # the one cell where, along no axis, both triangles reach it from the cell before.
                 keep = (ask_code[which] & held_code[slot]) == 0
                 a, b = ask[which[keep]], held[slot[keep]]
+                if first:
+                    cross = (a < first) != (b < first)
+                    a, b = a[cross], b[cross]
+                if not len(a):
+                    cut = stop
+                    continue
                 # The boxes meet when, along every axis, each one's low end is at or below the other's high end.
-                # Along X first, which sheds most pairs, then the other two at once.
-                keep = (self.lo[0][a] <= self.hi[0][b]) & (self.lo[0][b] <= self.hi[0][a])
+                keep = (lo0[a] <= hi0[b]) & (lo0[b] <= hi0[a])
                 a, b = a[keep], b[keep]
-                keep = (self.box[a] + self.flip[b]).max(axis=1) <= 0
-                yield a[keep], b[keep]
+                if len(a):
+                    keep = (lo1[a] <= hi1[b]) & (lo1[b] <= hi1[a])
+                    a, b = a[keep], b[keep]
+                if len(a):
+                    keep = (lo2[a] <= hi2[b]) & (lo2[b] <= hi2[a])
+                    a, b = a[keep], b[keep]
+                yield a, b
                 cut = stop
 
 
@@ -397,7 +407,7 @@ def crossing_pairs(faces: np.ndarray, first: int = 0):
     corner = np.ascontiguousarray(faces[:, 0])
 
     def slices():
-        for a, b in grid.pairs():
+        for a, b in (grid.pairs(first) if first else grid.pairs()):
             if first:
                 a, b = np.minimum(a, b), np.maximum(a, b)
                 keep = (a < first) & (b >= first)

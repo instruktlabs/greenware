@@ -3,6 +3,7 @@ from __future__ import annotations
 
 import importlib.util
 import json
+import os
 import sys
 import traceback
 from pathlib import Path
@@ -17,7 +18,38 @@ def main(program: str, params_file: str, out: str) -> int:
         return _run(path, params_file, out, observed, set(sys.modules))
 
 
-def _run(path: Path, params_file: str, out: str, observed: dict[str, str], previously_loaded: set[str]) -> int:
+def standby() -> int:
+    """Pre-import Greenware's core authoring modules in a fresh disposable process, then run exactly one program
+    received as a JSON line on stdin and exit. Keeps full one-process-per-program isolation while overlapping
+    Python/NumPy/Pydantic startup with the parent's work."""
+    from greenware.run.recipe import observe_local_sources
+
+    previously_loaded = set(sys.modules)
+    # Pre-load the modules that every Asset/Scene program imports anyway, after capturing previously_loaded
+    # so imported_inputs() reports the exact same external set as a cold child.
+    import greenware.author.asset  # noqa: F401
+    import greenware.author.scene  # noqa: F401
+    import greenware.declare  # noqa: F401
+    import greenware.errors  # noqa: F401
+
+    line = sys.stdin.readline()
+    if not line:
+        return 0
+    job = json.loads(line)
+    base_cwd = os.getcwd()
+    cwd = job["cwd"]
+    os.chdir(cwd)
+    if sys.path and sys.path[0] in ("", base_cwd):
+        sys.path[0] = cwd
+    else:
+        sys.path.insert(0, cwd)
+    path = Path(job["program"])
+    with observe_local_sources(path) as observed:
+        return _run(path, job["given"], job["out"], observed, previously_loaded)
+
+
+def _run(path: Path, params_file: str, out: str, observed: dict[str, str], previously_loaded: set[str],
+         baseline_external: list[str] = ()) -> int:
     try:
         spec = importlib.util.spec_from_file_location("greenware_program", path)
         module = importlib.util.module_from_spec(spec)
@@ -77,11 +109,12 @@ def _run(path: Path, params_file: str, out: str, observed: dict[str, str], previ
         else:
             return _fail(out, "NOT_AN_ASSET", "build(p) did not return an Asset", "return the Asset you made")
         if later is None:
-            record["_modules"], record["_external"] = imported_inputs(path, previously_loaded)
+            record["_modules"], ext = imported_inputs(path, previously_loaded)
+            record["_external"] = sorted({*baseline_external, *ext})
         else:
             more, outside = imported_inputs(path, later)
             record["_modules"] = sorted({*modules, *more})
-            record["_external"] = sorted({*external, *outside})
+            record["_external"] = sorted({*baseline_external, *external, *outside})
         if outside := outside_modules(record["_external"]):
             record["_outside"] = outside
         record["_observed"] = observed
@@ -116,5 +149,97 @@ def _fail(out: str, code: str, message: str, next: str) -> int:
     return 1
 
 
+def reuse_loop() -> int:
+    """Persistent child-process runner for test suites (opt-in via GREENWARE_TEST_REUSE_CHILD=1).
+
+    Runs programs one at a time in an isolated child process with PYTHONHASHSEED=0. Pure-Python local
+    modules added by a program are unloaded between jobs; if a program imports any non-stdlib third-party
+    or extension module beyond the baseline, or alters sys.meta_path, the worker exits cleanly after that
+    job so the parent starts a fresh worker with zero stale module state.
+    """
+    import importlib
+    from greenware.run.recipe import observe_local_sources
+
+    previously_loaded = set(sys.modules)
+    import greenware.author.asset  # noqa: F401
+    import greenware.author.scene  # noqa: F401
+    import greenware.declare  # noqa: F401
+    import greenware.errors  # noqa: F401
+
+    warm_modules = set(sys.modules)
+    # Pre-compute the constant external top-level modules loaded by the warm baseline once, so each job only
+    # scans the handful of modules added by that program instead of calling Path.resolve() on 200+ numpy/pydantic files.
+    from greenware.run.recipe import imported_inputs
+
+    _, baseline_external = imported_inputs(Path(__file__), previously_loaded)
+    base_sys_path = list(sys.path)
+    base_meta_path = list(sys.meta_path)
+    base_env = dict(os.environ)
+    base_cwd = os.getcwd()
+    replaces_head = bool(base_sys_path) and base_sys_path[0] in ("", base_cwd)
+    # Communicate results over a dedicated copy of stdout, and redirect OS fd 1 to devnull so neither
+    # Python print() nor C-level writes to fd 1 can corrupt the JSON protocol stream.
+    proto_out = os.fdopen(os.dup(1), "w", encoding="utf-8", buffering=1)
+    devnull = open(os.devnull, "w", encoding="utf-8")
+    os.dup2(devnull.fileno(), 1)
+    sys.stdout = devnull
+    try:
+        while True:
+            line = sys.stdin.readline()
+            if not line:
+                return 0
+            job = json.loads(line)
+            cwd = job["cwd"]
+            os.chdir(cwd)
+            sys.path[:] = ([cwd, *base_sys_path[1:]] if replaces_head else [cwd, *base_sys_path])
+            path = Path(job["program"])
+            with observe_local_sources(path) as observed:
+                code = _run(path, job["given"], job["out"], observed, warm_modules, baseline_external)
+            sys.stdout = devnull
+            os.chdir(base_cwd)
+            sys.path[:] = base_sys_path
+            added = set(sys.modules) - warm_modules
+            dirty = (
+                sys.meta_path != base_meta_path
+                or dict(os.environ) != base_env
+                or not (warm_modules <= set(sys.modules))
+            )
+            if not dirty:
+                program_dir = path.parent.resolve()
+                for name in added:
+                    top = name.partition(".")[0]
+                    if top in ("greenware_program", "greenware") or top in sys.stdlib_module_names:
+                        continue
+                    mod = sys.modules.get(name)
+                    origin = getattr(mod, "__file__", None) if mod is not None else None
+                    if not isinstance(origin, str) or not origin.endswith(".py"):
+                        dirty = True
+                        break
+                    try:
+                        if not Path(origin).resolve().is_relative_to(program_dir):
+                            dirty = True
+                            break
+                    except OSError:
+                        dirty = True
+                        break
+            if not dirty:
+                for name in added:
+                    if not name.startswith("greenware.") and name != "greenware" and name.partition(".")[0] not in sys.stdlib_module_names:
+                        sys.modules.pop(name, None)
+                sys.modules.pop("greenware_program", None)
+                importlib.invalidate_caches()
+            proto_out.write(json.dumps({"code": code, "exit": dirty}) + "\n")
+            proto_out.flush()
+            if dirty:
+                return 0
+    finally:
+        devnull.close()
+        proto_out.close()
+
+
 if __name__ == "__main__":
+    if sys.argv[1:] == ["--standby"]:
+        sys.exit(standby())
+    if sys.argv[1:] == ["--reuse"]:
+        sys.exit(reuse_loop())
     sys.exit(main(*sys.argv[1:4]))

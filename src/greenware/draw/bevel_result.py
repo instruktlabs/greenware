@@ -19,7 +19,7 @@ from functools import cached_property
 
 import numpy as np
 
-from greenware.draw.bevel import SHARP, TIP, _after, _Bevel, _ends, _too_wide, segments_at
+from greenware.draw.bevel import SHARP, TIP, _after, _Bevel, _ends, _too_wide, _turn3, segments_at
 from greenware.draw.mesh import Mesh
 from greenware.draw.solids import OPS, _signed_volume
 from greenware.errors import Fault
@@ -45,8 +45,7 @@ class _Plan(_Bevel):
     def _sector(self, v: int, edges: list[int], ways: list[np.ndarray], lone: bool) -> list[int]:
         """A round face's own edge is no place to move the corner along where it runs almost beside the edge to be
         cut. And where one edge ends, the bevel needs a sharp edge within reach of either side to stop at."""
-        upto = np.cumsum([math.atan2(float(np.linalg.norm(np.cross(a, b))), float(a @ b))
-                          for a, b in zip(ways, ways[1:])])
+        upto = np.cumsum([_turn3(a, b) for a, b in zip(ways, ways[1:])])
         for turn, h in zip(upto, edges[1:-1]):
             if self.smooth[h] and min(turn, upto[-1] - turn) < BESIDE:
                 self.dot[h] = 1.0

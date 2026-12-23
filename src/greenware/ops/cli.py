@@ -532,65 +532,120 @@ def _unreadable(e, tokens: list[str]):
     return GreenwareError("BAD_ARGUMENT", " ".join(str(e).split()), f"{help_for} shows what the command line takes")
 
 
-def app():
+def _extra_commands():
+    from greenware.examples.cli import examples
+    from greenware.ops.doctor import doctor
+    from greenware.ops.mesh_view import mesh_view
+    from greenware.ops.permissions import packages, trust
+    from greenware.ops.table import Op
+    from greenware.ops.targets import targets
+    from greenware.workspace import maintain, stamp
+
+    return {
+        "targets": Op("targets", targets),
+        "trust": Op("trust", trust),
+        "packages": Op("packages", packages),
+        "doctor": Op("doctor", doctor, mcp=False),
+        "mesh-view": Op("mesh-view", mesh_view, mcp=False),
+        "workspace": Op("workspace", maintain),
+        "stamp": Op("stamp", stamp),
+        "examples": Op("examples", examples, mcp=False),
+    }
+
+
+def _new_app():
     from cyclopts import App
 
     from greenware import __version__
+
+    return App(name="greenware", version=__version__, result_action="return_value",
+               help="Author 3D assets as code. Use examples for editable projects, discover for the SDK guide, "
+                    "importers --all-helpers for local project helpers "
+                    "and mcp to connect an agent.\n\n"
+                    "Greenware is open source. See https://github.com/instruktlabs/greenware "
+                    "for source and CONTRIBUTING.md or https://github.com/instruktlabs/greenware/issues for bugs.")
+
+
+def _mcp_command(*, workspace: str | None = None, everything: bool = False, collection: bool = False) -> int:
+    """Serve the operations over MCP, on standard input and output: those for the workspace's targets.
+
+    Args:
+        workspace: the folder to work in; the operations' paths are relative to it.
+        everything: list every operation, whatever the workspace's targets.
+        collection: include tools that store or retrieve a reviewed revision.
+    """
+    import os
+
+    from greenware.ops.mcp import server
+
+    if workspace:
+        os.chdir(workspace)
+    # Starting the server must print no third-party banner and make no network request. fastmcp's banner is
+    # what looks for a newer fastmcp on PyPI, so leaving it out also stops that request; the update check is
+    # switched off as well. A value the owner has set in the environment still wins.
+    if "FASTMCP_CHECK_FOR_UPDATES" not in os.environ:
+        import fastmcp
+
+        fastmcp.settings.check_for_updates = "off"
+    instance = server(everything, collection=True) if collection else server(everything)
+    instance.run(show_banner=None if "FASTMCP_SHOW_SERVER_BANNER" in os.environ else False)
+    return 0
+
+
+_mcp_command.__name__ = "mcp"
+
+
+def app():
     from greenware.ops.table import load_all
 
-    a = App(name="greenware", version=__version__, result_action="return_value",
-            help="Author 3D assets as code. Use examples for editable projects, discover for the SDK guide, "
-                 "importers --all-helpers for local project helpers "
-                 "and mcp to connect an agent.\n\n"
-                 "Greenware is open source. See https://github.com/instruktlabs/greenware "
-                 "for source and CONTRIBUTING.md or https://github.com/instruktlabs/greenware/issues for bugs.")
+    a = _new_app()
     for op in load_all(collection=True).values():
         a.command(_command(op), name=op.name)
+    for name, op in _extra_commands().items():
+        a.command(_command(op), name=name)
+    a.command(_mcp_command, name="mcp")
+    return a
 
-    from greenware.ops.table import Op
-    from greenware.ops.targets import targets
 
-    # The owner's own command, beside the operations: an agent is not offered it.
-    a.command(_command(Op("targets", targets)), name="targets")
-    from greenware.ops.permissions import packages, trust
-    a.command(_command(Op("trust", trust)), name="trust")
-    a.command(_command(Op("packages", packages)), name="packages")
-    from greenware.workspace import maintain, stamp
-    from greenware.ops.doctor import doctor
-    a.command(_command(Op("doctor", doctor, mcp=False)), name="doctor")
-    from greenware.ops.mesh_view import mesh_view
-    a.command(_command(Op("mesh-view", mesh_view, mcp=False)), name="mesh-view")
-    a.command(_command(Op("workspace", maintain)), name="workspace")
-    a.command(_command(Op("stamp", stamp)), name="stamp")
-    from greenware.examples.cli import examples
-    a.command(_command(Op("examples", examples, mcp=False)), name="examples")
+_DEFAULT_APP = app
+_CACHED_APP = None
+_SINGLE_APPS: dict[str, object] = {}
 
-    @a.command(name="mcp")
-    def mcp(*, workspace: str | None = None, everything: bool = False, collection: bool = False) -> int:
-        """Serve the operations over MCP, on standard input and output: those for the workspace's targets.
 
-        Args:
-            workspace: the folder to work in; the operations' paths are relative to it.
-            everything: list every operation, whatever the workspace's targets.
-            collection: include tools that store or retrieve a reviewed revision.
-        """
-        import os
+def _cached_app():
+    global _CACHED_APP
+    if app is not _DEFAULT_APP:
+        return app()
+    if _CACHED_APP is None:
+        _CACHED_APP = app()
+    return _CACHED_APP
 
-        from greenware.ops.mcp import server
 
-        if workspace:
-            os.chdir(workspace)
-        # Starting the server must print no third-party banner and make no network request. fastmcp's banner is
-        # what looks for a newer fastmcp on PyPI, so leaving it out also stops that request; the update check is
-        # switched off as well. A value the owner has set in the environment still wins.
-        if "FASTMCP_CHECK_FOR_UPDATES" not in os.environ:
-            import fastmcp
+def _app_for(tokens: list[str]):
+    """Build and cache only the requested subcommand's Cyclopts app so cold CLI calls skip registering all 26."""
+    if app is not _DEFAULT_APP:
+        return app()
+    if not tokens or tokens[0].startswith("-"):
+        return _cached_app()
+    name = tokens[0]
+    cached = _SINGLE_APPS.get(name)
+    if cached is not None:
+        return cached
+    if _CACHED_APP is not None:
+        return _CACHED_APP
+    if name == "mcp":
+        a = _new_app()
+        a.command(_mcp_command, name="mcp")
+        _SINGLE_APPS[name] = a
+        return a
+    from greenware.ops.table import load_all
 
-            fastmcp.settings.check_for_updates = "off"
-        instance = server(everything, collection=True) if collection else server(everything)
-        instance.run(show_banner=None if "FASTMCP_SHOW_SERVER_BANNER" in os.environ else False)
-        return 0
-
+    op = load_all(collection=True).get(name) or _extra_commands().get(name)
+    if op is None:
+        return _cached_app()
+    a = _new_app()
+    a.command(_command(op), name=name)
+    _SINGLE_APPS[name] = a
     return a
 
 
@@ -616,7 +671,7 @@ def main(argv: list[str] | None = None) -> int:
     try:
         # Cyclopts would print its own boxed text and exit: a command line it cannot read is refused here as every
         # other mistake is, with a code, a message and a next step, and as JSON when --json was asked for.
-        code = app()(tokens, exit_on_error=False, print_error=False)
+        code = _app_for(tokens)(tokens, exit_on_error=False, print_error=False)
     except CycloptsError as e:
         return _refused(_unreadable(e, tokens), "--json" in tokens)
     return code if isinstance(code, int) else 0

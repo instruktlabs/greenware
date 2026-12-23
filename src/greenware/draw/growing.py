@@ -6,7 +6,6 @@ bend droops. Frames along the curve keep X fixed: (X, Y, T) with X x Y = T.
 """
 from __future__ import annotations
 
-import json
 import math
 from functools import lru_cache
 
@@ -23,17 +22,37 @@ def curve(length: float, bend: float, s: np.ndarray):
     """Points and frames at arc lengths `s`: positions (n, 3) and frames (n, 3, 3), columns X, Y, T."""
     theta = math.radians(bend)
     n = len(s)
+    if n == 1:
+        s0 = float(s[0])
+        if abs(theta) < 1e-9:
+            pos = np.array([[0.0, 0.0, s0]], dtype=np.float64)
+            sp, cp = 0.0, 1.0
+        else:
+            r = length / theta
+            phi0 = theta * s0 / length
+            cp, sp = math.cos(phi0), math.sin(phi0)
+            pos = np.array([[0.0, -r * (1.0 - cp), r * sp]], dtype=np.float64)
+        frames = np.array([[[1.0, 0.0, 0.0], [0.0, cp, -sp], [0.0, sp, cp]]], dtype=np.float64)
+        return pos, frames
+    pos = np.zeros((n, 3), dtype=np.float64)
     if abs(theta) < 1e-9:
-        pos = np.column_stack([np.zeros(n), np.zeros(n), s])
-        phi = np.zeros(n)
+        pos[:, 2] = s
+        cp = np.ones(n, dtype=np.float64)
+        sp = np.zeros(n, dtype=np.float64)
     else:
         r = length / theta
         phi = theta * s / length
-        pos = np.column_stack([np.zeros(n), -r * (1 - np.cos(phi)), r * np.sin(phi)])
-    t = np.column_stack([np.zeros(n), -np.sin(phi), np.cos(phi)])
-    x = np.tile([1.0, 0.0, 0.0], (n, 1))
-    y = np.cross(t, x)
-    return pos, np.stack([x, y, t], axis=2)
+        cp = np.cos(phi)
+        sp = np.sin(phi)
+        pos[:, 1] = -r * (1.0 - cp)
+        pos[:, 2] = r * sp
+    frames = np.zeros((n, 3, 3), dtype=np.float64)
+    frames[:, 0, 0] = 1.0
+    frames[:, 1, 1] = cp
+    frames[:, 2, 1] = sp
+    frames[:, 1, 2] = -sp
+    frames[:, 2, 2] = cp
+    return pos, frames
 
 
 def _segments(bend: float) -> int:
@@ -182,20 +201,53 @@ GROWING = ("ribbon", "stem", "tube")
 KIND_OF = {"stem": 1, "tube": 1, "ribbon": 2}
 
 
+def _freeze(v):
+    if isinstance(v, bool):
+        return ("b", v)
+    if isinstance(v, (int, float)):
+        return float(v)
+    if isinstance(v, (list, tuple)):
+        return tuple(_freeze(x) for x in v)
+    if isinstance(v, dict):
+        return tuple((k, _freeze(val)) for k, val in sorted(v.items()))
+    return v
+
+
+def _unfreeze(v):
+    if isinstance(v, tuple):
+        if len(v) == 2 and v[0] == "b" and isinstance(v[1], bool):
+            return v[1]
+        return [_unfreeze(x) for x in v]
+    return v
+
+
+def _params_key(params: dict) -> tuple:
+    """Fast hashable key for growing shape params (no JSON round-trip in hot loops)."""
+    return tuple((k, _freeze(params[k])) for k in sorted(params))
+
+
+@lru_cache(maxsize=1024)
+def _spine_table(kind: str, params_key: tuple, level: int = 0) -> tuple[np.ndarray, np.ndarray]:
+    params = {k: _unfreeze(v) for k, v in params_key}
+    v = stations(kind, params, level)
+    length = float(params["length"])
+    pos, _ = curve(length, float(params.get("bend", 0.0)), v * length)
+    return v, pos
+
+
 def spine(kind: str, params: dict, t: float, level: int = 0) -> np.ndarray:
     """The point `t` of the way along a growing shape as `level` draws it: on its curve at a station, and on
     the straight line between the two stations either side of it."""
-    v = stations(kind, params, level)
-    pos, _ = curve(float(params["length"]), float(params.get("bend", 0.0)), v * float(params["length"]))
+    v, pos = _spine_table(kind, _params_key(params), level)
     i = min(int(np.searchsorted(v, t, side="right")) - 1, len(v) - 2)
     f = (t - v[i]) / (v[i + 1] - v[i])
     return pos[i] + f * (pos[i + 1] - pos[i])
 
 
-@lru_cache(maxsize=64)
-def _drawn_stalk(kind: str, params_json: str, level: int = 0):
+@lru_cache(maxsize=1024)
+def _drawn_stalk(kind: str, params_key: tuple, level: int = 0):
     """A stalk's triangles at `level` in its own frame, as (corner a, edge ab, edge ac), cached per shape."""
-    params = json.loads(params_json)
+    params = {k: _unfreeze(v) for k, v in params_key}
     mesh = draw_stem(params, level) if kind == "stem" else draw_tube(params, level)
     tri = mesh.positions.astype(np.float64)[mesh.indices.astype(np.int64)]
     return tri[:, 0], tri[:, 1] - tri[:, 0], tri[:, 2] - tri[:, 0]
@@ -204,16 +256,23 @@ def _drawn_stalk(kind: str, params_json: str, level: int = 0):
 def reach(kind: str, params: dict, origin: np.ndarray, direction: np.ndarray, level: int = 0) -> float | None:
     """How far a ray from `origin` (inside the stalk) along the unit `direction` goes before it leaves
     the stalk's sides as `level` draws them; None where it starts on the surface already, as at a pointed tip."""
-    a, ab, ac = _drawn_stalk(kind, json.dumps(params, sort_keys=True), level)
-    p = np.cross(direction, ac)
-    det = np.einsum("ij,ij->i", ab, p)
+    a, ab, ac = _drawn_stalk(kind, _params_key(params), level)
+    dx, dy, dz = float(direction[0]), float(direction[1]), float(direction[2])
+    px = dy * ac[:, 2] - dz * ac[:, 1]
+    py = dz * ac[:, 0] - dx * ac[:, 2]
+    pz = dx * ac[:, 1] - dy * ac[:, 0]
+    det = ab[:, 0] * px + ab[:, 1] * py + ab[:, 2] * pz
     usable = np.abs(det) > 1e-15  # a triangle edge-on to the ray, such as a cap, cannot be crossed
     inv = np.divide(1.0, det, out=np.zeros_like(det), where=usable)
-    s = origin - a
-    u = np.einsum("ij,ij->i", s, p) * inv
-    q = np.cross(s, ab)
-    w = (q @ direction) * inv
-    d = np.einsum("ij,ij->i", ac, q) * inv
+    sx = float(origin[0]) - a[:, 0]
+    sy = float(origin[1]) - a[:, 1]
+    sz = float(origin[2]) - a[:, 2]
+    u = (sx * px + sy * py + sz * pz) * inv
+    qx = sy * ab[:, 2] - sz * ab[:, 1]
+    qy = sz * ab[:, 0] - sx * ab[:, 2]
+    qz = sx * ab[:, 1] - sy * ab[:, 0]
+    w = (qx * dx + qy * dy + qz * dz) * inv
+    d = (ac[:, 0] * qx + ac[:, 1] * qy + ac[:, 2] * qz) * inv
     eps = 1e-9  # the ray often leaves through an edge or a corner: those count as hits
     hit = usable & (u >= -eps) & (w >= -eps) & (u + w <= 1 + eps) & (d > 1e-12)
     return float(d[hit].min()) if hit.any() else None

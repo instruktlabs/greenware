@@ -75,17 +75,24 @@ def imported_inputs(program: Path, previously_loaded: set[str]) -> tuple[list[st
     return sorted(sources), sorted(external)
 
 
+@lru_cache(maxsize=1)
+def _base_installed_roots() -> frozenset[Path]:
+    import site
+    import sysconfig
+
+    return frozenset(Path(p).resolve() for p in (sys.prefix, sys.base_prefix, *sysconfig.get_paths().values(),
+                                                 *site.getsitepackages(), site.getusersitepackages()) if p)
+
+
 def outside_modules(names) -> list[str]:
     """Which of these top-level modules are an author's own helpers, reached through sys.path from outside the
     program's folder. Left out: what a distribution provides, and any file in a folder packages are installed to.
     A package may load compiled pieces under names no distribution lists (SciPy does), and a locked program's
     packages are in a folder of their own."""
-    import site
-    import sysconfig
-
-    installed = {Path(p).resolve() for p in (sys.prefix, sys.base_prefix, *sysconfig.get_paths().values(),
-                                             *site.getsitepackages(), site.getusersitepackages()) if p}
-    installed |= {Path(p).resolve() for p in sys.path if p and any(Path(p).glob("*.dist-info"))}
+    base = _base_installed_roots()
+    extra = {Path(p).resolve() for p in sys.path if p and not any(Path(p).resolve().is_relative_to(b) for b in base)
+             and any(Path(p).glob("*.dist-info"))}
+    installed = base | extra if extra else base
     found = set()
     for name, module in sys.modules.copy().items():
         top = name.partition(".")[0]

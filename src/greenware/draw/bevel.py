@@ -115,10 +115,29 @@ def _ends(inner: dict, mesh: Mesh) -> np.ndarray:
 
 
 def _crosses(tri: np.ndarray) -> np.ndarray:
-    return np.cross(tri[:, 1] - tri[:, 0], tri[:, 2] - tri[:, 0])
+    u = tri[:, 1] - tri[:, 0]
+    v = tri[:, 2] - tri[:, 0]
+    return np.column_stack((
+        u[:, 1] * v[:, 2] - u[:, 2] * v[:, 1],
+        u[:, 2] * v[:, 0] - u[:, 0] * v[:, 2],
+        u[:, 0] * v[:, 1] - u[:, 1] * v[:, 0],
+    ))
+
+
+def _turn3(a: np.ndarray, b: np.ndarray) -> float:
+    ax, ay, az = float(a[0]), float(a[1]), float(a[2])
+    bx, by, bz = float(b[0]), float(b[1]), float(b[2])
+    cx = ay * bz - az * by
+    cy = az * bx - ax * bz
+    cz = ax * by - ay * bx
+    return math.atan2(math.sqrt(cx * cx + cy * cy + cz * cz), ax * bx + ay * by + az * bz)
 
 
 def _unit(v: np.ndarray) -> np.ndarray:
+    if v.ndim == 1:
+        x, y, z = float(v[0]), float(v[1]), float(v[2])
+        s = math.sqrt(x * x + y * y + z * z)
+        return v / s if s > 0.0 else v.copy()
     size = np.linalg.norm(v, axis=-1, keepdims=True)
     return v / np.where(size > 0, size, 1.0)
 
@@ -289,9 +308,7 @@ class _Bevel:
 
     def _sector(self, v: int, edges: list[int], ways: list[np.ndarray], lone: bool) -> list[int]:
         """Place one fan, from one chosen edge to the next. Returns its points."""
-        turns = []  # the angle each triangle spans at the corner
-        for a, b in zip(ways, ways[1:]):
-            turns.append(math.atan2(float(np.linalg.norm(np.cross(a, b))), float(a @ b)))
+        turns = [_turn3(a, b) for a, b in zip(ways, ways[1:])]  # the angle each triangle spans at the corner
         upto = [0.0]
         for turn in turns:
             upto.append(upto[-1] + turn)
@@ -475,10 +492,17 @@ class _Faces:
 
     def shares(self, t: int, place: np.ndarray) -> np.ndarray:
         """How much of each of triangle t's corners a place in its plane takes."""
-        a, b, c = self.plan.base[self.plan.faces[t]]
+        i0, i1, i2 = self.plan.faces[t]
+        base = self.plan.base
+        ax, ay, az = float(base[i0, 0]), float(base[i0, 1]), float(base[i0, 2])
+        bx, by, bz = float(base[i1, 0]) - ax, float(base[i1, 1]) - ay, float(base[i1, 2]) - az
+        cx, cy, cz = float(base[i2, 0]) - ax, float(base[i2, 1]) - ay, float(base[i2, 2]) - az
+        px, py, pz = float(place[0]) - ax, float(place[1]) - ay, float(place[2]) - az
         n = self.plan.cross[t]
-        v = float(np.cross(place - a, c - a) @ n) / float(n @ n)
-        w = float(np.cross(b - a, place - a) @ n) / float(n @ n)
+        nx, ny, nz = float(n[0]), float(n[1]), float(n[2])
+        nn = nx * nx + ny * ny + nz * nz
+        v = ((py * cz - pz * cy) * nx + (pz * cx - px * cz) * ny + (px * cy - py * cx) * nz) / nn
+        w = ((by * pz - bz * py) * nx + (bz * px - bx * pz) * ny + (bx * py - by * px) * nz) / nn
         return np.array([1.0 - v - w, v, w])
 
     def at(self, t: int, place: np.ndarray, *, inside: bool = False) -> np.ndarray:
@@ -520,7 +544,9 @@ class _Faces:
                             else self.vertex(p, plan.normal[h], self.on(h, p)))
         if points[0] == points[-1]:
             points.pop(), made.pop()
-        least = min(self.least, 1e-4 * float(np.linalg.norm(plan.cross[t])))
+        n = plan.cross[t]
+        nx, ny, nz = float(n[0]), float(n[1]), float(n[2])
+        least = min(self.least, 1e-4 * math.sqrt(nx * nx + ny * ny + nz * nz))
         done = len(self.triangles)
         for apex in range(len(points)):
             p, m = points[apex:] + points[:apex], made[apex:] + made[:apex]
@@ -533,7 +559,8 @@ class _Faces:
     def clipped(self, points: list[int], made: list[int], way: np.ndarray, least: float) -> bool:
         """A face with a corner that turns inward: no one corner sees all the others."""
         x = _unit(self.places[points[1]] - self.places[points[0]])
-        flat = np.round([[self.places[p] @ x, self.places[p] @ np.cross(way, x)] for p in points], DIGITS)
+        y = np.array([way[1] * x[2] - way[2] * x[1], way[2] * x[0] - way[0] * x[2], way[0] * x[1] - way[1] * x[0]])
+        flat = np.round([[self.places[p] @ x, self.places[p] @ y] for p in points], DIGITS)
         try:
             tris = _ear_clip(flat)
         except ValueError:

@@ -76,8 +76,55 @@ class Search:
         self.f0, owner = self.draw(self.plain, 0, with_owner=True)
         self.contributions(owner)
         self.base_strip = {}
+        from greenware.record.schema import FoldRecord, SimplifyRecord
+        thinned_ids = {pid for ids in self.grouped.values() for pid in ids}
+        parent_ids = {p.on for p in self.plain.parts if p.on is not None}
+        rules = self.plain.levels.rules if self.plain.levels else {}
+        self._can_split = (
+            not (thinned_ids & parent_ids)
+            and not self.plain.bones
+            and not self.plain.unwrap
+            and not any(isinstance(r, (SimplifyRecord, FoldRecord)) for r in rules.values())
+        )
+        self._static_cache: dict[int, tuple] = {}
 
     # Drawing and measuring.
+
+    def _draw_fast(self, record, level, current):
+        """Draw `level` during calibration search by reusing invariant non-thinned parts and transforms."""
+        from greenware.draw.merge import part_mesh, world_transforms
+        from greenware.levels.rules import block_leads, levels_of_bevels, present
+
+        cached = self._static_cache.get(level)
+        if cached is None:
+            worlds = world_transforms(self.plain, level)
+            hidden_groups = {g for state in self.plain.damage_states()[1:] for g in state.groups}
+            shown = present(self.plain, level)
+            proxies = set(block_leads(self.plain, level).values())
+            bevelled = levels_of_bevels(self.plain)
+            thin_set = set(self.thin)
+            static_parts = []
+            for p, world in zip(self.plain.parts, worlds):
+                if not shown[p.id] or p.group in hidden_groups or p.group in thin_set:
+                    continue
+                local, _ = part_mesh(self.plain, p, level, worlds, binary=self.binary,
+                                     proxies=proxies, bevelled=bevelled)
+                mesh = local.transformed(world)
+                static_parts.append(mesh.positions[mesh.indices.reshape(-1, 3)])
+            static_faces = np.concatenate(static_parts) if static_parts else np.zeros((0, 3, 3))
+            cached = (worlds, static_faces, hidden_groups, shown, proxies, bevelled)
+            self._static_cache[level] = cached
+        worlds, static_faces, hidden_groups, shown, proxies, bevelled = cached
+        faces = [static_faces] if len(static_faces) else []
+        for pid in sorted(current):
+            p = record.parts[pid]
+            if p.group in hidden_groups or (p.on is not None and not shown[p.on]):
+                continue
+            local, _ = part_mesh(record, p, level, worlds, binary=self.binary,
+                                 proxies=proxies, bevelled=bevelled)
+            mesh = local.transformed(worlds[pid])
+            faces.append(mesh.positions[mesh.indices.reshape(-1, 3)])
+        return np.concatenate(faces) if faces else np.zeros((0, 3, 3))
 
     def draw(self, record, level, with_owner=False):
         from greenware.draw.merge import draw_level
@@ -178,7 +225,8 @@ class Search:
         current, best = dict(start), None
         stale = 0
         for _ in range(ROUNDS):
-            faces = self.draw(self.with_widths([*widths, current]), level)
+            rec = self.with_widths([*widths, current])
+            faces = self._draw_fast(rec, level, current) if self._can_split else self.draw(rec, level)
             worst, _, ref, value, change = self.worst(*self.grid(faces))
             if best is None or worst < best[0]:
                 best, stale = (worst, dict(current)), 0

@@ -104,7 +104,8 @@ def test_every_operation_has_a_case():
 
 
 @pytest.mark.parametrize("op", sorted(CASES))
-def test_the_three_routes_agree(workspace, request, op):
+def test_the_three_routes_agree(workspace, request, monkeypatch, op):
+    monkeypatch.setenv("GREENWARE_CLI_SUBPROCESS", "1")
     CASES[op](request)
 
 

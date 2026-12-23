@@ -108,11 +108,35 @@ if (Test-Path $testSet) {
     $out = Join-Path $Root 'out/check'
     if (Test-Path $out) { Remove-Item -Recurse -Force $out }
     New-Item -ItemType Directory -Force $out | Out-Null
-    $built = $true
-    foreach ($p in $programs) {
-        & $py -m greenware build --program $p.FullName --out $out --json | Out-Null
-        if ($LASTEXITCODE -ne 0) { $built = $false; Write-Host "build failed: $($p.Name)" -ForegroundColor Red }
-    }
+    $progArgs = @($programs | ForEach-Object { $_.FullName })
+    $buildBatch = @'
+import os, subprocess, sys
+out = sys.argv[1]
+programs = sys.argv[2:]
+workers = min(len(programs), 8)
+worker_code = (
+    "import sys, greenware\n"
+    "out = sys.argv[1]\n"
+    "rc = 0\n"
+    "for p in sys.argv[2:]:\n"
+    "    try:\n"
+    "        greenware.build(program=p, out=out, pictures=False)\n"
+    "    except Exception as exc:\n"
+    "        print(f'build failed: {p}: {exc}', file=sys.stderr)\n"
+    "        rc = 1\n"
+    "sys.exit(rc)\n"
+)
+env = {**os.environ, "GREENWARE_TEST_REUSE_CHILD": "1"}
+chunks = [programs[i::workers] for i in range(workers)]
+procs = [subprocess.Popen([sys.executable, "-c", worker_code, out, *c], env=env) for c in chunks if c]
+rc = 0
+for proc in procs:
+    if proc.wait() != 0:
+        rc = 1
+sys.exit(rc)
+'@
+    & $py -c $buildBatch $out @progArgs
+    $built = ($LASTEXITCODE -eq 0)
     $glbs = Get-ChildItem $out -Recurse -Filter '*.glb'
     $validator = Join-Path $Root 'tools/validate-gltf.mjs'
     if (-not $built) { Add-Result 'validator' $false 'a test program failed to build' }
