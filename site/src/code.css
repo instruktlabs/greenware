@@ -8,6 +8,8 @@
 
 .code-hero,.project-hero{display:grid;grid-template-columns:minmax(0,1.15fr) minmax(0,.85fr);gap:clamp(24px,4vw,64px);align-items:center;padding:clamp(22px,2.8vw,48px) 0 clamp(32px,3.6vw,64px)}
 .project-hero{grid-template-columns:minmax(0,1fr) minmax(0,1.02fr)}
+/* Dove Wash's culvert sits right of centre. */
+.project-hero img[src*="/dove-"]{object-position:76% 50%}
 .code-hero h1,.project-hero h1{font-size:clamp(2.55rem,5.2vw,5.4rem);line-height:.99;margin:.3em 0 .28em}
 .lead{font-size:clamp(1.02rem,1.32vw,1.42rem);line-height:1.54;letter-spacing:-.018em;color:#374239;max-width:44ch;margin-bottom:1.35rem}
 

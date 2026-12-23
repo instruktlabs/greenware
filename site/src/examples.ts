@@ -49,11 +49,11 @@ function browse() {
     : elsewhere ? `No ${mode} matches. <a href="#${other}s">Show ${count(elsewhere,other)}</a>`
     : 'No matches. Try a plainer word, or All workshops.'
   cards.classList.toggle('assets',mode==='asset')
-  cards.innerHTML=results.map(r=>{
+  cards.innerHTML=results.map((r,place)=>{
     const key=showcases[r.id]
     const poster=key && !pages.includes(key)?'/stills/'+key+'-800.webp':media[r.id].poster
     return `<article><a href="${key?play(key):href(r)}">
-      <img src="${safe(poster)}" loading="lazy" alt="">
+      <img src="${safe(poster)}" loading="${place<6?'eager':'lazy'}" alt="">
       <span>${key?subject[key]:r.tags.includes('fan-art')?'Fan art · Not CC0':safe(named[workshop(r)]||title(workshop(r)))}</span><strong>${safe(r.title)}</strong></a>
       ${mode==='scene'?`<p>${safe(r.description)}</p>`:''}
       ${key?`<div><a href="${play(key)}">Open scene ↗</a><a href="${href(r)}">Inspect setting &amp; code</a></div>`:''}</article>`
