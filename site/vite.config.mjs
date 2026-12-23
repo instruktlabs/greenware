@@ -37,6 +37,7 @@ const covers = [
   'tides-800', 'tides-1600', 'tides-2304', 'aurelian-800', 'aurelian-1600',
   ...(mode.figure ? ['bane-800', 'bane-1600'] : []),
   'clock-960', 'pump-960', 'gate-960', 'port-960', 'saltline-800', 'saltline-1600',
+  'dove-800', 'dove-1600',
 ]
 
 function collectEntryCss(bundle, entryChunk) {

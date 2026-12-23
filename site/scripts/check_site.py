@@ -374,7 +374,7 @@ def check(browser, url, out, mobile):
         assert find('.os-card').count()==3
         row("docs")
         snap("29-docs")
-        for slug in ("", "aurelian", "berth", "gallery", "pumpvault"):
+        for slug in ("", "aurelian", "berth", "gallery", "pumpvault", "saltline", "dove"):
             route = "/code/" + (slug + "/" if slug else "")
             page.goto(url + route, wait_until="networkidle")
             page.evaluate("document.fonts.ready")
@@ -383,7 +383,10 @@ def check(browser, url, out, mobile):
                 workshop = SITE.parent / 'examples' / slug
                 files = find('.part').evaluate_all("els => els.map(el => [el.querySelector('strong').textContent, el.querySelector('code').textContent])")
                 expected = json.loads((workshop.parent/'index.json').read_text())['workshops'][slug]
-                assert sorted(name for name,_ in files)==sorted(f for f in expected if f.endswith('.py'))
+                # Saltline prints most of its programs and links the longest.
+                linked = find('.part-links dt').all_text_contents()
+                assert bool(linked) == (slug == 'saltline')
+                assert sorted([name for name,_ in files] + linked)==sorted(f for f in expected if f.endswith('.py'))
                 for name,text in files:
                     assert text==(workshop/name).read_text(encoding="utf-8"),name
                 if slug=='gallery':

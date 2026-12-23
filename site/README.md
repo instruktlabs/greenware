@@ -49,11 +49,14 @@ npm run preview
 Open the loopback URL printed by Vite. Only `build/` is a distribution. A production
 build reads the selected names and digests from `src/data/*.model.json` and includes
 only the selected media, plus the static code gallery (`/code/` and project walkthroughs
-for `aurelian`, `berth`, `gallery` and `pumpvault`), `404.html`, `sitemap.xml`,
+for `aurelian`, `berth`, `gallery`, `pumpvault`, `saltline` and `dove`), `404.html`, `sitemap.xml`,
 `robots.txt`, `/llms.txt`, `/examples-index.v1.json` and plain Markdown mirrors
 (`/code.md`, `/code/<slug>.md`). The developer and agent guide lives at `/docs/` and
 `/docs.md`. Each walkthrough's `#parts` section includes complete expandable Python
-files, with file links in the JSON index. The Pump Vault covers the environment only.
+files, with file links in the JSON index. When a workshop holds more than 224 KB of
+source, its longest files are linked on GitHub instead. A file that an excerpt quotes is
+always printed. The Dove Wash links to its ride and gallery entry need
+`GREENWARE_SITE_WORKSHOPS=1`. The Pump Vault covers the environment only.
 The build checks every file against both the workshop index and the explicit list in
 `scripts/excerpts.mjs`. Annotated excerpts also have line-range drift checks.
 

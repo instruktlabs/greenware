@@ -1,6 +1,7 @@
 // Unit and static-generation tests for variant flags, allowlisted excerpt extraction,
 // drift detection, Python syntax highlighting, SEO metadata, licensing and no-JS usability.
 import assert from 'node:assert/strict'
+import { execFileSync } from 'node:child_process'
 import { readFileSync } from 'node:fs'
 import test from 'node:test'
 import { ORIGIN, variant, released } from './variant.mjs'
@@ -12,10 +13,13 @@ import {
 } from './excerpts.mjs'
 import {
   BANE_NOTICE,
+  MOST_SOURCE,
+  WAITING_NOTE,
   enrichHomeHtml,
   formatAnnotationLines,
   generateStaticAssets,
   loadWalkthroughs,
+  printedFiles,
 } from './site-pages.mjs'
 
 test('variant flags default to private preview with character included and reject typos', () => {
@@ -85,9 +89,9 @@ test('highlightPythonLine tokenizes keywords, strings, decimals, comments and es
   assert(!rendered.includes('< b'))
 })
 
-test('all four walkthroughs extract cleanly from real examples with zero drift and accurate counts', () => {
+test('all six walkthroughs extract cleanly from real examples with zero drift and accurate counts', () => {
   const list = loadWalkthroughs({ figure: true })
-  assert.deepEqual(list.map(w => w.slug), ['aurelian', 'berth', 'gallery', 'pumpvault'])
+  assert.deepEqual(list.map(w => w.slug), ['aurelian', 'berth', 'gallery', 'pumpvault', 'saltline', 'dove'])
   for (const w of list) {
     assert(w.excerpts.length >= 3, `Expected >= 3 excerpts for ${w.slug}`)
     for (const ex of w.excerpts) {
@@ -99,6 +103,91 @@ test('all four walkthroughs extract cleanly from real examples with zero drift a
   assert(gallery.edit.fixed[0].includes('15 architectural models'))
   const pumpvault = list.find(w => w.slug === 'pumpvault')
   assert.equal(pumpvault.edit.parameter, 'SPILLWAYS / OVERFLOWS')
+  assert.equal(list.find(w => w.slug === 'saltline').edit.parameter, 'WEST_HOUSES')
+  assert.equal(list.find(w => w.slug === 'dove').edit.parameter, 'runoff')
+})
+
+const pageFiles = { indexable: true, figure: true, cssFiles: ['/test.css'], jsFile: '/test.js' }
+
+test('Saltline teaches the house list, prints its town and links the files too long to print', () => {
+  const { files, walkthroughs } = generateStaticAssets(pageFiles)
+  const w = walkthroughs.find(item => item.slug === 'saltline')
+  const html = files.get('code/saltline/index.html')
+  assert(html.includes('href="/saltline/"') && html.includes('href="/gallery/#item/example%3Asaltline"'))
+  assert(html.includes('greenware examples --copy example:saltline --out programs'))
+  assert(html.includes('711,285') && html.includes('150,361') && html.includes('137,481'))
+  // The site's compact copies need its own player, so the page offers no download of them.
+  assert(!html.includes('Download GLB') && !html.includes('/models/'))
+  // The letters that the page tells a reader to change.
+  const layout = readFileSync(new URL('../../examples/saltline/layout.py', import.meta.url), 'utf8')
+  const west = layout.match(/^WEST_HOUSES = "([a-z]+)"/m)[1], east = layout.match(/^EAST_HOUSES = "([a-z]+)"/m)[1]
+  const widthOf = kind => Number(layout.match(new RegExp(`"${kind}": \\(([\\d.]+), (\\d)`))[1])
+  assert.deepEqual([west[7], west[8], west.length, east.length], ['h', 'g', 29, 33])
+  assert.equal(widthOf('g'), widthOf('i'))
+  assert.notEqual(widthOf('h'), widthOf('i'))
+
+  const names = w.linked.map(f => f.file)
+  for (const data of ['redline_clothing.py', 'afterglow_clothing.py']) assert(names.includes(data))
+  for (const { file } of w.excerpts) assert(!names.includes(file.split('/')[1]), file + ' is quoted, so it is printed')
+  assert(w.sources.reduce((sum, f) => sum + f.text.length, 0) <= MOST_SOURCE)
+  const longest = Buffer.byteLength(files.get('code/gallery/index.html'))
+  assert(Buffer.byteLength(html) < longest * 1.15, 'Saltline should stay near the longest earlier page')
+})
+
+test('a page drops its longest files first and never one that it quotes', () => {
+  const files = [['a.py', 50], ['b.py', 40], ['c.py', 30], ['d.py', 20]].map(([file, length]) => ({ file, length }))
+  assert.deepEqual([...printedFiles(files, new Set(), 140)], ['a.py', 'b.py', 'c.py', 'd.py'])
+  assert.deepEqual([...printedFiles(files, new Set(), 95)], ['b.py', 'c.py', 'd.py'])
+  assert.deepEqual([...printedFiles(files, new Set(['a.py']), 95)], ['a.py', 'd.py'])
+  for (const w of loadWalkthroughs()) assert.equal(w.linked.length > 0, w.slug === 'saltline', w.slug)
+})
+
+test('Dove Wash teaches runoff and links to the ride only in a build that has it', () => {
+  for (const workshops of [false, true]) {
+    const { files } = generateStaticAssets({ ...pageFiles, workshops })
+    const html = files.get('code/dove/index.html')
+    for (const link of ['href="/dove/"', 'href="/gallery/#item/example%3Adove"']) {
+      assert.equal(html.includes(link), workshops, link)
+      assert.equal(files.get('code/index.html').includes(link), workshops && link === 'href="/dove/"', link)
+    }
+    assert.equal(files.get('code/dove.md').includes('/gallery/#item/example%3Adove'), workshops)
+    assert(html.includes('--params &#39;{&quot;runoff&quot;:1}&#39;') || html.includes(`--params '{&quot;runoff&quot;:1}'`))
+    assert(html.includes('1,978,072') && html.includes('1,986,820'))
+    assert(!html.includes('Download GLB') && !html.includes('/models/'))
+    // The scene has neither. The page must say that they build on their own.
+    const scene = readFileSync(new URL('../../examples/dove/dove.scene.gw.py', import.meta.url), 'utf8')
+    assert.doesNotMatch(scene, /kestrel|trestle/)
+    assert(html.includes('The Kestrel motorcycle and the steel bridge build on their own'))
+  }
+})
+
+test('a workshop that the released package lacks offers GitHub and never a copy command', () => {
+  const client = readFileSync(new URL('../src/availability.ts', import.meta.url), 'utf8')
+  assert(client.includes(`'${WAITING_NOTE}'`), 'Both waiting notes should read the same')
+  // The list is read once when the module loads, so ask a new process.
+  const script = `
+    import { generateStaticAssets, waiting } from ${JSON.stringify(new URL('./site-pages.mjs', import.meta.url).href)}
+    const { files } = generateStaticAssets({ released: true, indexable: true, figure: true, cssFiles: ['/test.css'], jsFile: '/test.js' })
+    const kept = [...files].filter(([name]) => /^(code|llms|examples-index)/.test(name))
+    process.stdout.write(JSON.stringify({ waiting, files: kept }))`
+  const out = execFileSync(process.execPath, ['--input-type=module', '-e', script],
+    { env: { ...process.env, GREENWARE_SITE_RELEASED: '1' }, encoding: 'utf8', maxBuffer: 64 * 1024 * 1024 })
+  const { waiting, files } = JSON.parse(out), pages = new Map(files)
+  const rows = JSON.parse(pages.get('examples-index.v1.json')).walkthroughs
+  for (const slug of ['saltline', 'dove']) {
+    const late = waiting.includes(slug)
+    const command = '--copy example:' + slug
+    for (const [name, text] of pages) if (late) assert(!text.includes(command), name + ' offers ' + slug)
+    for (const name of [`code/${slug}/index.html`, `code/${slug}.md`]) {
+      assert.equal(pages.get(name).includes(WAITING_NOTE), late, name)
+      assert.equal(pages.get(name).includes(command), !late, name)
+      assert(pages.get(name).includes('https://github.com/instruktlabs/greenware/tree/main/examples/' + slug))
+    }
+    const row = rows.find(r => r.slug === slug)
+    assert.equal(row.copyCommand === null, late)
+    assert.equal(Boolean(row.sourceUrl), late)
+  }
+  assert(pages.get('code/aurelian/index.html').includes('--copy example:aurelian'))
 })
 
 test('static generation produces no-JS usable HTML, SEO metadata, JSON-LD, llms.txt and examples index', () => {
@@ -355,6 +444,13 @@ test('docs and complete file links work in either release mode without scripts',
       assert.deepEqual(listed.map(s => s.file).sort(), w.workshopFiles.filter(f => f.endsWith('.py')).sort())
       assert(w.sources[0].file.endsWith('.gw.py'))
       for (const {file, url} of listed) {
+        if (w.linked.some(f => f.file === file)) {
+          // Too long to print: a link in place of the text, in the page and in the index.
+          assert.equal(url, 'https://github.com/instruktlabs/greenware/blob/main/examples/' + w.workshop + '/' + file)
+          assert(html.includes('<a class="inline-link" href="' + url + '"'))
+          assert(!html.includes('id="part-' + file.replaceAll('.', '-') + '"'))
+          continue
+        }
         assert(html.includes('<details class="part" id="' + url.split('#')[1] + '">'))
         const text = readFileSync(resolveAllowedExample(w.workshop + '/' + file), 'utf8').replace(/\r\n/g, '\n')
         assert(html.includes('<pre><code>' + text.split('\n').map(highlightPythonLine).join('\n') + '</code></pre>'))

@@ -112,6 +112,7 @@ const expectedCovers = [
   ...(figure ? ['bane-800', 'bane-1600'] : []),
   'aurelian-800', 'aurelian-1600', 'tides-800', 'tides-1600', 'tides-2304',
   'gate-960', 'clock-960', 'pump-960', 'port-960', 'saltline-800', 'saltline-1600',
+  'dove-800', 'dove-1600',
 ]
 expected.push('stills/greenware-social.jpg')
 for (const cover of expectedCovers) expected.push('stills/' + cover + '.webp')
