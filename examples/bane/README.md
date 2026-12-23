@@ -19,7 +19,7 @@ greenware build --program programs/bane/bane.gw.py --out out/bane
 | `section` | `all` | Build only `torso`, `legs`, `portrait` or `hands`, or several with commas between them. |
 | `wardrobe` | `true` | The mask, vest, belt, trousers, boots and wrist guard. |
 | `finish` | `pbr` | `study` gives each material one flat colour and builds faster. |
-| `rigged` | `true` | `false` leaves out the skeleton and the actions. |
+| `rigged` | `true` | `false` leaves out the skeleton and the actions. The hidden triangles stay, so this one has about 345,000 instead of 175,000. |
 
 ## Read the program
 

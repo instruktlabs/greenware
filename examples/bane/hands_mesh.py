@@ -143,7 +143,7 @@ def chart(p,tri,region,physical=False,relax=False):
     # Put the long axis toward the top of the image in every region.
     direction = uv.T @ (p[:,0]-p[:,0].mean())
     u,v=unit(direction)
-    uv=uv@np.array([[v,u],[-u,v]])
+    uv=uv @ np.array([[v,u],[-u,v]])
     a,b,c=p[tri].transpose(1,0,2)
     area = np.linalg.norm(np.cross(b-a,c-a),axis=1).sum()
     a,b,c=uv[tri].transpose(1,0,2)

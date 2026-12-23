@@ -111,7 +111,7 @@ def _boot(side,track):
     roll=basis@_x(pitch)@basis.T
     toe=basis@_x(-min(max(pitch,0.)*.87,24.))@basis.T
     span,y,z=_LUG
-    carry=basis@np.array([0.,np.interp(pitch,span,y),np.interp(pitch,span,z)])
+    carry=basis @ np.array([0.,np.interp(pitch,span,y),np.interp(pitch,span,z)])
     relative=carry+(roll-_E)@(heel-ball)
     ankle=np.array([s*width,-advance,heel[2]+height])+heading@relative
     return ankle,heading@roll,toe
@@ -445,14 +445,14 @@ def _limbs(q,shift,feet,pose):
         hip,knee,heel=(_P[key+item] for item in ('upper_leg','lower_leg','foot'))
         parent=q['hips']
         local=_P['hips']+parent.T@(ankle-shift-_P['hips'])
-        pole=hip+parent.T@np.array([s*142.,-940.,-217.])
+        pole=hip+parent.T @ np.array([s*142.,-940.,-217.])
         reach=two_bone(hip,knee,heel,target=local,pole=pole)
         if reach.error_m>1.e-6:raise ValueError('Unreachable ankle')
         q[key+'upper_leg']=reach.upper
         q[key+'lower_leg']=reach.lower
         q['hip_roll_'+side]=_half(reach.upper)
         q['knee_roll_'+side]=_half(reach.lower)
-        q[key+'foot']=(parent@reach.upper@reach.lower).T@foot
+        q[key+'foot']=(parent @ reach.upper @ reach.lower).T @ foot
         q[key+'toes']=toe
 
         j=13+i*13

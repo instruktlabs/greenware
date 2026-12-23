@@ -191,7 +191,8 @@ def cut(parts,library,mobile_maps):
     surf=ClothMap((512,512),4.,139,repeat=128.)
     surf.strap(128.,10.72,24.28,inset=2.25,pitch=4.55)
     swatches['binding']=recipe(surf.finish('roll'))
-    for m in ('lining','red'):swatches[m]=mobile_maps('canvas',swatches[m])
+    for m in ('lining','red'):
+        if m in swatches:swatches[m]=mobile_maps('canvas',swatches[m])
     return out,swatches,book.stats
 
 
@@ -206,6 +207,7 @@ def plan(atlas,parts,library,profile):
             garment.append(q)
         else:ordinary.append((slot,q))
     result,tables,report=atlas.plan(ordinary,library,profile)
+    if not garment:return result,tables,report  # no vest, belt or straps in this build
     garment,palette,stats=cut(garment,library,atlas.mobile_maps)
     from greenware.geom import StripPatch,pack_strips
     source={m:palette[m] for m in sorted({q.material for q in garment})}

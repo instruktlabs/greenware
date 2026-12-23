@@ -60,7 +60,7 @@ def skeleton():
             at=(a-up.origin)@axes
         toward=unit((b-a)@axes)
         if role is None and name in ROLES: role=name
-        table[name]=Link(name,parent,a,b,role,axes@np.asarray(local_axes(toward)).T,at,toward)
+        table[name]=Link(name,parent,a,b,role,axes @ np.asarray(local_axes(toward)).T,at,toward)
     joint('motion',None,(0,0,120),(0,0,0))
     joint('hips','motion','spine')
     joint('spine','hips','chest')
@@ -217,7 +217,7 @@ def register(a,parts,atlas=True):
         # Local geometry in the actual owning bone frame also gives a socket
         # on the part its natural moving parent after export.
         xyz=(q.vertices-b.origin)@b.axes*.001
-        n=q.normals@b.axes if q.normals is not None else None
+        n=q.normals @ b.axes if q.normals is not None else None
         try:
             shape=mesh(xyz,q.faces,normals=n,uv0=q.uv,colors=q.colors,
                        weights=q.weights,weight_bits=16,two_sided=q.two_sided)

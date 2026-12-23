@@ -166,7 +166,7 @@ def _lug(center, length, depth, angle, side, detailed):
     if not detailed:
         corners=np.array([[-length,-depth],[length,-depth],[length,depth],[-length,depth]])*.5
     c,s=np.cos(angle),np.sin(angle)
-    xy=corners@np.array([[c,s],[-s,c]])
+    xy=corners @ np.array([[c,s],[-s,c]])
     xy[:,0]*=side
     if side<0:
         xy=xy[::-1]
