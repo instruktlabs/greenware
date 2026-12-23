@@ -13,11 +13,11 @@ Change one line in [Aurelian](examples/aurelian/aurelian.gw.py) and a 1,873-metr
 
 <p>
   <a href="docs/showcase/aurelian-bow.webp"><img width="32%" alt="The open arches of Aurelian above the sunlit edge of a planet" src="docs/showcase/aurelian-bow.webp"></a>
-  <a href="docs/showcase/tides-exterior.webp"><img width="32%" alt="The observatory and its bell towers seen from the water" src="docs/showcase/tides-exterior.webp"></a>
-  <a href="docs/showcase/vault-causeway.webp"><img width="32%" alt="Bane stands with arms outstretched in the Pump Vault (fan art)" src="docs/showcase/vault-causeway.webp"></a><br>
-  <a href="docs/showcase/aurelian-departure.webp"><img width="32%" alt="The ship turning away with blue light through its split stern ring" src="docs/showcase/aurelian-departure.webp"></a>
-  <a href="docs/showcase/tides-floor.webp"><img width="32%" alt="Carved lions flank the brass tide clock beneath a painted vault" src="docs/showcase/tides-floor.webp"></a>
-  <a href="docs/showcase/vault-portrait.webp"><img width="32%" alt="Bane’s mask and shoulder harness in the lamplight (fan art)" src="docs/showcase/vault-portrait.webp"></a>
+  <a href="docs/showcase/meridian-anchorage.webp"><img width="32%" alt="Aurelian docked inside Meridian Anchorage above an ocean planet" src="docs/showcase/meridian-anchorage.webp"></a>
+  <a href="docs/showcase/tides-floor.webp"><img width="32%" alt="Carved lions flank the brass tide clock beneath the painted vault of Gallery of Tides" src="docs/showcase/tides-floor.webp"></a><br>
+  <a href="docs/showcase/vault-causeway.webp"><img width="32%" alt="Bane stands with arms outstretched in the Pump Vault (fan art)" src="docs/showcase/vault-causeway.webp"></a>
+  <a href="docs/showcase/saltline-harbour.webp"><img width="32%" alt="Redline and Afterglow face off on the terraced high street of Saltline above the harbour" src="docs/showcase/saltline-harbour.webp"></a>
+  <a href="docs/showcase/dove-wash.webp"><img width="32%" alt="Joshua trees, eroded rock and a concrete road culvert across Dove Wash" src="docs/showcase/dove-wash.webp"></a>
 </p>
 
 [Get started](#start-locally) · [Try the ship](examples/aurelian/README.md) · [Bane fan art](#the-pump-vault) · [Explore the scenes](#choose-a-starting-point) · [Choose an engine](#bring-it-into-a-game) · [Use an agent](#work-with-an-agent) · [Contribute](#contribute)
@@ -128,6 +128,14 @@ greenware check --bundle three/aurelian --against six/aurelian
 **[Gallery of Tides](examples/gallery/README.md)**
 
 Eighteen models make up the observatory. One [marble lion](examples/gallery/lion.gw.py) stands on both sides of the aisle. Follow the placements in the [scene program](examples/gallery/tides.scene.gw.py), then set `exhibits` to `"lions"` to clear the clock and griffins while keeping the architecture.
+
+**[Saltline](examples/saltline/README.md)**
+
+A limestone town above a working harbour, with two clothed, rigged characters ([Redline](examples/saltline/redline.gw.py) and [Afterglow](examples/saltline/afterglow.gw.py)). Start with a single building or tree (`townhouse.gw.py` or `street_pine.gw.py`), then inspect how [layout.py](examples/saltline/layout.py) places the terraces, traffic and pier.
+
+**[Dove Wash](examples/dove/README.md)**
+
+An eroded desert wash with Joshua trees, flowering scrub, a concrete culvert, a steel trestle and the [Kestrel 450](examples/dove/kestrel.gw.py) street motorcycle. Pass `--params '{"runoff":1}'` to flood the wash with runoff water.
 
 ### The Pump Vault
 
