@@ -31,8 +31,9 @@ Third-party components keep their own terms. Check the files that accompany the 
 
 - The engine resource archive includes Three.js with its MIT text in `node_modules/three/LICENSE` and the [Mapbox Earcut notice](importers/greenware-three/THIRD_PARTY_NOTICES.txt).
 - The meshoptimizer archive carries its MIT license in `package/LICENSE.md`. This also covers the packaged decoder.
+- The example search carries the word vectors of [blink-8M-int8](https://huggingface.co/minishlab/blink-8M-int8) by Minish in `greenware/examples/blink.zip`, with their MIT text in `LICENSE.txt` inside it.
 - The [native notice index](src/greenware/notices/native.md) links the Rust and dependency inventory to the archived texts. The native extension is optional.
 - The site lists font and viewer credits in `/identity/notices.txt`. Engine applications and their SDKs have their own terms.
 - The separate Blender add-on uses Blender's Python API. Consult the [Blender license FAQ](https://www.blender.org/support/faq/) before distributing that add-on. The downloadable models can be used independently of the add-on.
 
-The current checkout is a private release candidate. Review the notices in the actual package and engine exports before distribution.
+Review the notices in the actual package and engine exports before distribution.

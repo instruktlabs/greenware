@@ -2025,6 +2025,13 @@ def _example_entry(row: dict[str, Any]) -> dict[str, Any]:
                   contract=contract, example=f"from greenware import examples\nexamples.copy({row['id']!r}, out='programs')")
 
 
+def example_row(r: dict[str, Any]) -> dict[str, Any]:
+    """A packaged example as a search match."""
+    return {"id": r["id"], "kind": "example", "name": r["title"], "summary": r["description"],
+            "tags": r["tags"], "entry": r["entry"], "requires": r["requires"], "purpose": r["purpose"],
+            **({"match": r["match"]} if "match" in r else {})}
+
+
 def search(
     query: str = "",
     *,
@@ -2049,11 +2056,7 @@ def search(
     if kind == "example":
         from greenware.examples import search as examples
 
-        return [
-            {"id": r["id"], "kind": "example", "name": r["title"], "summary": r["description"],
-             "tags": r["tags"], "entry": r["entry"], "requires": r["requires"], "purpose": r["purpose"]}
-            for r in examples(query, tag=tag)[:limit]
-        ], False
+        return [example_row(r) for r in examples(query, tag=tag)[:limit]], False
     terms = search_terms(query)
     if query.strip() and not terms:
         return [], False

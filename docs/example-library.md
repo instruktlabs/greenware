@@ -19,10 +19,10 @@ Use a fresh output directory when you want a comparison.
 
 ## Pick a reference for the job
 
-Use `greenware examples --tag showcase` for finished visual references. Four scenes have seven
+Use `greenware examples --tag showcase` for finished visual references. Five scenes have eight
 editable starting points. The Gallery of Tides is self-contained architecture. Aurelian and
-Meridian Anchorage are separate programs for the ship and its berth. Saltline is a seaside town. Its two characters,
-Redline and Afterglow, build on their own. The Pump Vault is an environment. The character shown in the vault is a separate runtime
+Meridian Anchorage are separate programs for the ship and its berth. Dove Wash is a desert road
+with a motorcycle. Saltline is a seaside town. Its two characters, Redline and Afterglow, build on their own. The Pump Vault is an environment. The character shown in the vault is a separate runtime
 model. Bane is fan art of a third-party character. It is unaffiliated with and unendorsed by
 its owner. Greenware’s software and CC0 licenses exclude the character. Its source stays private.
 
@@ -44,13 +44,16 @@ priority over the order above.
 greenware examples
 greenware examples --tag starter
 greenware examples --tag scene --json
-greenware examples --query "marble lion"
+greenware examples marble lion
 greenware discover --kind example --query rig
 greenware discover --ids example:gallery/lion
 ```
 
 A query matches all the words across the title, ID, entry path, tags, description and
-suggested edit. Tags match exactly. Use `--json` for the files, requirements, workshop
+suggested edit. Those come first. If there are only a few, related examples follow, so `bike`
+shows the motorcycle and then the cars. When no example holds your words, you get the closest in
+meaning: `automobile` finds the hatchback. Each result says which kind it is, and a close one may
+not fit. The search runs offline from a small word table in the package. Tags match exactly. Use `--json` for the files, requirements, workshop
 digest and editing notes. Plain discovery keeps its usual focus on authoring commands.
 Ask explicitly for examples to search these programs. The `discover` operation offers
 the same search and exact IDs on MCP. An agent can inspect the contract without

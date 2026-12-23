@@ -18,9 +18,12 @@ If nothing answers or MCP points elsewhere, tell the user and use the command li
 
 ## What to read
 
-Try `discover(kind="example", query="ship")` or `greenware examples --tag showcase`.
-Choose a showcase for style or a technique for one operation.
-`greenware examples --copy example:aurelian --out programs` includes its helpers.
+First see how someone else built something similar. Search plain words with
+`discover(kind="example", query="ship")` or `greenware examples ship`, or list a tag:
+`greenware examples --tag technique` (or `showcase`, `vehicle`, `character`).
+Read a program with `source(program="example:dove/kestrel")`. Other agents made these. They show one way
+to do it, not a quality bar. Borrow an idea, or copy a program with its helpers to build on:
+`greenware examples --copy example:aurelian --out programs`.
 
 - `GRAMMAR.md` beside this skill, or `discover()`, gives the frame, operations, limits and examples.
 - Try `discover(ids=["api:attach"])` or `discover(query="attachment point")`. Request `omitted_ids`.
@@ -72,11 +75,10 @@ The default merges by material. Use `merge="group"` for a slot per group with on
 - **Checking a shape before you return it.** `greenware.draw(shape)` gives what one shape draws as NumPy arrays
   (positions, indices, normals, uv0) in its own frame, through the code the build draws with, so `build(p)` can test
   a cut, a bevel or a fit and raise if it is wrong. `level=k` draws a far level; the build checks a bevel at every
-  far level that draws it, so draw those too. It is an SDK function, for a program or a script: no MCP tool or
-  command gives it, and `discover(ids=["api:draw"])` has an example.
+  far level that draws it, so draw those too. SDK only: `discover(ids=["api:draw"])`.
 - **A question no measure answers** about the built asset (how far a pin enters its hole, whether one part sits
   inside another) is answered from `greenware.read("out/<asset>")`: each part's arrays at rest in the asset's
-  frame, for NumPy of your own. It is an SDK function too; `discover(ids=["api:read"])` has an example.
+  frame, for NumPy of your own. SDK only: `discover(ids=["api:read"])`.
 - **Controlling a bend.** Keep the default weights when they work. For a precise seam or hinge, pass
   `mesh(..., weights={"base": 1-t, "flap": t})` with one share per vertex in the NumPy array `t`.
   Define both bones. Set `on=base` for placement and omit this group from `skin()`. Up to four positive
@@ -176,7 +178,6 @@ greenware picture --bundle out/lidded_box --clay
 greenware picture --bundle out/lidded_box --name lid --views '{"at": "lid", "from": "front_right", "fit": true}' '{"at": "handle", "from": "front", "distance": 0.5}' '{"eye": [1.2, -1.6, 0.9], "target": [0, 0, 0.15]}'
 ```
 
-The second command writes `out/lidded_box/pictures/lid.png` and `lid.cameras.json`.
 `greenware picture --bundle out/lidded_box --name lid --cameras out/lidded_box/pictures/lid.cameras.json` draws the
 same views after an edit, following moved parts, and
 `greenware picture --bundle out/lidded_box --kind sides --grid 2 3 --overlays colliders --device auto --name bounds`
@@ -199,14 +200,13 @@ $ greenware sheet --bundle out/lidded_box --sides front
 
 Read the message and the `next:` line together. The message names the fault, and
 a refusal raised inside your own program names it there with the file and line.
-For winding errors, check the named triangles and their neighbors before flipping a whole
-surface. Follow `next:` and retry.
+For winding errors, check the named triangles and their neighbors before flipping a whole surface.
 
 ## Facts that are easy to get wrong
 
 - **Two frames.** The asset's is metres, Z up, front `-Y`; the GLB's is Y up, front `+Z`. `measure` gives both, the
-  GLB's under `gltf`. Reading the GLB is fine; mixing the frames is the usual fault, and
-  `greenware.read(bundle)` reads it back part by part already in the asset's frame. An attachment point takes its
+  GLB's under `gltf`. Do not mix them.
+  `greenware.read(bundle)` gives each part in the asset's frame. An attachment point takes its
   part's frame moved to `at`, and its front is its own `-Y`.
 - **Derived coordinates** from shared dimension variables stay right when a dimension changes; nudged literals do not.
 - **Booleans** take any closed shapes and one another's results, never a ribbon. A tool flush with a face leaves a

@@ -224,10 +224,16 @@ def _discover(query, ids, kind, tag, capabilities, limit) -> DiscoverResult:
     if query is not None or kind is not None or tag is not None:
         from greenware.guide.words import gap_notes, only_filler, stem, tokens
 
-        matches, weak = search(query or "", kind=kind, tag=tag, limit=limit)
         if kind == "example":
-            advice = None if matches else "No matching examples. Try a broader query or list all with greenware examples."
+            from greenware.examples import find
+            from greenware.guide.catalog import example_row
+
+            found, advice = find(query or "", tag=tag)
+            matches = [example_row(r) for r in found[:limit]]
+            if not matches:
+                advice = "No matching examples. Try a broader query or list all with greenware examples."
             return DiscoverResult(mode="search", matches=matches, next=advice)
+        matches, weak = search(query or "", kind=kind, tag=tag, limit=limit)
         notes = gap_notes(query or "")
         if kind is None and not notes and (query or "").strip():
             programs = search(query, kind="example", tag=tag, limit=limit)[0]

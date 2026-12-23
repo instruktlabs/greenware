@@ -26,10 +26,12 @@ if __package__:
     from .pack_engine_resources import THREE
     from .pack_examples import verify as verify_examples
     from .pack_native_notices import verify as verify_native_notices
+    from .pack_search_model import verify as verify_search_model
 else:
     from pack_engine_resources import THREE
     from pack_examples import verify as verify_examples
     from pack_native_notices import verify as verify_native_notices
+    from pack_search_model import verify as verify_search_model
 
 ROOT = Path(__file__).resolve().parents[1]
 TESTS = (
@@ -266,6 +268,10 @@ def _check_third_party(files, package, label):
         verify_native_notices(files[notices + "native.md"], files[notices + "native.zip"])
     except (BadZipFile, KeyError, ValueError) as error:
         raise RuntimeError(f"{label}: invalid native notices: {error}") from error
+    try:
+        verify_search_model(files[package + "greenware/examples/blink.zip"])
+    except (BadZipFile, KeyError, ValueError) as error:
+        raise RuntimeError(f"{label}: invalid search model or notice: {error}") from error
     resources = files.get(package + "greenware/engine-resources.zip")
     if resources is None:
         raise RuntimeError(f"{label}: missing engine-resources.zip")
@@ -387,6 +393,8 @@ def verify_plain(plain, source):
         required = {
             "greenware/examples/__init__.py",
             "greenware/examples/cli.py",
+            "greenware/examples/meaning.py",
+            "greenware/examples/blink.zip",
             workshops,
             "greenware/engine-resources.zip",
             "greenware/ops/mcp.py",

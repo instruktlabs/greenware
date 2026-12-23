@@ -1,6 +1,6 @@
 # Greenware gallery
 
-The gallery pairs three live scenes with the [editable example library](../docs/example-library.md).
+The gallery pairs five live scenes with the [editable example library](../docs/example-library.md).
 Try the three-arch and six-arch versions of Aurelian, open a model in the inspector,
 or enter its environment. The model panel shows the current renderer counters. The
 download panel reports the geometry in the file. Shadows and repeated objects can
@@ -12,6 +12,7 @@ make those numbers different.
 | Meridian Station | [Aurelian](../examples/aurelian/) and [Meridian Anchorage](../examples/berth/) | `aurelian`, `sparse` and `dock` |
 | The Pump Vault | [The vault](../examples/pumpvault/) | `vault` and the separately supplied character `figure` |
 | Saltline | [The town and both characters](../examples/saltline/) | `saltline`, `redline` and `afterglow` |
+| Dove Wash | [The wash, road and motorcycle](../examples/dove/) | `wash` and `runoff` |
 
 The example browser opens on finished visual references. Techniques teach an operation
 and scene parts show how a larger program fits together. Search covers all three.

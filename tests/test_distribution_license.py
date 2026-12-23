@@ -165,6 +165,13 @@ def _in_workshops(inner_change):
     return change
 
 
+def _alter_search_model(name, change):
+    def run(files, at):
+        key = at.package + "greenware/examples/blink.zip"
+        files[key] = zip_bytes(files[key], lambda inner: inner.update({name: change(inner[name])}))
+    return run
+
+
 def _tamper_native_zip(files, at):
     key = at.package + "greenware/notices/native.zip"
     def change(inner):
@@ -219,6 +226,9 @@ NEGATIVE = {
     "LICENSING.md is altered": (_append("licenses", "LICENSING.md"), "LICENSING.md differs"),
     "native index is missing": (_drop("package", "greenware/notices/native.md"), "native notice"),
     "native archive is altered": (_tamper_native_zip, "native notices"),
+    "search model is missing": (_drop("package", "greenware/examples/blink.zip"), "search model"),
+    "search model is altered": (_alter_search_model("vectors.i8", lambda data: b"\x01" + data[1:]), "search model"),
+    "search model license is altered": (_alter_search_model("LICENSE.txt", lambda data: data + b"more"), "search model"),
     "Earcut notice is missing": (_in_resources(lambda inner: inner.pop(check_native.EARCUT_NOTICE[0])), "Earcut"),
     "Earcut notice is altered": (_in_resources(lambda inner: inner.update(
         {check_native.EARCUT_NOTICE[0]: inner[check_native.EARCUT_NOTICE[0]].replace(b"ISC", b"MIT")})), "Earcut"),

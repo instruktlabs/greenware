@@ -6,7 +6,7 @@ Choose a **wheel** to make models in a new project or a **[checkout](#work-from-
 
 ## Install one wheel
 
-After [activating a virtual environment](#create-a-virtual-environment), run `python -m pip install greenware` and [check the installation](#check-the-installation). On macOS, pip selects the portable wheel for 0.1.4. The Intel Mac and macOS editor checks are still pending.
+After [activating a virtual environment](#create-a-virtual-environment), run `python -m pip install greenware` and [check the installation](#check-the-installation). On macOS, pip selects the portable wheel. The Intel Mac and macOS editor checks are still pending.
 
 For a local install, keep the wheel in a folder called `wheels` beside your project. Use the actual filename if your build has a different version. Give pip a file path so a new workspace can record which package you installed.
 

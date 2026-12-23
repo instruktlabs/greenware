@@ -120,6 +120,9 @@ def command_error(line: str, app) -> str | None:
     stray = [t for t in tokens if t in ("|", ">", ">>", "&&", "||", ";")]
     if stray:
         return f"shows more than one command ({stray[0]}); a skill's command line is one greenware command"
+    from greenware.ops.cli import plain_examples
+
+    tokens = plain_examples(tokens)  # `greenware examples lion`, as the command line itself reads it
     try:
         app.parse_args(tokens, print_error=False, exit_on_error=False)
     except Exception as exc:  # Cyclopts raises its own error types for an unknown command or option

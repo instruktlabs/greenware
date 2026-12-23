@@ -160,7 +160,7 @@ SKILL_USES = {
     "greenware-rig-animate": "pivots, weights, contacts, animation and motion checks.",
     "greenware-retopologize": "replacement loops, attribute transfer and pose-aware reduction.",
     "greenware-humanoid": "clothed characters, their rig, outfits and motion.",
-    "greenware-remix-asset": "a new asset or scene from a reviewed revision in a private collection.",
+    "greenware-remix-asset": "a new asset or scene from a packaged example or a reviewed revision in a private collection.",
 }
 
 

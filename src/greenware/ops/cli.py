@@ -526,7 +526,8 @@ def _unreadable(e, tokens: list[str]):
         return GreenwareError("BAD_ARGUMENT", f"{op.name} takes named options only, and got {loose!r} with no option before it",
                               f"write each value after its option, as in --{first.replace('_', '-')} <value>. "
                               f"greenware {op.name} --help shows each option")
-    help_for = f"greenware {name} --help" if name in ops or name == "mcp" else "greenware --help"
+    known = name in ops or name == "mcp" or (name and tokens and tokens[0].replace("-", "_") == name)
+    help_for = f"greenware {tokens[0] if known else ''} --help".replace("  ", " ")
     return GreenwareError("BAD_ARGUMENT", " ".join(str(e).split()), f"{help_for} shows what the command line takes")
 
 
@@ -592,10 +593,21 @@ def app():
     return a
 
 
+def plain_examples(tokens: list[str]) -> list[str]:
+    """`greenware examples list` lists them and `greenware examples desert motorcycle` searches for that."""
+    if tokens[:1] != ["examples"]:
+        return tokens
+    end = next((i for i, t in enumerate(tokens) if i and t.startswith("-")), len(tokens))
+    loose, rest = tokens[1:end], tokens[end:]
+    if not loose or any(t.partition("=")[0] in ("--query", "--copy") for t in rest):
+        return tokens
+    return ["examples", *([] if loose in (["list"], ["ls"]) else ["--query", " ".join(loose)]), *rest]
+
+
 def main(argv: list[str] | None = None) -> int:
     from cyclopts import CycloptsError
 
-    tokens = list(argv if argv is not None else sys.argv[1:])
+    tokens = plain_examples(list(argv if argv is not None else sys.argv[1:]))
     try:
         # Cyclopts would print its own boxed text and exit: a command line it cannot read is refused here as every
         # other mistake is, with a code, a message and a next step, and as JSON when --json was asked for.

@@ -112,7 +112,7 @@ To keep this version under the same name, [save a reviewed revision](docs/collec
 
 ### Finished scenes
 
-Run `greenware examples --tag showcase` to find the four editable starting points behind these scenes. The pictures here are frames from cinematic renders. The [interactive gallery](site/README.md) loads optimized GLBs in Three.js and shows live renderer counts. Greenware builds the models and layouts. Lighting, water and atmosphere belong to the presentation.
+Run `greenware examples --tag showcase` to find the eight editable starting points behind these scenes. The pictures here are frames from cinematic renders. The [interactive gallery](site/README.md) loads optimized GLBs in Three.js and shows live renderer counts. Greenware builds the models and layouts. Lighting, water and atmosphere belong to the presentation.
 
 **[Aurelian](examples/aurelian/README.md) and [Meridian Anchorage](examples/berth/README.md)**
 
