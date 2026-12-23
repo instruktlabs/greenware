@@ -90,7 +90,8 @@ leave out `stool.material("paint", base_color=p.paint)` and keep `material="pain
 parts. A name is enough to build. Add the material definition once the shape works.
 Can you read the silhouette from the front? Is the seat deep enough in profile?
 Check the top view for spacing and look across the joints from opposite corners. Measure
-a suspect gap before changing it. When the proportions work, spend time on bevels, paint,
+a suspect gap before changing it. For a part with `moves=`, look at both ends of its joint too, for example
+`picture(bundle, pose={"lid": 95})`. When the proportions work, spend time on bevels, paint,
 UVs, texture atlases and material maps.
 
 ```sh
@@ -147,6 +148,9 @@ A single linear image can supply occlusion in red, roughness in green and metall
 Reuse that image for both controls to keep one encoded copy. White red-channel values leave
 ambient light unchanged. The strength ranges from zero to one. Use a separate sRGB image for
 base color and keep directional shading out of it.
+
+An image's first row is V=0, and the built-in shapes put V=0 at the foot. Flip an upright picture before
+putting it on a box or a cylinder, or it hangs upside down: `base_map=np.asarray(sign)[::-1]`.
 
 ```python
 a.material("shell", base_map=color, mr_map=orm,
@@ -240,7 +244,8 @@ shade leaves as its stand-in appears. Keep both rules together. Keeping
 the original at every level would draw both shapes at once. Each part
 contributes its full narrowest width to the switch distance, even if the two
 silhouettes match. A large replacement may only appear when the whole prop
-is a few pixels across. For a nearer switch, remove the stand-in and try
+is a few pixels across. A stand-in for the middle distance only can leave again:
+`a.levels(3, shade=drop(1), shade_far=show_from(1, until=2))` draws it at level 1 alone. For a nearer switch, remove the stand-in and try
 `a.levels(2, shade=simplify(.5))` on a group that supports simplification.
 
 ## Know what each check proves

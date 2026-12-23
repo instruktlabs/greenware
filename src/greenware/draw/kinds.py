@@ -26,6 +26,8 @@ _QUAD_UV = ((0.0, 0.0), (1.0, 0.0), (1.0, 1.0), (0.0, 1.0))
 def draw_box(params: dict, level: int = 0) -> Mesh:
     half = np.asarray(params["size"], dtype=np.float64) / 2.0
     if radius := params.get("radius"):
+        if steps := params.get("steps"):
+            return _stepped_box(half, radius, steps_at(int(steps), level))
         return _rounded_box(half, radius, level)
     pos, nrm, uv, idx = [], [], [], []
     for f, (normal, corners) in enumerate(_BOX_FACES):
@@ -75,6 +77,82 @@ def _rounded_box(half: np.ndarray, radius: float, level: int) -> Mesh:
         base += uu.size
     return Mesh(np.concatenate(positions), np.concatenate(normals), np.concatenate(uvs),
                 np.concatenate(indices).astype(np.uint32))
+
+
+def steps_at(steps: int, level: int) -> int:
+    """Strips across a rounded edge at a far level: about 0.66 as many a level, never under one."""
+    from greenware.draw.growing import FEWER
+
+    return steps if level == 0 else max(1, round(steps * FEWER ** level))
+
+
+def _stepped_box(half: np.ndarray, radius: float, steps: int) -> Mesh:
+    """Six flats, twelve edges of `steps` strips and eight corners of steps squared triangles: 44 triangles for a
+    chamfer. Normals follow the rounding, so even one strip shades softly. Each triangle takes the UV of the face it
+    looks along most."""
+    core = half - radius
+    core[2 * core <= 1e-6] = 0.0
+    turn = np.arange(steps + 1) * (np.pi / 2 / steps)
+    corners: list[np.ndarray] = []  # each triangle's three (corner sign, outward direction) pairs, as (3, 6)
+
+    def add(signs, directions) -> None:
+        signs, directions = np.asarray(signs, dtype=float), np.asarray(directions)
+        centre = directions.sum(axis=0)
+        place = signs * core + radius * directions
+        if np.dot(np.cross(place[1] - place[0], place[2] - place[0]), centre) < 0:
+            signs, directions = signs[[0, 2, 1]], directions[[0, 2, 1]]
+        corners.append(np.hstack([signs, directions]))
+
+    for axis in range(3):
+        u, v = (axis + 1) % 3, (axis + 2) % 3
+        for side in (1.0, -1.0):
+            ring = []
+            for su, sv in ((-1, -1), (1, -1), (1, 1), (-1, 1)):
+                s = np.zeros(3)
+                s[[axis, u, v]] = side, su, sv
+                ring.append(s)
+            out = np.zeros((3, 3))
+            out[:, axis] = side
+            add([ring[0], ring[1], ring[2]], out)
+            add([ring[0], ring[2], ring[3]], out)
+        for su in (1.0, -1.0):  # the four edges that run along this axis
+            for sv in (1.0, -1.0):
+                arc = np.zeros((steps + 1, 3))
+                arc[:, u], arc[:, v] = su * np.cos(turn), sv * np.sin(turn)
+                arc = arc.round(12) + 0.0
+                low, high = np.zeros(3), np.zeros(3)
+                low[[axis, u, v]], high[[axis, u, v]] = (-1, su, sv), (1, su, sv)
+                for a, b in zip(arc, arc[1:]):
+                    add([low, high, high], [a, a, b])
+                    add([low, high, low], [a, b, b])
+    rows = [np.column_stack([np.sin(t) * np.cos(np.linspace(0, np.pi / 2, i + 1)),
+                             np.sin(t) * np.sin(np.linspace(0, np.pi / 2, i + 1)),
+                             np.full(i + 1, np.cos(t))]).round(12) + 0.0 for i, t in enumerate(turn)]
+    for s in ((x, y, z) for x in (1.0, -1.0) for y in (1.0, -1.0) for z in (1.0, -1.0)):
+        for above, below in zip(rows, rows[1:]):
+            for j in range(len(above)):
+                add([s] * 3, np.array([above[j], below[j], below[j + 1]]) * s)
+                if j:
+                    add([s] * 3, np.array([above[j - 1], above[j], below[j]]) * s)
+    each = np.asarray(corners)
+    normals = each[:, :, 3:] + 0.0
+    positions = each[:, :, :3] * core + radius * normals + 0.0
+    a, b, c = positions.swapaxes(0, 1)
+    solid = (a != b).any(1) & (b != c).any(1) & (c != a).any(1)  # a side all radius has no flat
+    positions, normals = positions[solid], normals[solid]
+    a, b, c = positions.swapaxes(0, 1)
+    crossed = np.cross(b - a, c - a)
+    looks = (crossed / np.linalg.norm(crossed, axis=1, keepdims=True)).round(6)
+    along = np.argmax([looks @ np.asarray(normal, dtype=float) for normal, _ in _BOX_FACES], axis=0)
+    uvs = np.zeros((len(positions), 3, 2))
+    for f, (_, quad) in enumerate(_BOX_FACES):
+        p, q, _, r = np.asarray(quad, dtype=float)
+        mine = along == f
+        for k, way in enumerate(((q - p) / 2, (r - p) / 2)):
+            uvs[mine, :, k] = (positions[mine] / half) @ way / 2 + 0.5
+    vertices = np.concatenate([positions, normals, uvs.clip(0, 1)], axis=2).reshape(-1, 8)
+    kept, index = np.unique(vertices, axis=0, return_inverse=True)
+    return Mesh(kept[:, :3], kept[:, 3:6], kept[:, 6:], index.reshape(-1, 3).astype(np.uint32))
 
 
 # For each axis, the part's own frame as columns (outline x, outline y, axis): proper rotations, so

@@ -1,5 +1,5 @@
 """Far-level rules, as a program gives them to `asset.levels(...)`: "keep", "thin", fold(into), drop(from_level=n),
-show_from(n) and block(n)."""
+show_from(n), show_from(n, until=m) and block(n)."""
 from __future__ import annotations
 
 from dataclasses import dataclass
@@ -42,12 +42,13 @@ def drop(from_level: int) -> Drop:
 
 @dataclass(frozen=True)
 class ShowFrom:
-    """Draw this group from the given far level onward."""
+    """Draw this group from the given far level onward, or until another."""
 
     from_level: int
+    until: int | None = None
 
     def to_record(self) -> dict[str, int]:
-        return {"show_from": self.from_level}
+        return {"show_from": self.from_level} | ({} if self.until is None else {"until": self.until})
 
 
 @dataclass(frozen=True)
@@ -85,9 +86,13 @@ def _far_level(name: str, from_level: int) -> int:
     return from_level
 
 
-def show_from(from_level: int) -> ShowFrom:
-    """Draw the group only from this far level on. Use it for a stand-in you author."""
-    return ShowFrom(_far_level("show_from", from_level))
+def show_from(from_level: int, *, until: int | None = None) -> ShowFrom:
+    """Draw the group only from this far level on. Use it for a stand-in you author. With `until`, it leaves again
+    at that level: show_from(1, until=2) draws it at level 1 alone."""
+    start = _far_level("show_from", from_level)
+    if until is not None and (isinstance(until, bool) or not isinstance(until, int) or until <= start):
+        raise ValueError(f"show_from({start}, until=) takes a whole number above {start}: the level the group leaves at")
+    return ShowFrom(start, until)
 
 
 def block(from_level: int) -> Block:

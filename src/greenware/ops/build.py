@@ -133,7 +133,8 @@ class BuildResult(PictureResult):
             lines.append(f"{'overlaps':<10} {listing}. Faces may flicker. See flush_faces in measure --detail full.")
         ranges = self.measures.levels[0]["values"]
         lines.append(f"{'values':<10} " + "   ".join(f"{n} {lo:.4g} to {hi:.4g}" for n, (lo, hi) in ranges.items()))
-        lines.append(f"{'sheets':<10} {self.device['name']} ({self.device['backend']})")
+        lines.append(f"{'sheets':<10} {self.device['name']} ({self.device['backend']})" if self.pictures
+                     else f"{'sheets':<10} not drawn, as asked. greenware picture --bundle {self.bundle} draws them")
         lines.extend(f"           {path}" for path in self.pictures)
         lines.append(f"{'bundle':<10} {self.bundle}/")
         lines += [f"{'note':<10} {note}" for note in self.measures.inside_not_checked]
@@ -562,7 +563,7 @@ def check_drawn(levels) -> None:
 @operation("build", pictures=True)
 def build(program: str, params: dict | None = None, out: str = "out", text: str | None = None,
           merge: Literal["material", "group"] = "material", trust: bool = False,
-          extremes: int | None = None) -> BuildResult | SceneResult | ExtremesResult:
+          extremes: int | None = None, pictures: bool = True) -> BuildResult | SceneResult | ExtremesResult:
     """Run a program, draw its parts, and write the bundle. By default, parts merge by material.
 
     A build that misses a target fails with TARGET_FAILED and leaves `out/<asset>/` as it was. What it drew goes to
@@ -580,6 +581,8 @@ def build(program: str, params: dict | None = None, out: str = "out", text: str 
         extremes: instead of one build, at most this many (1 to 32): the defaults, then each declared parameter alone
             at its lowest and highest, each other option of a choice, the other state of a toggle. Each is checked as
             a build is, into `out/<asset>.extremes/` with one sheet of them side by side; `out/<asset>/` is untouched.
+        pictures: False (--no-pictures) skips the review sheets, for batch rebuilds or a busy GPU. Draw them later
+            with picture. The geometry, measures and targets are the same.
     """
     from greenware.bundle.write import add_pictures, write_bundle
     from greenware.view.sheets import review
@@ -595,6 +598,9 @@ def build(program: str, params: dict | None = None, out: str = "out", text: str 
     begun = perf_counter()
     _check_merge(merge)
     if extremes is not None:
+        if not pictures:
+            raise GreenwareError("BAD_ARGUMENT", "extremes compares its builds on one sheet, so it draws pictures",
+                                 "leave out pictures=False (--no-pictures), or build one set of params at a time")
         from greenware.ops.extremes import build_extremes
 
         return build_extremes(program, extremes, params=params, out=out, text=text, merge=merge, trust=trust,
@@ -623,7 +629,7 @@ def build(program: str, params: dict | None = None, out: str = "out", text: str 
     if missed:
         # A failed preview needs the same chosen parts and stop reason as
         # the geometry we measured, including levels omitted for cover.
-        preview = keep_failed(replace(made, record=record), levels, scene, out, missed)
+        preview = keep_failed(replace(made, record=record), levels, scene, out, missed, draw=pictures)
         if record.levels and (calibration := record.levels.calibrated) and calibration.stopped:
             preview = f"{calibration.stopped}. {preview}"
         reductions = _reduction_notes(levels, missed=missed)
@@ -639,8 +645,8 @@ def build(program: str, params: dict | None = None, out: str = "out", text: str 
         hi - lo for lo, hi in zip(measures.levels[0]["bounds_m"]["min"], measures.levels[0]["bounds_m"]["max"])))
     family = family_warnings(ran.parameters)
     started = perf_counter()
-    info, _, pictures = review(scene)
-    add_pictures(bundle, pictures)
+    info, _, drawn = review(scene) if pictures else ({}, None, {})
+    add_pictures(bundle, drawn)
     times["pictures"] = perf_counter() - started
     started = perf_counter()
     from greenware.bundle import history
@@ -675,7 +681,7 @@ def build(program: str, params: dict | None = None, out: str = "out", text: str 
     times["writing"] += perf_counter() - started
     result = BuildResult(
         device=info,
-        pictures=[shown(out_dir / name) for name in pictures],
+        pictures=[shown(out_dir / name) for name in drawn],
         asset=record.asset,
         fingerprint=side["fingerprint"],
         source=record.source,
@@ -700,7 +706,7 @@ def build(program: str, params: dict | None = None, out: str = "out", text: str 
         warnings_not_shown=warnings_left,
         timing_s=_seconds(times, begun),
     ).within()
-    result._image_bytes = tuple(pictures.values())
+    result._image_bytes = tuple(drawn.values())
     return result
 
 
@@ -855,7 +861,7 @@ def preview_bundle(made: Authored, record, levels, missed, *, bundle=None, outpu
     return bundle
 
 
-def keep_failed(made: Authored, levels, scene, out: str, missed: list[dict]) -> str:
+def keep_failed(made: Authored, levels, scene, out: str, missed: list[dict], *, draw: bool = True) -> str:
     """MS-14: a build that missed a target writes what it drew to out/<asset>.failed/, as
     a good build writes its bundle with its review sheet, and its sidecar says which targets it missed. Nothing
     of out/<asset>/ is touched, and no revision is kept. What an earlier miss wrote there is replaced; anything else
@@ -873,8 +879,9 @@ def keep_failed(made: Authored, levels, scene, out: str, missed: list[dict]) -> 
     plain = "revise the geometry or ask the owner before changing the targets"
     try:
         bundle = preview_bundle(made, record, levels, missed, output=resolve(out) / record.asset)
-        _, _, pictures = review(scene)
-        add_pictures(bundle, pictures)
+        if draw:
+            _, _, pictures = review(scene)
+            add_pictures(bundle, pictures)
     except Exception:  # what it drew is only for looking: the build's refusal stands without it
         bundle = None
     try:
@@ -890,7 +897,8 @@ def keep_failed(made: Authored, levels, scene, out: str, missed: list[dict]) -> 
             publish(held, bundle["files"], {}, record.asset)
     except (OSError, GreenwareError):
         return f"{plain}. What it drew could not be kept in {where}"
-    step = (f"look at what it drew in {where}: its sheet.png, {look_step(where)}. Then {plain}, and build or edit "
+    sheet = "its sheet.png, " if draw else ""
+    step = (f"look at what it drew in {where}: {sheet}{look_step(where)}. Then {plain}, and build or edit "
             f"again. {where} is only for looking: check and matrix refuse it, and the next build that meets its "
             "targets clears what Greenware wrote there")
     note = _left_note(where, cleared)
@@ -909,7 +917,7 @@ def _seconds(times: dict, begun: float) -> dict[str, float]:
 def record_warnings(record) -> list[str]:
     """The build's warnings that come from the parts record alone. The measure's summary counts them in its room,
     and cuts them by size, so the build report stays within its size (see greenware.measure.report)."""
-    warnings = level_warnings(record) + round_warnings(record) + material_warnings(record)
+    warnings = level_warnings(record) + round_warnings(record) + ring_warnings(record) + material_warnings(record)
     if any(b.name == "level_slide" for b in record.behaviours or ()):
         from greenware.levels.rules import level_count
         if level_count(record) == 1:
@@ -966,6 +974,29 @@ def round_warnings(record) -> list[str]:
             f"{up_to_mm(r):.3f} mm from its circle (about {round_stray(r) * 1000:.2g} mm), past the 0.5 mm promise, "
             f"which holds to a radius of {math.floor(PROMISE_RADIUS_M * 100) / 100:.2f} m"
             for group, r in widest.items()]
+
+
+def ring_warnings(record) -> list[str]:
+    """Each group with a revolve that reads as a ring's outline but was closed to the axis: its first and last edges
+    run level, straight out from its narrowest radius, so the caps only carry those flat faces on across the hole."""
+    found: list[str] = []
+
+    def visit(shape, group: str) -> None:
+        points = shape.params.get("profile") if shape.kind == "revolve" else None
+        if points and len(points) > 3 and group not in found:
+            (r0, z0), (r1, z1), (r2, z2), (r3, z3) = points[0], points[1], points[-2], points[-1]
+            inner = min(p[0] for p in points)
+            level = abs(z0 - z1) < 1e-9 and abs(z2 - z3) < 1e-9 and r1 > r0 and r2 > r3
+            if inner > 1e-9 and abs(r0 - inner) < 1e-9 and abs(r3 - inner) < 1e-9 and abs(z0 - z3) > 1e-9 and level:
+                found.append(group)
+        for o in shape.operands or ():
+            visit(o, group)
+
+    for p in record.parts:
+        visit(p.shape, p.group)
+    return [f"{group}: this revolve has no hole. Its profile is open, so both ends were capped to the axis. For a ring, "
+            "repeat the first point at the end of the profile. For a solid, start and end the profile at r = 0"
+            for group in found]
 
 
 def level_warnings(record) -> list[str]:
