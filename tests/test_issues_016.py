@@ -280,6 +280,61 @@ def test_flush_faces_of_one_plain_material_are_told_apart(tmp_path, post, look, 
     assert harmless or f"wood on {post}" in line
 
 
+@pytest.mark.parametrize("second", (
+    "cylinder(.1, 1, sides=8, turn=(0, 0, 22.5)), at=(-.1 * cos(pi / 8), 0, 0)",
+    "join(tinted(0), tinted(.6)), at=(-.1, 0, 0)",
+))
+def test_shading_or_colours_deeper_in_a_shape_are_not_called_harmless(tmp_path, second):
+    """One material, but a smooth cylinder is lit differently from a flat face, and a join can hold coloured meshes."""
+    (tmp_path / "pair.gw.py").write_text(f"""from math import cos, pi
+import numpy as np
+from greenware import Asset, box, cylinder, join, mesh
+
+
+def tinted(z):
+    p = np.array([[x, y, z + h] for h in (0, .4) for x, y in ((-.1, -.1), (.1, -.1), (.1, .1), (-.1, .1))], float)
+    t = [[0, 2, 1], [0, 3, 2], [4, 5, 6], [4, 6, 7]]
+    t += [[a, b, b + 4] for a, b in ((0, 1), (1, 2), (2, 3), (3, 0))]
+    t += [[a, b + 4, a + 4] for a, b in ((0, 1), (1, 2), (2, 3), (3, 0))]
+    return mesh(p, np.array(t), colors=np.tile([1., 0., 0.], (8, 1)))
+
+
+def build(p):
+    a = Asset("pair")
+    a.material("steel", base_color="#FFFFFF", metallic=1., roughness=.3)
+    a.part(box(.2, .3, 1), group="block", material="steel", at=(-.1, 0, .5))
+    a.part({second}, group="other", material="steel")
+    return a
+""", encoding="utf-8")
+    made = gw.build(program=str(tmp_path / "pair.gw.py"), out=str(tmp_path / "out"), pictures=False)
+    rows = gw.measure(bundle=made.bundle, detail="full").levels[0]["flush_faces"]
+    assert rows and not any(row["looks_same"] for row in rows)
+
+
+@pytest.mark.parametrize("said", (5, None, [3], "kit"))
+def test_an_isolated_programs_list_of_helpers_is_checked(said):
+    from greenware.run.isolate import _check_metadata
+
+    raw = {"_modules": [], "_external": [], "_observed": {}, "params": {}, "_outside": said}
+    with pytest.raises(GreenwareError):
+        _check_metadata(raw, {})
+    _check_metadata(raw | {"_outside": ["kit"]}, {})
+
+
+def test_packages_in_a_folder_of_their_own_are_not_an_authors_helpers(tmp_path, monkeypatch):
+    """A locked program's packages are installed to a folder outside every Python installation."""
+    from greenware.run.recipe import outside_modules
+
+    for folder, name in (("packages", "gw_installed_piece"), ("mine", "gw_own_helper")):
+        (tmp_path / folder).mkdir()
+        (tmp_path / folder / f"{name}.py").write_text("", encoding="utf-8")
+        monkeypatch.syspath_prepend(str(tmp_path / folder))
+        monkeypatch.delitem(sys.modules, name, raising=False)
+        __import__(name)
+    (tmp_path / "packages" / "thing-1.0.dist-info").mkdir()
+    assert outside_modules({"gw_installed_piece", "gw_own_helper", "numpy"}) == ["gw_own_helper"]
+
+
 def test_a_helper_from_outside_the_folder_is_named(tmp_path):
     """Public issue 45. It built with no word, and the recipe did not hold the helper."""
     street = tmp_path / "street"
@@ -301,11 +356,12 @@ def test_a_helper_from_outside_the_folder_is_named(tmp_path):
 @pytest.mark.parametrize("rules, said", [
     ('hook=drop(1), board="keep"', "board would stay, but it is on hook, which is not drawn at level 1"),
     ("hook=drop(1), board=drop(1)", "every group is dropped by then"),
+    ("hook=drop(1), board=fold('hook')", "every group is dropped by then"),
 ])
 def test_an_empty_level_names_the_parent_that_took_the_kept_group(tmp_path, rules, said):
     """Issue 49: a kept group that hangs from a dropped one was reported as dropped itself."""
     path = tmp_path / "sign.gw.py"
-    path.write_text("from greenware import Asset, box, cylinder, drop\n\n\ndef build(p):\n    a = Asset('sign')\n"
+    path.write_text("from greenware import Asset, box, cylinder, drop, fold\n\n\ndef build(p):\n    a = Asset('sign')\n"
                     "    hook = a.part(cylinder(.01, .05), group='hook', material='metal')\n"
                     "    a.part(box(.4, .02, .3, at=(0, 0, -.2)), group='board', material='wood', on=hook)\n"
                     f"    a.levels(2, {rules})\n    return a\n", encoding="utf-8")

@@ -1328,7 +1328,7 @@ function renderCodeIndexHtml({ released, walkthroughs, index, indexable, figure,
           <ul>
             <li><strong>Core &amp; Python examples:</strong> Apache-2.0</li>
             <li><strong>Optional Blender add-on:</strong> GPL-3.0-or-later</li>
-            <li><strong>Five original showcase GLBs, Dove Wash, and the Saltline town and characters:</strong> CC0-1.0</li>
+            <li><strong>Five original showcase GLBs, Dove Wash, the Saltline town and characters, and the other example models except the cast emblem:</strong> CC0-1.0</li>
             ${figure ? `<li><strong>Pump Vault character (Bane):</strong> ${escapeHtml(BANE_NOTICE)}</li>` : ''}
           </ul>
         </aside>
@@ -1736,6 +1736,7 @@ function renderCodeIndexMarkdown({ released, walkthroughs, index, figure }) {
     '- Five original showcase GLBs (Aurelian 6-arch, Aurelian 3-arch, Meridian Anchorage, Gallery of Tides, Pump Vault environment): CC0-1.0 Universal',
     '- Dove Wash with its Kestrel motorcycle: CC0-1.0 Universal',
     '- Saltline town and its characters Redline and Afterglow: CC0-1.0 Universal',
+    '- Models of the other examples, except the cast emblem, which is a Greenware brand mark: CC0-1.0 Universal',
   ]
   if (figure) {
     lines.push(`- Pump Vault character (Bane): ${BANE_NOTICE}`)
@@ -1748,6 +1749,7 @@ function renderCodeIndexMarkdown({ released, walkthroughs, index, figure }) {
       `- HTML walkthrough: ${w.url}`,
       `- Markdown walkthrough: ${w.markdownUrl}`,
       w.copyCommand ? `- Copy command: \`${w.copyCommand}\`` : `- Availability: ${WAITING_NOTE} ${w.githubDir}`,
+      ...(w.copyCommand ? [`- Source folder: ${w.githubDir}`] : []),
       `- Key edit: ${w.edit.heading} (\`${w.edit.location}\`)`,
       `- ${w.models[0].download ? 'Optimized GLB' : 'Site model'}: ${formatNumber(m.triangles)} triangles, ${formatMb(m.bytes)} (CC0-1.0)`,
       `- Summary: ${w.summary}`,
@@ -1864,12 +1866,13 @@ export function buildLlmsTxt({ released, walkthroughs, index, figure }) {
     `- Original showcase GLBs (Aurelian 6-arch, Aurelian 3-arch, Meridian Anchorage, Gallery of Tides, Pump Vault environment): CC0-1.0 Universal (${LICENSE_ART_URL})`,
     `- Dove Wash with its Kestrel motorcycle: CC0-1.0 Universal (${LICENSE_ART_URL})`,
     `- Saltline town and its characters Redline and Afterglow: CC0-1.0 Universal (${LICENSE_ART_URL})`,
+    `- Models of the other examples, except the cast emblem, which is a Greenware brand mark: CC0-1.0 Universal (${LICENSE_ART_URL})`,
     `- Third-party notices and fonts: ${ORIGIN}/identity/notices.txt`,
   ]
   if (figure) {
     lines.push(
       `- Pump Vault character (Bane): ${BANE_NOTICE}`,
-      '- Editable rigged character alternative: `greenware examples --copy example:surveyor --out programs` (Apache-2.0).',
+      '- Editable rigged character alternative: `greenware examples --copy example:surveyor --out programs` (program Apache-2.0, model CC0-1.0).',
     )
   }
   lines.push(
@@ -1963,7 +1966,7 @@ export function buildExamplesIndexJson({ released, walkthroughs, index, models, 
         originalShowcaseArtUrl: LICENSE_ART_URL,
         exclusions: [
           ...(figure ? [`Bane (Pump Vault character): ${BANE_NOTICE}`] : []),
-          'Brand marks including the Sprout logo',
+          'Brand marks including the Sprout logo and the cast emblem example',
           'Supplied references and presentation films and audio',
         ],
       },

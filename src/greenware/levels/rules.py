@@ -109,6 +109,8 @@ def lost_with_parent(record: PartsRecord, level: int) -> tuple[str, str] | None:
         return isinstance(r, ShowFromRecord) and not (level >= r.show_from and (r.until is None or level < r.until))
 
     for part in record.parts:
+        if isinstance(rule(record, part.group), FoldRecord):
+            continue  # it goes with the group it folds into, whatever it is on
         above = part
         while not out(part) and above.on is not None:
             above = record.parts[above.on]

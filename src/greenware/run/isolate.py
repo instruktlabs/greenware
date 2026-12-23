@@ -142,7 +142,7 @@ def _invoke(client, args, name, *, limit=MAX_OUTPUT, seconds=TIMEOUT_S):
 
 def _check_metadata(raw, known):
     from greenware.bundle.ids import canonical_json
-    for key in ("_modules", "_external"):
+    for key in ("_modules", "_external", *(k for k in ("_outside",) if k in raw)):
         names = raw[key]
         if (not isinstance(names, list) or len(names) > 4096
                 or any(not isinstance(n, str) or len(n) > 1024 for n in names)):

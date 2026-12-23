@@ -229,7 +229,7 @@ class Ran:
         made = capture_recipe(self.path, self.text, self.raw["params"], self.raw.pop("_modules"),
                               self.raw.pop("_external"), self.raw.pop("_observed"), self.script, self.declared,
                               merge=merge, used=used, unwrapped=bool(self.raw.get("unwrap")), runtime=self.runtime)
-        self.outside.extend(name for name in outside if name in made[0]["unresolved_modules"])
+        self.outside.extend(outside)
         return made
 
 
@@ -974,7 +974,7 @@ def helper_warnings(names: list[str]) -> list[str]:
     one = len(names) == 1
     return [f"{', '.join(names)}: imported from outside the program's folder, so {'it is' if one else 'they are'} not "
             f"in the recipe or the bundle, and a change to {'it' if one else 'them'} goes unnoticed. Keep "
-            f"{'a copy' if one else 'copies'} beside the program"]
+            f"{'a copy' if one else 'copies'} beside the program, or install a fixed version"]
 
 
 def round_warnings(record) -> list[str]:

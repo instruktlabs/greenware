@@ -1098,7 +1098,7 @@ def _api_entries() -> list[dict[str, Any]]:
                        'For a multipart group use the specific part ID, even when only one member is present at that '
                        'level. For example, MCP JSON {"gap": ["0", "2"]} or CLI --gap 0 2. IDs start at '
                        'zero in the program\'s part order; the bundle\'s <asset>.parts.json lists their groups.',
-                "flush_faces": "reports coplanar co-oriented overlapping faces across distinct parts (z-fighting risk), with their materials. looks_same marks a pair of one plain material, which cannot be seen to flicker; those come last. Omitted when clean",
+                "flush_faces": "reports coplanar co-oriented overlapping faces across distinct parts (z-fighting risk), with their materials. looks_same marks a pair of one plain material with flat faces, which looks the same whichever is drawn; those come last. Omitted when clean",
                 "contacts": "contacts=True or --contacts finds sets of parts touching within 0.01 mm at rest, "
                             "including parts with no on= link. Each part counts once. Inspect separate sets in clay. "
                             "Use detail full for every ID and group. Query gap or gaps separately.",

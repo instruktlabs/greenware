@@ -76,14 +76,16 @@ def imported_inputs(program: Path, previously_loaded: set[str]) -> tuple[list[st
 
 
 def outside_modules(names) -> list[str]:
-    """Which of these top-level modules came from files outside every Python installation: an author's own helpers,
-    reached through sys.path. A package may load compiled pieces under names no distribution lists (SciPy does),
-    and those are not an author's."""
+    """Which of these top-level modules are an author's own helpers, reached through sys.path from outside the
+    program's folder. Left out: what a distribution provides, and any file in a folder packages are installed to.
+    A package may load compiled pieces under names no distribution lists (SciPy does), and a locked program's
+    packages are in a folder of their own."""
     import site
     import sysconfig
 
     installed = {Path(p).resolve() for p in (sys.prefix, sys.base_prefix, *sysconfig.get_paths().values(),
                                              *site.getsitepackages(), site.getusersitepackages()) if p}
+    installed |= {Path(p).resolve() for p in sys.path if p and any(Path(p).glob("*.dist-info"))}
     found = set()
     for name, module in sys.modules.copy().items():
         top = name.partition(".")[0]
@@ -92,7 +94,7 @@ def outside_modules(names) -> list[str]:
             path = Path(origin).resolve()
             if not any(path.is_relative_to(place) for place in installed):
                 found.add(top)
-    return sorted(found)
+    return sorted(found - _module_distributions().keys()) if found else []
 
 
 def _error(message: str) -> GreenwareError:

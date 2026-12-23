@@ -731,19 +731,24 @@ def _fit(identity: dict, levels: list, checked: list, extra: dict, opens: list, 
 
 def _by_risk(flush: list[dict], record) -> list[dict]:
     """Name each pair's materials, and put the pairs that can flicker first, largest area first. Two flush faces
-    look the same whichever is drawn when both parts have one opaque material without pictures and neither has
-    colours or values of its own."""
+    look the same whichever is drawn when both parts have one opaque material without pictures, neither has
+    colours or values of its own, and both are lit as flat faces there: a round part's smooth normals catch the
+    light differently from a flat face in the same place."""
+    from greenware.draw.merge import _mesh_has_colors, _mesh_value_names
+
     def plain(part) -> bool:
+        shape = part.shape.model_dump()
         made = (record.materials or {}).get(part.material)
         return (made is not None and made.alpha_mode in (None, "OPAQUE") and part.per_vertex is None
-                and not {"colors", "values"} & set(part.shape.params)
+                and not _mesh_has_colors(shape) and not _mesh_value_names(shape)
                 and all(getattr(made, name) is None for name in ("base_map", "mr_map", "normal_map", "occlusion_map",
                                                                  "atlas")))
 
     for row in flush:
         a, b = (record.parts[i] for i in row["parts"])
         row["materials"] = [a.material, b.material]
-        row["looks_same"] = a.material == b.material and a.values == b.values and plain(a) and plain(b)
+        row["looks_same"] = (row.pop("flat") and a.material == b.material and a.values == b.values
+                             and plain(a) and plain(b))
         if row["looks_same"]:
             row["advice"] = "both faces have one plain material, so they look the same whichever is drawn"
     return sorted(flush, key=lambda row: row["looks_same"])

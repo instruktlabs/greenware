@@ -69,6 +69,7 @@ class Surface:
     # crossing check reads these: their rounding is the author's, not the rounding of a place far from the origin.
     own: tuple | None = None
     basal: list[int] | None = None
+    normals: np.ndarray | None = None  # the emitted normal of each corner, in the frame of `faces`
 
     @cached_property
     def topology(self):
@@ -159,8 +160,8 @@ def read_surfaces(bundle, level, parts=None):
     find the wind roots from the emitted data and the sidecar alone."""
     part_count = len(bundle.sidecar["parts"] if parts is None else parts)
     pieces, ranges = {}, {}
-    for prim, position, _ in bundle.at_rest(level):
-        position = from_gltf(position)
+    for prim, position, normal in bundle.at_rest(level):
+        position, normal = from_gltf(position), from_gltf(normal)
         owners = None
         for name, layout in bundle.sidecar["values"].items():
             values = prim.uv_sets[layout["set"]][:, "xy".index(layout["channel"])]
@@ -177,13 +178,14 @@ def read_surfaces(bundle, level, parts=None):
             if not 0 <= ident < part_count:
                 raise bad_bundle("a drawn part number is absent from the parts record")
             ix = prim.indices[group]
-            pieces.setdefault(ident, []).append((position[ix], prim.uv0[ix]))
+            pieces.setdefault(ident, []).append((position[ix], prim.uv0[ix], normal[ix]))
     surfaces = {}
     feet = ((bundle.sidecar.get("uvs") or {}).get("feet") or {}).get(str(level), {})
     for ident, chunks in pieces.items():
-        faces, uv = zip(*chunks)
+        faces, uv, normals = zip(*chunks)
         original = None if parts is None else own_triangles(bundle, level, parts[ident])
-        surfaces[ident] = Surface(np.concatenate(faces), np.concatenate(uv), original, feet.get(str(ident)))
+        surfaces[ident] = Surface(np.concatenate(faces), np.concatenate(uv), original, feet.get(str(ident)),
+                                  np.concatenate(normals))
     return surfaces, ranges
 
 
@@ -466,7 +468,11 @@ FLUSH_PLANE_M = 5e-4  # co-oriented faces within 0.5 mm on the same plane risk z
 FLUSH_MIN_AREA_M2 = 1e-6  # report overlaps of at least 1 mm²
 
 
-def _face_planes(faces: np.ndarray):
+FLAT_COS = math.cos(math.radians(.5))  # a corner's normal this close to its face's is lit as a flat face is
+
+
+def _face_planes(faces: np.ndarray, normals: np.ndarray | None = None):
+    """Each face with any area: its corners, normal and box, and whether its emitted normals light it as flat."""
     cross = np.cross(faces[:, 1] - faces[:, 0], faces[:, 2] - faces[:, 0])
     lens = np.linalg.norm(cross, axis=1)
     keep = lens > 1e-12
@@ -476,7 +482,13 @@ def _face_planes(faces: np.ndarray):
     n = cross[keep] / lens[keep, None]
     lo = f.min(axis=1)
     hi = f.max(axis=1)
-    return f, n, lo, hi
+    if normals is None:
+        flat = np.zeros(len(f), dtype=bool)
+    else:
+        given = normals[keep]
+        along = np.einsum("ijk,ik->ij", given, n)
+        flat = np.all(along >= FLAT_COS * np.linalg.norm(given, axis=2), axis=1)
+    return f, n, lo, hi, flat
 
 
 FLUSH_SNAP_M = 1e-7  # the grid of the second try at an overlap: a corner moves at most 0.05 um
@@ -606,7 +618,7 @@ def flush_faces(surfaces: dict[int, Surface], parts, *, alternatives=None) -> li
 
     def planes(pid: int):
         if pid not in plane_cache:
-            plane_cache[pid] = _face_planes(surfaces[pid].faces)
+            plane_cache[pid] = _face_planes(surfaces[pid].faces, getattr(surfaces[pid], "normals", None))
         return plane_cache[pid]
 
     findings: list[dict] = []
@@ -624,8 +636,8 @@ def flush_faces(surfaces: dict[int, Surface], parts, *, alternatives=None) -> li
         pa, pb = planes(pid_a), planes(pid_b)
         if pa is None or pb is None:
             continue
-        fa, na, loa, hia = pa
-        fb, nb, lob, hib = pb
+        fa, na, loa, hia, flata = pa
+        fb, nb, lob, hib, flatb = pb
         # Filter faces to the shared part-overlap box before pairing.
         ov_lo = np.maximum(lo_a, lo_b) - FLUSH_PLANE_M
         ov_hi = np.minimum(hi_a, hi_b) + FLUSH_PLANE_M
@@ -633,9 +645,10 @@ def flush_faces(surfaces: dict[int, Surface], parts, *, alternatives=None) -> li
         mb = np.all((hib >= ov_lo) & (lob <= ov_hi), axis=1)
         if not (np.any(ma) and np.any(mb)):
             continue
-        fa, na, loa, hia = fa[ma], na[ma], loa[ma], hia[ma]
-        fb, nb, lob, hib = fb[mb], nb[mb], lob[mb], hib[mb]
+        fa, na, loa, hia, flata = fa[ma], na[ma], loa[ma], hia[ma], flata[ma]
+        fb, nb, lob, hib, flatb = fb[mb], nb[mb], lob[mb], hib[mb], flatb[mb]
         total_area = 0.0
+        flat = True
         unknown_face = None
         representative = None
         for ia, ib in _flush_pairs(loa, hia, lob, hib):
@@ -659,6 +672,7 @@ def flush_faces(surfaces: dict[int, Surface], parts, *, alternatives=None) -> li
                     # The first pair of boxes may meet only in empty space.
                     # Recommend the first contributing normal in source order.
                     positive = sa[mask][area > 0.]
+                    flat = flat and bool(np.all(flata[positive]) and np.all(flatb[sb[mask][area > 0.]]))
                     if len(positive):
                         first = int(positive.min())
                         if representative is None or first < representative:
@@ -672,6 +686,7 @@ def flush_faces(surfaces: dict[int, Surface], parts, *, alternatives=None) -> li
                 "groups": [parts[pair[0]].group, parts[pair[1]].group],
                 "area_m2": round(total_area, 6),
                 "normal": [round(float(c), 4) for c in rep_normal],
+                "flat": flat and not unmeasured,  # both sides are lit as flat faces wherever they overlap
                 "advice": "offset one part by at least 2 mm along the normal to prevent z-fighting",
             }
             if unmeasured:
