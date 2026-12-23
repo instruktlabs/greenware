@@ -2,14 +2,15 @@
 <html lang="en">
 <head>
 <meta charset="utf-8">
-<meta name="viewport" content="width=device-width, initial-scale=1">
-<meta name="robots" content="noindex, nofollow">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <title>Gallery · Greenware</title>
-<meta name="description" content="Play five scenes built in Python and inspect every asset in them.">
+<meta name="description" content="Play five scenes built in Python with Greenware, then inspect the assets they are made of and the code behind each one.">
+<!--HEAD_SEO-->
 </head>
 <body class="examples" data-page="gallery">
-<header><a href="/" class="brand">Greenware</a><span class="links"><a href="/gallery/" aria-current="page">Gallery</a><a href="/examples/">Examples</a><a href="/docs/">Documentation ↗</a></span></header>
-<main>
+<a href="#content" class="skip">Skip to content</a>
+<!--STATIC_MASTHEAD-->
+<main id="content" class="wrap">
   <section id="browse">
     <h1>The <em>gallery</em></h1>
     <p class="lead">The scenes you can play and the assets they are made of. Everything here is also among the <a href="/examples/">examples</a>.</p>
@@ -21,6 +22,7 @@
     </nav>
     <p role="status" id="status"></p>
     <div id="cards"></div>
+    <!--STATIC_LIST-->
   </section>
   <section id="detail" hidden>
     <a id="back" href="./">← Gallery</a>
@@ -32,15 +34,22 @@
         <div class="tools"><button id="play" aria-pressed="false" hidden>Play motion</button><button id="wire" aria-pressed="false">Wireframe</button><button id="fit">Fit</button><button id="reset">Reset view</button></div>
       </div>
       <aside>
-        <a id="complete" hidden></a>
         <p id="description"></p>
-        <h2>Current view</h2>
+        <a id="complete" class="button line-button" hidden></a>
+        <div id="get">
+          <a class="button primary" id="glb" download hidden>Download GLB</a>
+          <p class="fine" id="glb-note"></p>
+          <p class="mono" id="copy-label">Copy the program</p>
+          <div id="command"><code></code><button type="button" id="copy">Copy</button></div>
+          <p class="fine" id="waiting" hidden></p>
+          <a href="#source" id="jump">Read the Python ↓</a>
+        </div>
+        <p class="fine" id="terms"></p>
+        <h2>In this view</h2>
         <dl><dt>Draw calls</dt><dd id="draws">—</dd><dt>Triangles</dt><dd id="triangles">—</dd><dt>Materials</dt><dd id="count">—</dd></dl>
         <p class="fine" id="mode"></p>
         <details><summary>Materials in view</summary><ul id="materials"></ul></details>
-        <details open><summary>Workshop</summary><div id="related"></div></details>
-        <p id="get"><a class="source" id="glb" download>Download GLB ↓</a></p>
-        <a class="source" href="#source" id="jump">Read the Python ↓</a>
+        <details open><summary>From the same workshop</summary><div id="related"></div></details>
       </aside>
     </div>
     <section id="source">
@@ -51,6 +60,8 @@
     </section>
   </section>
 </main>
+<!--STATIC_FOOTER-->
+<div role="status" id="notice"></div>
 <script type="module" src="/src/examples.ts"></script>
 </body>
 </html>

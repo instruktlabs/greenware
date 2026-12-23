@@ -5,10 +5,10 @@ import { createHash } from 'node:crypto'
 import { existsSync, readdirSync, readFileSync, lstatSync } from 'node:fs'
 import { gunzipSync } from 'node:zlib'
 import { ORIGIN, variant, released, unreleased } from './variant.mjs'
-import { loadWalkthroughs, WALKTHROUGH_SPECS } from './site-pages.mjs'
+import { loadWalkthroughs, sitePages, WALKTHROUGH_SPECS } from './site-pages.mjs'
 import { readExampleIndex, shownExamples } from './excerpts.mjs'
 
-import { checkedWorkshops, workshopMode } from './workshops.mjs'
+import { checkedWorkshops, offered, workshopMode } from './workshops.mjs'
 import { displaySources } from './sources.mjs'
 const workshops = workshopMode()
 const { indexable, figure } = variant()
@@ -103,7 +103,11 @@ for (const item of Object.values(library)) {
   }
 }
 if (workshops) {
-  const pack = checkedWorkshops(read)
+  // The staged set is locked. The build carries its Dove Wash part, and nothing of the workshops only the site had.
+  const pack = offered(checkedWorkshops(path => readFileSync('public/' + path)))
+  assert(read('library/workshops.json').equals(pack.manifest), 'Workshop inventory changed')
+  for (const file of pack.files) assert(read(file).equals(readFileSync('public/' + file)), 'Changed workshop media ' + file)
+  assert(JSON.parse(pack.manifest).entries.every(e => catalog.examples.some(row => row.entry === e.entry)))
   for (const file of pack.files) previews.add(file)
   expected.push('dove/index.html','library/workshops.json')
 }
@@ -112,6 +116,7 @@ const expectedCovers = [
   ...(figure ? ['bane-800', 'bane-1600'] : []),
   'aurelian-800', 'aurelian-1600', 'tides-800', 'tides-1600', 'tides-2304',
   'gate-960', 'clock-960', 'pump-960', 'port-960', 'saltline-800', 'saltline-1600',
+  ...(workshops ? ['dove-800', 'dove-1600'] : []),
 ]
 expected.push('stills/greenware-social.jpg')
 for (const cover of expectedCovers) expected.push('stills/' + cover + '.webp')
@@ -137,8 +142,10 @@ const authoredJsChunks = []
 const uiJsChunks = []
 const expectedAssets = [
   ...(figure ? ['actor'] : []),
-  ...(workshops ? ['dove', 'dove:css', 'character-passes', 'dove-figure', 'figure.model', 'model-bytes', 'thumb-stick',
-    'collections', 'GLTFLoader', 'three.module'] : ['meshopt_decoder.module']),
+  // Bane's scene shares these with Dove Wash and the example pages. Without him they are folded into the pages.
+  ...(workshops && figure ? ['character-passes', 'dove-figure', 'figure.model', 'collections'] : []),
+  ...(workshops ? ['dove', 'dove:css', 'model-bytes', 'thumb-stick',
+    'GLTFLoader', 'three.module'] : ['meshopt_decoder.module']),
   // Saltline's page carries the WebGPU build of three.js. Its motion data is one file per character.
   'saltline', 'saltline:css', 'prepare.worker', 'redline:json', 'afterglow:json',
   // The example pages share one script and the index.
@@ -209,7 +216,8 @@ if (indexable) {
   assert.equal(robots, 'User-agent: *\nDisallow: /\n')
 }
 const sitemap = readText('sitemap.xml')
-const expectedUrls = [`${ORIGIN}/`, `${ORIGIN}/docs/`, `${ORIGIN}/code/`, ...slugs.map(s => `${ORIGIN}/code/${s}/`)]
+const expectedUrls = [`${ORIGIN}/`, `${ORIGIN}/docs/`, `${ORIGIN}/code/`, ...slugs.map(s => `${ORIGIN}/code/${s}/`),
+  ...sitePages(workshops).map(page => `${ORIGIN}/${page}/`)]
 const actualLocs = [...sitemap.matchAll(/<loc>([^<]+)<\/loc>/g)].map(m => m[1])
 assert.deepEqual(actualLocs, expectedUrls, 'Unexpected sitemap URLs')
 assert(!sitemap.includes('404.html'), '404.html must not appear in sitemap.xml')
@@ -220,6 +228,8 @@ const canonicalPages = [
   { file: 'docs/index.html', url: `${ORIGIN}/docs/`, expectType: 'TechArticle' },
   { file: 'code/index.html', url: `${ORIGIN}/code/`, expectType: 'CollectionPage' },
   ...slugs.map(slug => ({ file: `code/${slug}/index.html`, url: `${ORIGIN}/code/${slug}/`, expectType: 'SoftwareSourceCode' })),
+  ...sitePages(workshops).map(page => ({ file: `${page}/index.html`, url: `${ORIGIN}/${page}/`,
+    expectType: page === 'gallery' || page === 'examples' ? 'CollectionPage' : 'WebPage' })),
 ]
 const seenTitles = new Set()
 const seenCanonicals = new Set()
@@ -249,6 +259,7 @@ for (const page of canonicalPages) {
   const frame = jpeg.indexOf(Buffer.from([0xff, 0xc0]))
   assert(frame > 0 && jpeg.readUInt16BE(frame+5) === 630 && jpeg.readUInt16BE(frame+7) === 1200)
   assert(html.includes('<meta name="twitter:card" content="summary_large_image" />'), 'Missing twitter:card in ' + page.file)
+  assert(html.includes('<link rel="icon" '), 'Missing favicon in ' + page.file)
   assert(html.includes('Instrukt Labs'), 'Missing Instrukt Labs branding in ' + page.file)
 
   // No external subresources (stylesheets, scripts, images) — site must work completely offline.

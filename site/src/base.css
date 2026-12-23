@@ -107,7 +107,10 @@ h2{font-size:clamp(2.1rem,3.04vw,3.55rem)}
 .choices,.destinations{gap:.38em;flex-wrap:wrap}
 .choices button,.destinations button{font-size:clamp(.8rem,.95vw,1.06rem);padding:.65em 1.3em;line-height:1.16;border-radius:10em;border:1px solid var(--rule)}
 .choices button[aria-pressed=true],.destinations button[aria-pressed=true]{border-color:var(--ink)}
-.cards{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:var(--gap)}
+.cards{display:grid;grid-template-columns:repeat(6,minmax(0,1fr));gap:calc(1.6*var(--gap)) var(--gap)}
+.cards .entry{grid-column:span 2}
+/* Five works fill two rows: a pair above three. Four sit two by two. */
+.cards:has(>:nth-child(5))>:nth-child(-n+2),.cards:has(>:nth-child(4)):not(:has(>:nth-child(5)))>.entry{grid-column:span 3}
 .entry{min-width:0;display:flex;flex-direction:column}
 .entry .license-note{margin-top:auto;padding-top:.55rem}
 .entry .picture{aspect-ratio:1.42}
@@ -234,6 +237,7 @@ details{border-top:1px solid var(--rule);padding:1rem 0}
   .section-head{flex-wrap:wrap;padding:1.6rem 0 1.2rem}
   .choices button{font-size:.8rem}
   .cards,.experiment,.split{grid-template-columns:1fr;gap:1.95rem}
+  .cards.cards>.entry:nth-child(n){grid-column:auto}
   .entry .picture{aspect-ratio:1.59}
   .entry p{max-width:40ch;font-size:.96rem}
   .entry h3{font-size:1.62rem}

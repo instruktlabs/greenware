@@ -16,7 +16,8 @@ const exhibits = new Map<string, Exhibit>([
   ['example:pumpvault', __FIGURE__
     ? { key: 'bane', picture: 'pump-960', subject: 'The environment for Bane', code: '/code/pumpvault/', scene: true }
     : { picture: 'pump-960', subject: 'The Pump Vault environment', code: '/code/pumpvault/' }],
-  ['example:saltline', { picture: 'saltline-800', subject: 'The town and harbour', code: '/gallery/?code#item/example%3Asaltline' }],
+  ['example:saltline', { picture: 'saltline-800', subject: 'The town and harbour', code: '/code/saltline/' }],
+  ['example:dove', { picture: 'dove-800', subject: 'The desert road', code: '/code/dove/' }],
 ])
 
 const groups = [

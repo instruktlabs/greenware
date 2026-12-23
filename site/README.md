@@ -10,14 +10,15 @@ make those numbers different.
 | --- | --- | --- |
 | The observatory | [Gallery of Tides](../examples/gallery/) | `tides` |
 | Meridian Station | [Aurelian](../examples/aurelian/) and [Meridian Anchorage](../examples/berth/) | `aurelian`, `sparse` and `dock` |
-| The Pump Vault | [The vault](../examples/pumpvault/) | `vault` and the separately supplied character `figure` |
+| The Pump Vault | [The vault](../examples/pumpvault/) and [Bane](../examples/bane/) | `vault` and `figure` |
 | Saltline | [The town and both characters](../examples/saltline/) | `saltline`, `redline` and `afterglow` |
 | Dove Wash | [The wash, road and motorcycle](../examples/dove/) | `wash` and `runoff` |
 
 The example browser opens on finished visual references. Techniques teach an operation
 and scene parts show how a larger program fits together. Search covers all three.
 The browser imports [the same index](../examples/index.json) as the Python library.
-The character is a runtime download with nine clips. Its source and references stay private.
+It shows the examples in that index and no others.
+Bane is a runtime download with nine clips. His program is in the examples too. He is fan art, and no license is claimed for him.
 
 ## Run locally
 
@@ -77,7 +78,8 @@ from the live frame. Shadow maps and reflections can submit geometry again.
 
 By default (`GREENWARE_SITE_INDEX` unset or `0`), builds stay in private-preview mode
 (`noindex, nofollow`, `X-Robots-Tag`, `Disallow: /`). Set `GREENWARE_SITE_INDEX=1` for
-the indexable `https://greenware.dev` production build. The five original showcase GLBs
+the indexable `https://greenware.dev` production build. That covers the gallery, the example library and
+the Saltline and Dove Wash pages, which are in the site map. The five original showcase GLBs
 carry CC0-1.0 labels and Apache-2.0 code links. Dove Wash and the Saltline town and characters are CC0-1.0 too. Bane stays labeled as fan art of a
 third-party character excluded from CC0-1.0 and Apache-2.0. His program is `example:bane`.
 

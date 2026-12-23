@@ -21,6 +21,12 @@ const version = project.match(/^\[project\]\s+name\s*=\s*"greenware"\s+version\s
 if (!version) throw new Error('Expected a Greenware release version in pyproject.toml')
 export const waiting = unreleased(version)
 const packaged = row => !waiting.includes(row.entry.split('/')[0])
+/** The copy command for an example, or its folder on GitHub while the version on PyPI lacks it. */
+const alternative = id => {
+  const folder = id.replace('example:', '').split('/')[0]
+  return waiting.includes(folder) ? { url: `${REPO_BLOB.replace('/blob/', '/tree/')}examples/${folder}` }
+    : { command: `greenware examples --copy ${id} --out programs` }
+}
 
 export const REPO_URL = 'https://github.com/instruktlabs/greenware'
 export const REPO_BLOB = `${REPO_URL}/blob/main/`
@@ -687,13 +693,13 @@ function renderMasthead(active) {
       <a class="brand" href="/" aria-label="Greenware home"><img src="/identity/sprout.webp" width="42" height="42" alt="">Greenware</a>
       <nav aria-label="Main navigation">
         <a href="/gallery/"${current('gallery')}>Gallery</a>
-        <a href="/examples/">Examples</a>
+        <a href="/examples/"${current('examples')}>Examples</a>
         <a href="/code/"${current('code')}>Code</a>
         <a href="/docs/"${current('docs')}>Docs</a>
         <a href="/#engines">Engines</a>
         <a class="repo-link" href="${REPO_URL}" target="_blank" rel="noopener noreferrer">GitHub ${svgIcon('up')}</a>
       </nav>
-      <a class="button line-button header-cta" href="${active === 'code' ? '/gallery/' : '/code/'}">${active === 'code' ? 'Open 3D gallery' : 'Browse code'} ${svgIcon('up')}</a>
+      <a class="button line-button header-cta" href="${active === 'docs' ? '/code/' : '/docs/'}">${active === 'docs' ? 'Browse code' : 'Get started'} ${svgIcon('up')}</a>
     </header>`
 }
 
@@ -1174,7 +1180,7 @@ function renderWalkthroughHtml({ released, walkthrough, allWalkthroughs, indexab
         <div class="mono">Fan-art notice · Not CC0 · Not Apache-2.0</div>
         <h3>${escapeHtml(w.fanArtCallout.heading)}</h3>
         <p>${escapeHtml(w.fanArtCallout.body)}</p>
-        <p class="fine">${escapeHtml(w.fanArtCallout.alternativeText)} <code>greenware examples --copy ${escapeHtml(w.fanArtCallout.alternativeId)} --out programs</code></p>
+        <p class="fine">${escapeHtml(w.fanArtCallout.alternativeText)} ${(({ command, url }) => command ? `<code>${escapeHtml(command)}</code>` : `<a class="inline-link" href="${url}">Read ${escapeHtml(w.fanArtCallout.alternativeId)} on GitHub</a>`)(alternative(w.fanArtCallout.alternativeId))}</p>
       </aside>`
     : ''
 
@@ -1447,7 +1453,7 @@ function renderWalkthroughMarkdown({ released, walkthrough, figure }) {
   if (w.fanArtCallout && figure) {
     lines.push(
       '> **Fan-art notice (not CC0, not Apache-2.0):** ' + w.fanArtCallout.body,
-      '> ' + w.fanArtCallout.alternativeText + ` (\`greenware examples --copy ${w.fanArtCallout.alternativeId} --out programs\`)`,
+      '> ' + w.fanArtCallout.alternativeText + (({ command, url }) => command ? ` (\`${command}\`)` : ` [Read ${w.fanArtCallout.alternativeId} on GitHub](${url})`)(alternative(w.fanArtCallout.alternativeId)),
       '',
     )
   }
@@ -1672,8 +1678,9 @@ export function buildRobotsTxt({ indexable }) {
   return `User-agent: *\nAllow: /\n\nSitemap: ${ORIGIN}/sitemap.xml\n`
 }
 
-export function buildSitemapXml(walkthroughs) {
-  const urls = [`${ORIGIN}/`, `${ORIGIN}/docs/`, `${ORIGIN}/code/`, ...walkthroughs.map(w => w.url)]
+export function buildSitemapXml(walkthroughs, workshops = false) {
+  const urls = [`${ORIGIN}/`, `${ORIGIN}/docs/`, `${ORIGIN}/code/`, ...walkthroughs.map(w => w.url),
+    ...sitePages(workshops).map(page => `${ORIGIN}/${page}/`)]
   return [
     '<?xml version="1.0" encoding="UTF-8"?>',
     '<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">',
@@ -1683,9 +1690,52 @@ export function buildSitemapXml(walkthroughs) {
   ].join('\n')
 }
 
+/** The pages with an index.html of their own. Dove Wash needs the reviewed workshops. */
+export const sitePages = workshops => ['gallery', 'examples', 'saltline', ...(workshops ? ['dove'] : [])]
+const POLISHED = ['aurelian', 'berth', 'gallery', 'pumpvault', 'saltline', 'dove']
+
+/** The library and play pages share the header, footer, search and sharing tags of the rest of the site. */
+export function enrichPageHtml(html, page, { indexable, figure = true, examplesRoot = EXAMPLES_ROOT } = {}) {
+  const title = html.match(/<title>([^<]+)<\/title>/)?.[1]
+  const description = html.match(/<meta name="description" content="([^"]+)"/)?.[1]
+  if (!title || !description) throw Error(`The ${page} page needs a title and a description`)
+  const canonical = `${ORIGIN}/${page}/`, library = page === 'gallery' || page === 'examples'
+  const head = [
+    robotsMeta(indexable),
+    '<meta name="theme-color" content="#f8f7f2" />',
+    `<link rel="canonical" href="${canonical}" />`,
+    '<link rel="icon" type="image/svg+xml" href="/identity/sprout.svg" />',
+    '<meta property="og:type" content="website" />',
+    '<meta property="og:site_name" content="Greenware" />',
+    `<meta property="og:title" content="${title}" />`,
+    `<meta property="og:description" content="${description}" />`,
+    `<meta property="og:url" content="${canonical}" />`,
+    shareMeta,
+    '<meta name="twitter:card" content="summary_large_image" />',
+    `<meta name="twitter:title" content="${title}" />`,
+    `<meta name="twitter:description" content="${description}" />`,
+    jsonLdScript({
+      '@context': 'https://schema.org', '@type': library ? 'CollectionPage' : 'WebPage', name: title, description,
+      url: canonical, isPartOf: { '@type': 'WebSite', name: 'Greenware', url: `${ORIGIN}/` },
+      publisher: { '@type': 'Organization', name: 'Instrukt Labs', url: `${ORIGIN}/` },
+    }),
+  ].join('\n')
+  // Without scripts the library is still a list of programs to read.
+  const rows = shownExamples(readExampleIndex(examplesRoot), figure).examples
+    .filter(e => page === 'examples' || POLISHED.includes(e.entry.split('/')[0]))
+  const list = `<noscript><p>The 3D views need JavaScript. Every program is on GitHub, with <a href="/code/">annotated walkthroughs</a> of the main scenes.</p><ul>
+${rows.map(e => `<li><a href="${REPO_BLOB}examples/${e.entry}">${escapeHtml(e.title)}</a> ${escapeHtml(e.description)}</li>`).join('\n')}
+</ul></noscript>`
+  return html
+    .replace('<!--HEAD_SEO-->', () => head)
+    .replace('<!--STATIC_MASTHEAD-->', () => renderMasthead(page))
+    .replace('<!--STATIC_FOOTER-->', () => renderFooter())
+    .replace('<!--STATIC_LIST-->', () => list)
+}
+
 // Static HTML enrichment for the homepage so /, cards, Aurelian comparison, engine handover,
 // licensing, fan-art notice and JSON-LD are complete before any JS runs.
-export function enrichHomeHtml(html, { released = false, indexable, figure = true, siteRoot = SITE_ROOT, examplesRoot = EXAMPLES_ROOT } = {}) {
+export function enrichHomeHtml(html, { released = false, indexable, figure = true, workshops = false, siteRoot = SITE_ROOT, examplesRoot = EXAMPLES_ROOT } = {}) {
   const models = readModelData(siteRoot)
   const walkthroughs = loadWalkthroughs({ examplesRoot, siteRoot, figure })
   const socialDesc = figure
@@ -1847,21 +1897,26 @@ export function enrichHomeHtml(html, { released = false, indexable, figure = tru
               <a class="text-link" href="${c.codePath}">${escapeHtml(c.codeLabel)} ${svgIcon('up')}</a>
               <a class="text-link" data-files="${c.key}" href="/models/${c.downloadFile}" download="${c.downloadName}" aria-label="${escapeHtml(c.downloadAria)}">${escapeHtml(c.downloadLabel)} ${svgIcon('down')}</a>
             </div>
-          </article>`).concat(`<article class="entry">
-            <a href="/saltline/">
+          </article>`).concat([
+    ['saltline', 'Saltline', 'Seaside town', 'Two fighters in a sunlit street that runs down to a harbour',
+      'Walk, run and spar through a hillside town above a working harbour.', 'Play', 600],
+    ...(workshops ? [['dove', 'Dove Wash', 'Desert road', 'A concrete culvert under a sandstone bank with Joshua trees',
+      'Ride across the steel truss or explore the wash on foot.', 'Ride', 450]] : []),
+  ].map(([key, title, type, alt, caption, action, height]) => `<article class="entry">
+            <a href="/${key}/">
               <div class="picture">
-                <img src="/stills/saltline-800.webp" alt="Two fighters in a sunlit street that runs down to a harbour" width="800" height="564" loading="lazy">
-                <span class="chip">Seaside town</span>
+                <img src="/stills/${key}-800.webp" alt="${alt}" width="800" height="${height}" loading="lazy">
+                <span class="chip">${type}</span>
               </div>
-              <h3>Saltline ${svgIcon('up')}</h3>
+              <h3>${title} ${svgIcon('up')}</h3>
             </a>
-            <p>Walk, run and spar through a hillside town above a working harbour.</p>
+            <p>${caption}</p>
             <p class="license-note">CC0-1.0 art · Apache-2.0 code</p>
             <div class="entry-meta">
-              <a class="text-link" href="/saltline/">Play ${svgIcon('arrow')}</a>
-              <a class="text-link" href="/gallery/?code#item/example%3Asaltline">Code ${svgIcon('up')}</a>
+              <a class="text-link" href="/${key}/">${action} ${svgIcon('arrow')}</a>
+              <a class="text-link" href="/code/${key}/">Code ${svgIcon('up')}</a>
             </div>
-          </article>`).join('\n          ')
+          </article>`)).join('\n          ')
 
   const staticComparison = `${formatNumber(models.sparse.triangles)} triangles (3 arches, ${formatMb(models.sparse.bytes)}) vs ${formatNumber(models.aurelian.triangles)} triangles (6 arches, ${formatMb(models.aurelian.bytes)}) · ${models.aurelian.primitives} mesh primitives. Both builds come from aurelian.gw.py.`
 
@@ -1879,10 +1934,12 @@ export function enrichHomeHtml(html, { released = false, indexable, figure = tru
     ['1b. Or on macOS (zsh) / Linux (bash)', 'python3.13 -m venv .venv && source .venv/bin/activate'],
     [released ? '2. Install Greenware' : '2. Install the supplied portable wheel', installCommand(released)],
     ['3. Check the tools and your devices', 'greenware discover --capabilities'],
-    ['4. Copy Aurelian into your project', 'greenware examples --copy example:aurelian --out my-models/programs'],
+    ['4. Make a workspace. For an agent, choose its client with --harness', 'greenware init --path my-models --skills'],
+    ['5. Copy Aurelian into it', 'greenware examples --copy example:aurelian --out my-models/programs'],
+    ['6. Build it, then open my-models/out/aurelian', 'greenware build --program my-models/programs/aurelian/aurelian.gw.py --out my-models/out'],
   ].map(([label, cmd]) => `<p>${escapeHtml(label)}</p><code>${escapeHtml(cmd)}</code>`).join('')
 
-  const staticHeroCounter = figure ? '01 / 04' : '01 / 03'
+  const staticHeroCounter = '01 / 0' + (3 + Number(figure) + Number(workshops))
   const staticClosingLicense =
     'The core and Python examples use <strong>Apache-2.0</strong>. The optional Blender add-on uses GPL-3.0-or-later. The five original showcase GLBs (Aurelian 6-arch and 3-arch, Meridian Anchorage, Gallery of Tides and The Pump Vault environment), Dove Wash, and the Saltline town and characters are <strong>CC0-1.0</strong>. ' +
     (figure
@@ -1906,7 +1963,7 @@ export function enrichHomeHtml(html, { released = false, indexable, figure = tru
     .replace(/<i data-icon="([a-z]+)"><\/i>/g, (_, name) => svgIcon(name))
 }
 
-export function generateStaticAssets({ released = false, indexable, figure = true, cssFiles, jsFile, siteRoot = SITE_ROOT, examplesRoot = EXAMPLES_ROOT }) {
+export function generateStaticAssets({ released = false, indexable, figure = true, workshops = false, cssFiles, jsFile, siteRoot = SITE_ROOT, examplesRoot = EXAMPLES_ROOT }) {
   const index = shownExamples(readExampleIndex(examplesRoot), figure)
   const models = readModelData(siteRoot)
   const walkthroughs = loadWalkthroughs({ examplesRoot, siteRoot, figure })
@@ -1923,7 +1980,7 @@ export function generateStaticAssets({ released = false, indexable, figure = tru
   }
   files.set('404.html', render404Html({ walkthroughs, exampleCount: index.examples.length, indexable, cssFiles, jsFile }))
   files.set('robots.txt', buildRobotsTxt({ indexable }))
-  files.set('sitemap.xml', buildSitemapXml(walkthroughs))
+  files.set('sitemap.xml', buildSitemapXml(walkthroughs, workshops))
   files.set('llms.txt', buildLlmsTxt({ released, walkthroughs, index, figure }))
   files.set('examples-index.v1.json', buildExamplesIndexJson({ released, walkthroughs, index, models, figure }))
 
