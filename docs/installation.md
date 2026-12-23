@@ -46,13 +46,13 @@ source .venv/bin/activate
 The portable wheel uses the same commands on all three platforms. Install it first to check the Python dependencies and graphics driver. See [platform verification](native-wheel.md#platform-verification) for current test coverage.
 
 ```sh
-python -m pip install ./wheels/greenware-0.1.5-py3-none-any.whl
+python -m pip install ./wheels/greenware-0.1.6-py3-none-any.whl
 ```
 
 For a native install, use the wheel whose tag matches your system in the fresh environment instead. On x86-64 Windows that is
 
 ```sh
-python -m pip install ./wheels/greenware-0.1.5-cp311-abi3-win_amd64.whl
+python -m pip install ./wheels/greenware-0.1.6-cp311-abi3-win_amd64.whl
 ```
 
 On Linux, use the `cp311-abi3-manylinux_…` wheel built for your architecture. On Apple silicon, use the portable wheel or [build the accelerator locally](native-wheel.md#build-and-install). See [platform verification](native-wheel.md#platform-verification) for tested versions.
@@ -62,7 +62,7 @@ Both wheels use the same package name and version. Pip can skip a switch from on
 Pip normally resolves dependencies from its configured sources. For an **offline install**, put all required dependency wheels for your Python version and platform in `dependencies`. Use a fresh environment and disable indexes.
 
 ```sh
-python -m pip install --no-index --find-links ./dependencies ./wheels/greenware-0.1.5-py3-none-any.whl
+python -m pip install --no-index --find-links ./dependencies ./wheels/greenware-0.1.6-py3-none-any.whl
 ```
 
 The [wheel builder](native-wheel.md#build-and-install) produces Greenware's own packages. You supply the dependency folder. A bare package name with `--find-links` can lose the path needed by `greenware init`.
@@ -88,7 +88,7 @@ For a **matching pair** from the same build with identical dependencies, you can
 
 ```sh
 # Replace the filename with the native wheel for your system (for example cp311-abi3-manylinux_… on Linux)
-python -m pip install --no-index --force-reinstall --no-deps ./wheels/greenware-0.1.5-cp311-abi3-win_amd64.whl
+python -m pip install --no-index --force-reinstall --no-deps ./wheels/greenware-0.1.6-cp311-abi3-win_amd64.whl
 python -m pip check
 greenware discover --capabilities
 ```
@@ -106,7 +106,7 @@ Upgrade refreshes unchanged templates. If the report lists an edited file under 
 
 ## Add only what your task needs
 
-Specify extras on the wheel path as part of the original installation, for example `python -m pip install "./wheels/greenware-0.1.5-py3-none-any.whl[three,unwrap]"`.
+Specify extras on the wheel path as part of the original installation, for example `python -m pip install "./wheels/greenware-0.1.6-py3-none-any.whl[three,unwrap]"`.
 
 | Task | Python extra | Other requirements |
 | --- | --- | --- |
