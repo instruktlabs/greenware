@@ -1749,7 +1749,6 @@ function renderCodeIndexMarkdown({ released, walkthroughs, index, figure }) {
       `- HTML walkthrough: ${w.url}`,
       `- Markdown walkthrough: ${w.markdownUrl}`,
       w.copyCommand ? `- Copy command: \`${w.copyCommand}\`` : `- Availability: ${WAITING_NOTE} ${w.githubDir}`,
-      ...(w.copyCommand ? [`- Source folder: ${w.githubDir}`] : []),
       `- Key edit: ${w.edit.heading} (\`${w.edit.location}\`)`,
       `- ${w.models[0].download ? 'Optimized GLB' : 'Site model'}: ${formatNumber(m.triangles)} triangles, ${formatMb(m.bytes)} (CC0-1.0)`,
       `- Summary: ${w.summary}`,
@@ -1838,7 +1837,7 @@ function renderWalkthroughMarkdown({ released, walkthrough, figure }) {
     lines.push('Run inside an activated Greenware virtual environment on Windows (PowerShell 7), macOS (zsh) or Linux (bash):', '')
     lines.push('```sh')
     for (const c of w.edit.commands) lines.push(`# ${c.label}\n${c.cmd}`)
-    lines.push('```')
+    lines.push('```', '', `Source folder: ${w.githubDir}`)
   } else lines.push(`${WAITING_NOTE} ${w.githubDir}`)
   lines.push('', '## Requirements & Notes', '')
   for (const r of w.requirements) lines.push(`- ${r}`)
