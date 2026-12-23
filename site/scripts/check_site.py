@@ -205,13 +205,14 @@ def check(browser, url, out, mobile):
             assert sorted(actual) == expected, (tag, actual)
             return actual
 
-        assert len(check_group('showcase')) == 7
-        assert find('#entries img').count()==5
+        assert len(check_group('showcase')) == 9
+        assert find('#entries img').count()==6
         find('#entries img').last.evaluate('img=>img.decode()')
         snap("04-showcase")
         find('#library input').fill("Bane")
-        assert find('#entries details').count() == 1
-        find('#entries summary').first.click()
+        assert find('#entries details').count() == 2
+        assert find('#entries [data-example]').first.get_attribute("data-example") == "example:bane"
+        find('#entries [data-example="example:pumpvault"] summary').click()
         assert "environment" in find('#entries').inner_text().lower()
         assert find('#entries a[data-exhibit]').get_attribute("href") == "#view/bane/play"
         find('#entries [data-files]').first.click()
@@ -222,11 +223,11 @@ def check(browser, url, out, mobile):
         find('#library input').fill("")
         find('#categories button').nth(1).click()
         lessons = check_group('technique')
-        assert len(lessons) == 11 and 'example:frostwater/pioneer' in lessons
+        assert len(lessons) == 10 and 'example:frostwater/pioneer' in lessons
         find('#categories button').nth(2).click()
         pieces = check_group('component')
         assert len(pieces) == 94 and 'example:frostwater/pioneer' not in pieces
-        assert len(lessons) + len(pieces) == 105
+        assert len(lessons) + len(pieces) == 104
         find('#library input').fill("lion")
         find('#entries summary').first.click()
         assert "example:gallery/lion" in find('#entries').inner_text()
