@@ -134,6 +134,18 @@ def _finite3(kind: str, v: Any) -> list[float]:
     return out
 
 
+def _not_a_shape(given: Any) -> str:
+    """What part() was handed instead of one shape, with the likely slip in the program."""
+    said = "part() takes one shape such as box(...); it was given "
+    if given is None:
+        return said + "None. Does the helper that makes the shape return it?"
+    if isinstance(given, (list, tuple)):
+        return said + f"a {type(given).__name__} of {len(given)}. Call part() once for each shape, or join() them"
+    if isinstance(given, type) or callable(given):
+        return said + f"{getattr(given, '__name__', 'a function')} itself. Call it, as in box(1, 1, 1)"
+    return said + f"a {type(given).__name__}"
+
+
 class Asset:
     """An asset as parts. `build(p)` returns one of these."""
 
@@ -268,7 +280,7 @@ class Asset:
         whatever the order parts are declared in, and names a moving part's node too. `on` may be a bone: the
         part is placed in the bone's frame and skinned to it."""
         if not isinstance(shape, Shape):
-            raise TypeError("part() takes a shape such as box(...)")
+            raise TypeError(_not_a_shape(shape))
         rec: dict[str, Any] = {
             "id": len(self._parts),
             "group": _name("group", group),

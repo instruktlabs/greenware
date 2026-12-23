@@ -80,10 +80,13 @@ class ShapeRecord(BaseModel):
             if (not isinstance(size, list) or len(size) != 3
                     or not all(isinstance(s, (int, float)) and s > 0 for s in size)):
                 raise ValueError("box needs size: three numbers greater than 0")
-            _only(self.params, "box", {"size"}, {"radius"})
+            _only(self.params, "box", {"size"}, {"radius", "steps"})
             radius = self.params.get("radius", 0.0)
             if not (_number(radius) and 0 <= radius <= min(size) / 2):
                 raise ValueError("box radius must be from 0 to half its shortest side")
+            if "steps" in self.params and not (radius and _int_ge(self.params["steps"], 1)
+                                               and self.params["steps"] <= LIMITS["box_steps"]):
+                raise ValueError(f"box steps must be from 1 to {LIMITS['box_steps']}, on a box with a radius")
         elif self.kind == "cylinder":
             _only(self.params, "cylinder", {"radius", "length", "axis"}, {"sides"})
             _positive(self.params, "cylinder", "radius", "length")
@@ -669,6 +672,13 @@ class DropRecord(BaseModel):
 class ShowFromRecord(BaseModel):
     model_config = ConfigDict(extra="forbid")
     show_from: int = Field(ge=1, strict=True)
+    until: int | None = Field(default=None, ge=2, strict=True)
+
+    @model_validator(mode="after")
+    def _ends_later(self) -> "ShowFromRecord":
+        if self.until is not None and self.until <= self.show_from:
+            raise ValueError("show_from(n, until=m) needs m above n: the group leaves at level m")
+        return self
 
 
 class BlockRecord(BaseModel):
@@ -1507,6 +1517,9 @@ class PartsRecord(BaseModel):
                     name, start = next(iter(rule.model_dump().items()))
                     if start >= levels.count - 1:
                         raise ValueError(f"levels: {group} uses {name} at the crossed cards. Change the group sooner.")
+                    if (getattr(rule, "until", None) or 0) >= levels.count - 1:
+                        raise ValueError(f"levels: {group} uses until={rule.until} at the crossed cards, which replace "
+                                         "every group. Leave until out.")
         for group, rule in levels.rules.items():
             if group not in groups:
                 raise ValueError(f"levels: the asset has no group {group}")
@@ -1527,6 +1540,9 @@ class PartsRecord(BaseModel):
                 name, start = next(iter(rule.model_dump().items()))
                 if start >= levels.count:
                     raise ValueError(f"levels: {group} uses {name} from level {start}, past the last of {levels.count}")
+                if (getattr(rule, "until", None) or 0) >= levels.count:
+                    raise ValueError(f"levels: {group} uses until={rule.until}, past the last of {levels.count}. "
+                                     "Leave until out to keep it to the last level")
         # Every level must draw something and every drop must be reachable.
         from greenware.levels.rules import level_count, present
 
@@ -1562,3 +1578,6 @@ class PartsRecord(BaseModel):
                 if start >= count:
                     raise ValueError(f"levels: {group} uses {name} from level {start}, which is never reached. "
                                      f"Use {name}({count}), or change another group sooner")
+                if (getattr(rule, "until", None) or 0) >= count:
+                    raise ValueError(f"levels: {group} uses until={rule.until}, which is never reached. The far levels "
+                                     f"stop at {count}. Leave until out, or change another group sooner")

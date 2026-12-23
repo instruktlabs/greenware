@@ -647,6 +647,7 @@ def picture(
     parts: list[str] | None = None,
     overlays: list[str] | None = None,
     clay: bool = False,
+    pose: dict[str, float] | None = None,
 ) -> CameraPictureResult | SheetResult:
     """Draw an asset sheet or an eight-view scene orbit, or choose cameras. Aim at a scene node like "house.1".
     Use metres, Z up, front -Y. Cameras replace pictures/<name>.png and <name>.cameras.json in the bundle.
@@ -673,6 +674,8 @@ def picture(
         overlays: attachments draws unlabeled dots; colliders draws fitted wireframes. A replay keeps its overlays.
         clay: inspect the shape in opaque matte gray, without paint, maps or glow. Glass and cutouts look solid.
             Defaults to six asset angles or a scene orbit, named clay. Reuse cameras without clay to see the paint.
+        pose: move joints for this picture, by moving part: {"jib": 35} in degrees for a hinge, metres for a slide,
+            within its limits. The bundle keeps its rest pose. Defaults to an orbit.
     """
     import re
 
@@ -697,6 +700,22 @@ def picture(
         picture_refusal(resolve(bundle), kind=kind, level=level, overlays=overlays, views=views, reviews=REVIEWS)
         if not clay and kind is None and all(v is None for v in cameras_given.values()):
             kind = "orbit"  # a scene has no review sheet: the whole scene from all round
+    if pose is not None:
+        if scene is not None:
+            raise GreenwareError("BAD_ARGUMENT", "pose moves one asset's joints, and this bundle is a scene",
+                                 "give the bundle of the asset itself, in the scene's assets folder")
+        if not pose:
+            raise GreenwareError("BAD_ARGUMENT", "pose names no moving part",
+                                 'give at least one, for example pose={"lid": 40}, or leave pose out')
+        if kind in REVIEWS:
+            raise GreenwareError("BAD_ARGUMENT", f"the {kind} review is drawn at rest and takes no pose",
+                                 "leave kind out for an orbit of the posed asset, or give views")
+        if overlays or any(isinstance(v, dict) and (v.get("attachment_labels") or v.get("attachment_facing"))
+                           for v in views or []):
+            raise GreenwareError("BAD_ARGUMENT", "overlays and attachment labels are drawn at rest and take no pose",
+                                 "leave out the overlays and labels, or leave out pose")
+        if kind is None and views is None and cameras is None:
+            kind = "orbit"
     if clay and kind is None and views is None and cameras is None:
         if parts is not None:
             kind = "parts"
@@ -762,12 +781,21 @@ def picture(
         record = None
     else:
         stored, record, places, members, inventory = _asset_source(bundle)
+        if pose is not None:
+            from dataclasses import replace
+
+            from greenware.view.posed import pose_bundle, spelt
+
+            stored, points = pose_bundle(stored, places, pose)
+            places = replace(_places(stored, record), points=points)
     last = len(stored.levels) - 1
     if level is not None and not 0 <= level <= last:
         raise GreenwareError("BAD_ARGUMENT", f"the bundle has no level {level}; its levels are 0 to {last}",
                              f"give level from 0 to {last}; 0 is the full detail")
 
-    sheet_notes = []
+    sheet_notes = [] if pose is None else [
+        f"posed: {spelt(pose, stored.sidecar['joints'])}. The cameras file does not keep the pose: give it again to "
+        "draw the same picture"]
     if cameras is not None:
         ancestors = tuple(p["asset"] for p in stored.sidecar.get("remixed_from", []))
         head, saved = _saved(cameras, stored.asset, ancestors=ancestors, follow=follow)
@@ -776,6 +804,9 @@ def picture(
         layout = head["layout"]
         grid = layout["grid"]
         overlays = layout["overlays"]
+        if pose is not None and (overlays or any(view.get(key) for view in saved for key in ATTACHMENT_KEYS)):
+            raise GreenwareError("BAD_ARGUMENT", "this cameras file draws overlays or attachment labels, which take no pose",
+                                 "give the views again without them, or leave out pose")
         if scene is not None:
             # Saved layouts arrive after the ordinary argument check. A scene
             # has no single parts record for drawing sockets or collision.
@@ -849,6 +880,8 @@ def picture(
                                  f"give groups from this bundle: {_listed(members)}")
 
     header = f"{stored.asset}   /   {name}   /   look-1" + (f"   /   level {level}" if level else "")
+    if pose is not None:
+        header += "   /   posed"
     if clay and name != "clay":
         header += "   /   clay"
     triangles = stored.sidecar["triangles"] if scene is not None else None

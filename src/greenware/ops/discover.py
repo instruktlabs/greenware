@@ -113,6 +113,7 @@ class DiscoverResult(BaseModel):
                                                                   f"folder {ws.get('folder')})",
                 f"targets    {c['targets']['note']}",
                 f"ops        {', '.join(c['operations'])}",
+                f"examples   {c['examples']}",
                 f"collection {c['collection']['mcp_command']} adds {', '.join(c['collection']['mcp_tools'])}",
                 f"SDK or CLI {', '.join(c['collection']['sdk_cli_only'])}",
                 f"kinds      {', '.join(c['part_kinds'])}",

@@ -15,6 +15,11 @@ class GreenwareError(Exception):
         if next:
             self.add_note(f"next: {next}")
 
+    def __reduce__(self):
+        # A process pool pickles what its worker raised. Rebuild from the fields, whatever a subclass's own
+        # arguments are, and carry the notes over once.
+        return _rebuilt, (type(self), self.args, self.__dict__)
+
     def to_json(self) -> dict:
         return {"error": {"code": self.code, "message": self.message, "next": self.next}}
 
@@ -30,6 +35,16 @@ class Fault(ValueError):
     def __init__(self, message: str, next: str) -> None:
         super().__init__(message)
         self.next = next
+
+    def __reduce__(self):
+        return _rebuilt, (type(self), self.args, self.__dict__)
+
+
+def _rebuilt(kind: type, args: tuple, fields: dict) -> Exception:
+    error = kind.__new__(kind, *args)
+    error.args = args
+    error.__dict__.update(fields)
+    return error
 
 
 @contextmanager

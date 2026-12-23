@@ -11,6 +11,7 @@ from __future__ import annotations
 
 import inspect
 import json
+import os
 import re
 import sys
 import typing
@@ -607,6 +608,10 @@ def plain_examples(tokens: list[str]) -> list[str]:
 def main(argv: list[str] | None = None) -> int:
     from cyclopts import CycloptsError
 
+    for stream in (sys.stdout, sys.stderr):
+        # Piped output is read by agents and tools, as UTF-8. Windows would otherwise write its own code page.
+        if not os.environ.get("PYTHONIOENCODING") and hasattr(stream, "reconfigure") and not stream.isatty():
+            stream.reconfigure(encoding="utf-8")
     tokens = plain_examples(list(argv if argv is not None else sys.argv[1:]))
     try:
         # Cyclopts would print its own boxed text and exit: a command line it cannot read is refused here as every
