@@ -26,10 +26,12 @@ if __package__:
     from .pack_engine_resources import THREE
     from .pack_examples import verify as verify_examples
     from .pack_native_notices import verify as verify_native_notices
+    from .pack_search_model import verify as verify_search_model
 else:
     from pack_engine_resources import THREE
     from pack_examples import verify as verify_examples
     from pack_native_notices import verify as verify_native_notices
+    from pack_search_model import verify as verify_search_model
 
 ROOT = Path(__file__).resolve().parents[1]
 TESTS = (
@@ -130,6 +132,8 @@ def _check_paths(archive):
 
 
 # Every distribution carries these five files and lists each one as a License-File.
+# Bane is fan art with no license given. The reference says so where a reader of the metadata looks.
+LICENSE_EXPRESSION = "Apache-2.0 AND GPL-3.0-or-later AND MIT AND LicenseRef-Bane-No-License"
 LICENSE_FILES = ("LICENSE", "NOTICE", "LICENSING.md", "CC0-1.0.txt", "GPL-3.0.txt")
 # The standard legal texts are pinned. LICENSE is the Apache 2.0 text with an https
 # link in its appendix. Review a changed text before recording its new digest.
@@ -151,8 +155,8 @@ THREE_LICENSES = {"0.188.0": "8b378ebe60e2fe500158cb0ac71cb5e8b7d92953c2abcc63a0
 MESHOPT_LICENSES = {"1.1.1": "f03037ca7bad1e3eb7f4a63fa6084a8baabd5ba30d3c239a9a7f35705d873e26"}
 # Checkout folders that never ship, at any depth and inside packaged archives.
 PRIVATE_FOLDERS = {"site", "projects", "agent", "evidence", "out", "dist", ".git", ".venv", ".local"}
-# Private character sources and local secret files never ship anywhere in a distribution.
-PRIVATE_NAMES = re.compile(r"(?i)(?:^|[._-])bane(?:$|[._-])|^\.env(?:\.|$)")
+# Local secret files never ship anywhere in a distribution.
+PRIVATE_NAMES = re.compile(r"(?i)^\.env(?:\.|$)")
 SOURCE_ROOTS = {"PKG-INFO", "pyproject.toml", "pyproject.toml.orig", "src", *LICENSE_FILES}
 # A user's home on Windows, Linux or macOS. Placeholders such as C:\Users\<name>, the shared
 # and public profiles and macOS's /Users/Shared engine locations are allowed.
@@ -229,8 +233,8 @@ def _check_license_metadata(raw, label):
     if tuple(int(part) for part in version.split(".")) < (2, 4):
         raise RuntimeError(f"{label}: Metadata-Version {version} cannot carry a License-Expression")
     expression = [str(value) for value in message.get_all("License-Expression", [])]
-    if expression != ["Apache-2.0 AND GPL-3.0-or-later"]:
-        raise RuntimeError(f"{label}: License-Expression must be Apache-2.0 AND GPL-3.0-or-later, got {expression}")
+    if expression != [LICENSE_EXPRESSION]:
+        raise RuntimeError(f"{label}: License-Expression must be {LICENSE_EXPRESSION}, got {expression}")
     if message.get_all("License") or any(str(c).startswith("License ::") for c in message.get_all("Classifier", [])):
         raise RuntimeError(f"{label}: a legacy License field or classifier conflicts with License-Expression")
     entries = [str(value) for value in message.get_all("License-File", [])]
@@ -266,6 +270,10 @@ def _check_third_party(files, package, label):
         verify_native_notices(files[notices + "native.md"], files[notices + "native.zip"])
     except (BadZipFile, KeyError, ValueError) as error:
         raise RuntimeError(f"{label}: invalid native notices: {error}") from error
+    try:
+        verify_search_model(files[package + "greenware/examples/blink.zip"])
+    except (BadZipFile, KeyError, ValueError) as error:
+        raise RuntimeError(f"{label}: invalid search model or notice: {error}") from error
     resources = files.get(package + "greenware/engine-resources.zip")
     if resources is None:
         raise RuntimeError(f"{label}: missing engine-resources.zip")
@@ -334,7 +342,7 @@ def verify_notices(path):
             if private_names:
                 raise RuntimeError(f"{label}: private file or folder {private_names} in {inner}")
             _scan_local(f"{label}: {inner}", payload)
-    print(f"{label}: Apache-2.0 AND GPL-3.0-or-later with {len(LICENSE_FILES)} license files; native, Three.js, Earcut and "
+    print(f"{label}: {LICENSE_EXPRESSION} with {len(LICENSE_FILES)} license files; native, Three.js, Earcut and "
           f"meshoptimizer notices verified; {count} files and archive members free of private paths", flush=True)
 
 
@@ -387,6 +395,8 @@ def verify_plain(plain, source):
         required = {
             "greenware/examples/__init__.py",
             "greenware/examples/cli.py",
+            "greenware/examples/meaning.py",
+            "greenware/examples/blink.zip",
             workshops,
             "greenware/engine-resources.zip",
             "greenware/ops/mcp.py",

@@ -14,6 +14,7 @@ import json
 import math
 import os
 import re
+import shutil
 import subprocess
 import sys
 import tarfile
@@ -483,6 +484,8 @@ EDGE_LIGHT = """\
     let ka = min(kr.x*kr.x,exp2(-9.28*nv))*kr.x+kr.y;
     let kb = vec2f(-1.04,1.04)*ka+kr.zw;
     let sky_spec = reflected*(f0*kb.x+kb.y)*(1.+f0*(1./(kb.x+kb.y)-1.));"""
+SHEET_SHADOWS = "2.0 if shadows else 0.0"  # the approved receiving-plane shadows of 17 December 2026
+SHEET_SHADOWS_BEFORE = "float(shadows)"
 DRAW_SHEETS = """\
 import hashlib, json, os, sys
 from pathlib import Path
@@ -527,7 +530,15 @@ def test_sheet_and_build_draw_the_same_bytes_as_before_picture(workspace, tmp_pa
     script = tmp_path / "draw_sheets.py"
     script.write_text(DRAW_SHEETS, encoding="utf-8")
     hashes = {}
-    now = Path(greenware.__file__).resolve().parents[1]  # the source under test
+    # The approved shadows are switched off in a copy of the source under test, so every other change still shows.
+    # test_sheet_shadows.py checks the shadows themselves.
+    now = tmp_path / "now" / "src"
+    shutil.copytree(Path(greenware.__file__).resolve().parent, now / "greenware",
+                    ignore=shutil.ignore_patterns("__pycache__"))
+    device = now / "greenware" / "view" / "device.py"
+    text = device.read_text(encoding="utf-8")
+    assert text.count(SHEET_SHADOWS) == 1
+    device.write_text(text.replace(SHEET_SHADOWS, SHEET_SHADOWS_BEFORE), encoding="utf-8")
     for label, source in (("before", old / "src"), ("now", now)):
         env = {**os.environ, "PYTHONPATH": str(source)}
         done = subprocess.run([sys.executable, str(script), str(source), built["bundle"], label], capture_output=True,

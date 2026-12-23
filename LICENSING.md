@@ -2,11 +2,11 @@
 
 ## Software
 
-Greenware’s core software, including the Python example programs, is available under the [Apache License, Version 2.0](LICENSE). Keep the [notice](NOTICE) with redistributions as applicable. You can build commercial games with Greenware. The code license does not set the license for the original art you create.
+Greenware’s core software, including the Python example programs except [`examples/bane/`](examples/bane/README.md), is available under the [Apache License, Version 2.0](LICENSE). Keep the [notice](NOTICE) with redistributions as applicable. You can build commercial games with Greenware. The code license does not set the license for the original art you create.
 
 ## Blender add-on
 
-The optional [Blender add-on](importers/greenware-blender/README.md) is distributed under the [GNU General Public License, version 3 or later](https://www.gnu.org/licenses/gpl-3.0.html). Its ZIP contains the Python source and the [license text](GPL-3.0.txt). Greenware distributions that include both components list `Apache-2.0 AND GPL-3.0-or-later`. Each component retains its own terms. Install it through Blender only if you want to work with Greenware deliveries there. Creating an asset, rendering its preview and exporting its GLB require neither Blender nor the add-on.
+The optional [Blender add-on](importers/greenware-blender/README.md) is distributed under the [GNU General Public License, version 3 or later](https://www.gnu.org/licenses/gpl-3.0.html). Its ZIP contains the Python source and the [license text](GPL-3.0.txt). Greenware distributions list `Apache-2.0 AND GPL-3.0-or-later AND MIT AND LicenseRef-Bane-No-License`. MIT covers bundled components such as the example search model. `LicenseRef-Bane-No-License` marks the program in `examples/bane/`, for which no license is given (see the exclusions below). Each component retains its own terms. Install it through Blender only if you want to work with Greenware deliveries there. Creating an asset, rendering its preview and exporting its GLB require neither Blender nor the add-on.
 
 ## Showcase art
 
@@ -20,10 +20,15 @@ We dedicate our rights in the following original 3D assets, including their orig
 | The Pump Vault | The underground environment, walkways and machinery |
 | Dove Wash | The dry and rainy desert, its road, rock and plants, the culvert, the steel bridge and the Kestrel motorcycle |
 | Saltline | The town, harbour and street assets, and the characters Redline and Afterglow with their clothing |
+| Aurora Pass | The mountain station with its platform, furniture, snow, larch and Milo the porter |
+| Frostwater | The lake shore, cirque, footbridge, trees and reeds |
+| Ridge Lake | The hillside, lake, trail refuge and spruce |
+| Pipit, Walking surveyor and Trail stop bench | The mail truck, the field worker and the bench |
+| Solid edges | The portable work light and the visitor station |
 
 You can copy, modify, combine, sell or redistribute this art without credit. If you want to credit the project, “Made with Greenware by Instrukt Labs” is welcome.
 
-**Exclusions.** Bane and other third-party characters, supplied references, brand marks including the Sprout logo, and the presentation films and audio are outside this dedication. Bane is fan art of a third-party character and is also outside the Apache License. It is not affiliated with or endorsed by the character’s owner, and the rights in the character belong to its owner. The character is separate from the Pump Vault environment and from Dove Wash, where the site can show him as the rider. A screenshot or movie containing the character does not become CC0 through the environment. We cannot grant permissions over another party’s rights. See the [CC0 summary](https://creativecommons.org/publicdomain/zero/1.0/).
+**Exclusions.** Bane and other third-party characters, supplied references, brand marks including the Sprout logo and the cast emblem of it in `examples/mark/`, and the presentation films and audio are outside this dedication. Bane is fan art of a third-party character. His model and the program in `examples/bane/` are also outside the Apache License, and we claim no license over them. It is not affiliated with or endorsed by the character’s owner, and the rights in the character belong to its owner. The character is separate from the Pump Vault environment and from Dove Wash, where the site can show him as the rider. A screenshot or movie containing the character does not become CC0 through the environment. We cannot grant permissions over another party’s rights. See the [CC0 summary](https://creativecommons.org/publicdomain/zero/1.0/).
 
 ## Bundled components
 
@@ -31,8 +36,9 @@ Third-party components keep their own terms. Check the files that accompany the 
 
 - The engine resource archive includes Three.js with its MIT text in `node_modules/three/LICENSE` and the [Mapbox Earcut notice](importers/greenware-three/THIRD_PARTY_NOTICES.txt).
 - The meshoptimizer archive carries its MIT license in `package/LICENSE.md`. This also covers the packaged decoder.
+- The example search carries the word vectors of [blink-8M-int8](https://huggingface.co/minishlab/blink-8M-int8) by Minish in `greenware/examples/blink.zip`, with their MIT text in `LICENSE.txt` inside it.
 - The [native notice index](src/greenware/notices/native.md) links the Rust and dependency inventory to the archived texts. The native extension is optional.
 - The site lists font and viewer credits in `/identity/notices.txt`. Engine applications and their SDKs have their own terms.
 - The separate Blender add-on uses Blender's Python API. Consult the [Blender license FAQ](https://www.blender.org/support/faq/) before distributing that add-on. The downloadable models can be used independently of the add-on.
 
-The current checkout is a private release candidate. Review the notices in the actual package and engine exports before distribution.
+Review the notices in the actual package and engine exports before distribution.

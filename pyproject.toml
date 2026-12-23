@@ -1,10 +1,10 @@
 [project]
 name = "greenware"
-version = "0.1.5"
+version = "0.1.6"
 description = "Build revisable 3D game assets and scenes from Python, inspect the results, and export glTF bundles."
 readme = { file = "PYPI.md", content-type = "text/markdown" }
 requires-python = ">=3.11"
-license = "Apache-2.0 AND GPL-3.0-or-later"
+license = "Apache-2.0 AND GPL-3.0-or-later AND MIT AND LicenseRef-Bane-No-License"
 license-files = ["LICENSE", "NOTICE", "LICENSING.md", "CC0-1.0.txt", "GPL-3.0.txt"]
 authors = [{ name = "Instrukt Labs" }]
 classifiers = [

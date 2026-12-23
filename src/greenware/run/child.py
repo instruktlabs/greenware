@@ -42,7 +42,7 @@ def _run(path: Path, params_file: str, out: str, observed: dict[str, str], previ
         made = module.build(SimpleNamespace(**params))
         from greenware.author.asset import Asset
         from greenware.author.scene import Scene
-        from greenware.run.recipe import imported_inputs
+        from greenware.run.recipe import imported_inputs, outside_modules
 
         later = None
         if isinstance(made, Scene):  # its assets' programs are the parent's to run, each in a process of its own
@@ -82,6 +82,8 @@ def _run(path: Path, params_file: str, out: str, observed: dict[str, str], previ
             more, outside = imported_inputs(path, later)
             record["_modules"] = sorted({*modules, *more})
             record["_external"] = sorted({*external, *outside})
+        if outside := outside_modules(record["_external"]):
+            record["_outside"] = outside
         record["_observed"] = observed
         if declared is not None:
             record["_declared"] = declared
@@ -104,7 +106,9 @@ def _run(path: Path, params_file: str, out: str, observed: dict[str, str], previ
         if isinstance(e, BadDeclaration):  # a declaration in PARAMS that contradicts itself (MS-16)
             return _fail(out, e.code, f"{said}{where}", own or "correct the declaration in the program's PARAMS, then build again")
         return _fail(out, "PROGRAM_FAILED", f"{said}{where}" if own else f"{type(e).__name__}: {e}{where}",
-                     own or "change the program as the message says, then build again")
+                     own or ("this computer ran out of free memory: close what you can and build again. If it still stops, "
+                             "use smaller pictures or fewer vertices" if isinstance(e, MemoryError)
+                             else "change the program as the message says, then build again"))
 
 
 def _fail(out: str, code: str, message: str, next: str) -> int:

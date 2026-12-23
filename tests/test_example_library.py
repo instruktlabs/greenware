@@ -13,6 +13,7 @@ from greenware.ops.cli import main
 from greenware.ops.table import load_all
 from helpers.three_ways import every_route
 from scripts import pack_examples as pack
+from scripts import pack_search_model as search_model
 
 
 def test_checked_workshops_match_exact_sources_and_copy_to_fresh_folders(tmp_path):
@@ -73,6 +74,74 @@ def test_categories_edits_and_optional_requirements():
     assert all(item["edit"] for item in entries.values())
     entries["example:gallery/lion"]["files"].clear()
     assert examples.search("lion")[0]["files"]
+
+
+def test_everyday_words_find_the_example_a_person_means():
+    for query, wanted in (("desert motorcycle", "example:dove/kestrel"), ("motorbike", "example:dove/kestrel"),
+                          ("lorry", "example:saltline/truck"), ("waiter", "example:saltline/barista"),
+                          ("skyscraper", "example:saltline/skyline"), ("cliff", "example:frostwater/cirque"),
+                          ("seaside town", "example:saltline"), ("dockside crane", "example:saltline/crane"),
+                          ("a person wearing clothes", "example:surveyor"), ("space ship", "example:aurelian")):
+        found = [row["id"] for row in every_route("discover", kind="example", query=query, limit=8)["matches"]]
+        assert wanted in found, (query, found)
+
+
+def _found(query, **more):
+    return every_route("discover", kind="example", query=query, **more)
+
+
+def test_a_search_goes_by_meaning_when_no_example_holds_the_words():
+    for query, wanted in (("automobile", "saltline/coupe"), ("creature", "gallery/griffin"),
+                          ("something to ride", "dove/kestrel"), ("letterbox", "aurora_pass/postbox"),
+                          ("sunshade", "saltline/roof_shade"), ("old rusty machine", "pumpvault/pump")):
+        assert examples.search(query) == []
+        result = _found(query)
+        assert "example:" + wanted in [row["id"] for row in result["matches"]], query
+        assert {row["match"] for row in result["matches"]} == {"meaning"} and "may not fit" in result["next"]
+    # A tag still limits it, and an ordinary search never mixes in a guess.
+    assert all("vehicle" in row["tags"] for row in _found("automobile", tag="vehicle")["matches"])
+    assert all(row["kind"] != "example" for row in every_route("discover", query="automobile")["matches"])
+
+
+def test_examples_that_hold_the_words_stay_first_and_related_ones_follow():
+    bike = _found("bike")
+    assert [row["match"] for row in bike["matches"]] == ["words"] + ["related"] * 4 and "related" in bike["next"]
+    assert bike["matches"][0]["id"] == "example:dove/kestrel"
+    assert {"example:saltline/coupe", "example:pipit"} <= {row["id"] for row in bike["matches"]}
+    # Enough matches, an exact ID or title, and a plain listing add nothing.
+    assert {row["match"] for row in _found("tree")["matches"]} == {"words"} and "next" not in _found("tree")
+    for exact in ("example:gallery/griffin", "Carrara lion"):
+        assert {row["match"] for row in _found(exact)["matches"]} == {"words"}
+    assert _found("bike", limit=2)["matches"] == bike["matches"][:2]
+
+
+def test_the_search_falls_back_to_words_without_its_vectors(monkeypatch):
+    from greenware.examples import meaning
+
+    monkeypatch.setattr(meaning, "_table", lambda: None)
+    rows, note = examples.find("purple motorcycle")
+    assert rows[0]["id"] == "example:dove/kestrel" and "'purple'" in note
+    assert examples.find("automobile") == ([], None)
+    assert [r["id"] for r in examples.find("bike")[0]] == ["example:dove/kestrel"]
+
+
+def test_the_word_vectors_are_the_published_ones_with_their_license():
+    packed = search_model.ARCHIVE.read_bytes()
+    search_model.verify(packed)
+    with ZipFile(BytesIO(packed)) as archive:
+        assert "MIT License" in archive.read("LICENSE.txt").decode()
+
+
+def test_the_command_takes_plain_words(capsys):
+    def said(*words):
+        code = main(["examples", *words])
+        return code, capsys.readouterr().out
+
+    assert said("list") == said() and said()[0] == 0
+    assert said("desert", "motorcycle") == said("--query", "desert motorcycle")
+    assert said("lion", "--json") == said("--query", "lion", "--json")
+    assert main(["examples", "lion", "--copy", "example:gallery/lion"]) != 0
+    assert "greenware examples --help" in "".join(capsys.readouterr())
 
 
 def test_command_line_copies_without_replacing_local_work(tmp_path, capsys):
@@ -160,7 +229,7 @@ def test_purpose_filters_distinguish_finished_work_and_focused_examples(workspac
     assert all(len(set(row["tags"]) & purposes) == 1 and row["purpose"] in row["tags"] for row in entries)
     featured = examples.search(tag="showcase")
     assert {"example:gallery/tides", "example:berth", "example:aurelian", "example:pumpvault", "example:saltline",
-            "example:saltline/redline", "example:saltline/afterglow"} == {row["id"] for row in featured}
+            "example:saltline/redline", "example:saltline/afterglow", "example:dove", "example:bane"} == {row["id"] for row in featured}
     assert entries[:len(featured)] == featured
     assert Counter(x["purpose"] for x in entries).keys() == purposes
     assert examples.search("lion", tag="component")[0]["id"] == "example:gallery/lion"
@@ -223,3 +292,13 @@ def test_reading_stays_inside_the_library_and_says_what_to_do(kw):
     with pytest.raises(GreenwareError) as refused:
         source(**kw)
     assert refused.value.code == "BAD_ARGUMENT" and refused.value.next
+
+
+def test_fan_art_says_so_wherever_it_is_offered():
+    """Bane is a packaged example with no license claimed. The title, tag, note and README each say what he is."""
+    row = examples.search("bane")[0]
+    assert "fan art" in row["title"] and "fan-art" in row["tags"] and "No license is claimed" in row["note"]
+    assert [r["id"] for r in examples.search(tag="fan-art")] == ["example:bane"]
+    assert _found("villain")["matches"][0]["id"] == "example:bane"
+    readme = every_route("source", program="example:bane/README.md")["excerpts"][0]["text"]
+    assert "fan art of a third-party character" in readme and "claims no license" in readme

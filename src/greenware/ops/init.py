@@ -106,35 +106,26 @@ def guide_text(skill_roots: list[str], skills: list[tuple[str, str]], python: st
         f"- Bash: `{shlex.quote(python)} {fallback}`",
         f"- PowerShell: `& '{powershell_python}' {fallback}`",
         "",
-        "Check that `workspace` gives this folder as `root`. If MCP points elsewhere or fails, tell the user",
-        "and use the command line here. Stop if no shell is available. The answer also gives limits and timeouts.",
+        "Check that `workspace` gives this folder as `root`. If MCP points elsewhere or fails, tell the user and use the command line here. Stop if no shell is available. The answer also gives limits and timeouts.",
+        "",
+        "## Start from an example",
+        "Editable examples ship with Greenware; look there first as a frame of reference (not a quality bar): `greenware examples lion`, `greenware examples --copy example:gallery/lion --out programs`, or over MCP `discover(kind=\"example\", query=\"lion\")`.",
         "",
         *_targets_lines(),
-        f"The grammar card, `{skill_roots[0]}/{CARD}`, or `discover` with no arguments, is one page with the frame, a",
-        "program, and every signature. For one entry, try `discover(query=\"attachment point\")`, then",
-        "`discover(ids=[\"api:attach\"])`. Start with these public contracts. If skill files",
-        "cannot be read, ask for `discover(ids=[\"guide:program-contract\", \"guide:review-and-measures\"])`.",
+        f"The grammar card, `{skill_roots[0]}/{CARD}`, or `discover` with no arguments, is one page with the frame, a program, and every signature. For one entry, try `discover(query=\"attachment point\")`, then `discover(ids=[\"api:attach\"])`. Start with these public contracts. If skill files cannot be read, ask for `discover(ids=[\"guide:program-contract\", \"guide:review-and-measures\"])`.",
         "",
         "## The loop",
-        "Report triangles and draw calls. Leave limits unset unless supplied. Preserve owner budgets.",
-        "If over budget, report the cost and ask before changing limits or making them warnings.",
-        "In `programs/<asset>.gw.py` start with `material=\"frame\"` on a part. Add `asset.material(...)` later.",
-        "Run `build` for sheets and stage times. Try `greenware picture --bundle out/<asset> --clay`.",
-        "Check shape and joins from several angles. Use `picture` for close-ups and replay the cameras in colour.",
-        "Use `sheet` on the CLI for far levels and `measure` for sizes and gaps. Before delivery, `check` rebuilds",
-        "and compares. Use `matrix` to verify imports in the target engines.",
-        "",
-        "Edit from the intended bundle's source ID. Read UTF-8 and refresh outdated pictures. "
-        "For `UNTRUSTED_PROGRAM`, review the source with the owner before allowing execution.",
-        "For missing or wrong `next:` or conflicting views, log steps in `notes.md` in `.greenware/` and tell the user.",
+        "Report triangles and draw calls. Leave limits unset unless supplied. Preserve owner budgets; if over budget, report the cost and ask before changing limits or making them warnings.",
+        "In `programs/<asset>.gw.py` start with `material=\"frame\"` on a part and add `asset.material(...)` later. Run `build` for sheets and stage times, and try `greenware picture --bundle out/<asset> --clay`.",
+        "Check shape and joins from several angles, use `picture` for close-ups and replay the cameras in colour, use `sheet` on the CLI for far levels and `measure` for sizes and gaps. Before delivery, `check` rebuilds and compares; `matrix` checks target engines.",
+        "Edit from the intended bundle's source ID. Read UTF-8 and refresh outdated pictures. For `UNTRUSTED_PROGRAM`, review the source with the owner before allowing execution. For missing or wrong `next:` or conflicting views, log steps in `notes.md` in `.greenware/` and tell the user.",
         "",
         "## Skills",
         f"The skills are in {roots}. Open the one for the job:",
         *[f"- `{name}`: {use}" for name, use in skills],
         "",
         "## The command line and MCP",
-        "MCP lists the operations for these targets. `greenware --help` lists all of them with the same names",
-        "and arguments. Search with `greenware discover --query hinge`.",
+        "MCP lists the operations for these targets. `greenware --help` lists all of them with the same names and arguments. Search with `greenware discover --query hinge`.",
         "",
     ]
     return "\n".join(lines)
@@ -144,13 +135,8 @@ def _targets_lines() -> list[str]:
     """What holds whenever the owner chooses: the answer, and never this file, says whether they have."""
     from greenware.ops.targets import CHANGE, DECLARED_TARGETS
 
-    return ["External readers are optional. Build and preview assets with Greenware alone.",
-            f"If an import check is needed, ask which target to use: {', '.join(DECLARED_TARGETS)}. The owner sets them with",
-            f"`{CHANGE}`.", "",
-            "`targets.runnable` lists local readers. By default, `matrix` checks declared GLB readers only.",
-            "In Studio use `greenware roblox --bundle out/<asset> --editable --run` for a local model.",
-            "After reopening, run `require(m.Greenware).restore(m)` on model m. Ask for Studio mesh views",
-            "with `matrix` and `--engines roblox`. For static s&box ModelDoc export see the check skill.", ""]
+    return [f"External readers are optional. Build and preview assets with Greenware alone. If an import check is needed, ask which target to use ({', '.join(DECLARED_TARGETS)}); the owner sets them with `{CHANGE}`.",
+            "`targets.runnable` lists local readers. By default, `matrix` checks declared GLB readers only. In Studio use `greenware roblox --bundle out/<asset> --editable --run` (after reopening, `require(m.Greenware).restore(m)`), or `matrix` with `--engines roblox` for mesh views. For static s&box ModelDoc export see the check skill.", ""]
 
 
 SKILL_USES = {
@@ -160,7 +146,7 @@ SKILL_USES = {
     "greenware-rig-animate": "pivots, weights, contacts, animation and motion checks.",
     "greenware-retopologize": "replacement loops, attribute transfer and pose-aware reduction.",
     "greenware-humanoid": "clothed characters, their rig, outfits and motion.",
-    "greenware-remix-asset": "a new asset or scene from a reviewed revision in a private collection.",
+    "greenware-remix-asset": "a new asset or scene from a packaged example or a reviewed revision in a private collection.",
 }
 
 

@@ -9,6 +9,7 @@ from pathlib import Path
 import re
 from typing import Any
 from zipfile import BadZipFile, ZipFile
+import zlib
 
 from greenware.errors import GreenwareError
 
@@ -45,6 +46,14 @@ def _words(text: str) -> set[str]:
     return {stem(word) for word in re.findall(r"[a-z0-9]+", text.casefold())}
 
 
+def _asked(query: str) -> set[str]:
+    """The words that say what is wanted. In "a person wearing clothes" that leaves out "a"."""
+    from greenware.guide.words import STOPWORDS
+
+    terms = _words(query)
+    return terms - _words(" ".join(STOPWORDS)) or terms
+
+
 def search(query: str = "", *, tag: str | None = None) -> list[dict[str, Any]]:
     """Return JSON-ready entries. Match every query word and, optionally, an exact tag.
 
@@ -57,9 +66,9 @@ def search(query: str = "", *, tag: str | None = None) -> list[dict[str, Any]]:
     try:
         with _bundle() as bundle:
             entries = _entries(bundle)
-    except (BadZipFile, KeyError, OSError, TypeError, ValueError):
+    except (BadZipFile, KeyError, OSError, TypeError, ValueError, zlib.error):
         raise _broken() from None
-    terms = _words(query)
+    terms = _asked(query)
     if query.strip() and not terms:
         return []
     ranked = []
@@ -77,6 +86,65 @@ def search(query: str = "", *, tag: str | None = None) -> list[dict[str, Any]]:
     order = {"showcase": 0, "technique": 1, "component": 2}
     ranked.sort(key=lambda item: (-item[0], order[item[1]["purpose"]]))
     return [row for _, row in ranked]
+
+
+def closest(query: str, *, tag: str | None = None, limit: int = 5) -> tuple[list[dict[str, Any]], list[str]]:
+    """When search() finds nothing, the examples that hold the most of the words, and the words they lack.
+
+    A word counts only when it is in a title, path or tag, so one stray word in a description is not a match.
+    """
+    words = list(dict.fromkeys(re.findall(r"[a-z0-9]+", query.casefold())))
+    terms = _asked(query)
+    best: list[dict[str, Any]] = []
+    held: set[str] = set()
+    for row in search(tag=tag):
+        found = terms & _words(" ".join([row["title"], row["entry"], *row["tags"]]))
+        if len(found) > len(held):
+            best, held = [], found
+        if found and len(found) == len(held):
+            best.append((row, found))
+    # Different examples can hold different words. Keep those that agree with the first, so the note is true of all.
+    # A description that holds the words too says the example is about them, not only near them.
+    rows = sorted((row for row, found in best if found == held),
+                  key=lambda row: -len(held & _words(row["title"] + " " + row["description"])))
+    return rows[:limit], [w for w in words if (s := _words(w)) & terms and not s & held]
+
+
+def find(query: str = "", *, tag: str | None = None, limit: int = 5) -> tuple[list[dict[str, Any]], str | None]:
+    """search(), then related examples when fewer than `limit` hold the words. The note says which are which.
+
+    Each row says how it was found in `match`: "words"; "related", like the first one that holds the words; or
+    "meaning", when none hold them and these are the closest. A search for an exact ID, path or title, and a
+    blank one, add nothing. When the word vectors are missing, the examples that hold some of the words stand in.
+    """
+    from greenware.examples.meaning import scores
+
+    rows = [{**row, "match": "words"} for row in search(query, tag=tag)]
+    asked = query.strip().casefold()
+    if not asked or not _asked(query) or len(rows) >= limit or any(
+            asked in (r["id"], r["entry"], r["title"].casefold()) for r in rows):
+        return rows, None
+    found = {row["id"] for row in rows}
+    everything = search(tag=tag)
+    close = scores(query, everything, like=rows[0] if rows else None)
+    if close is None:
+        if rows:
+            return rows, None
+        near, missing = closest(query, tag=tag, limit=limit)
+        words = ", ".join(f"'{w}'" for w in missing)
+        return ([{**row, "match": "words"} for row in near],
+                f"No example matches every word (not matched: {words}). These hold the others." if near else None)
+    # Below three fifths of the best score, what is left has little to do with the search.
+    ranked = sorted(((score, row) for score, row in zip(close, everything) if row["id"] not in found),
+                    key=lambda item: -item[0])
+    related = [{**row, "match": "related" if rows else "meaning"} for score, row in ranked
+               if score > 0 and score >= .6 * ranked[0][0]][:limit - len(rows)]
+    if not related:
+        return rows, None
+    if rows:
+        return rows + related, "The ones marked related do not hold your words. They are the most like the first match."
+    return related, ("No example holds all your words. These are the closest in meaning, and may not fit. "
+                     "greenware examples lists everything there is.")
 
 
 def _sources(archive, row):
@@ -127,7 +195,7 @@ def read(id: str) -> tuple[str, str, dict[str, Any]]:
                                      "discover(ids=['example:gallery/lion']) lists the files beside it.")
             _, _, sources = _sources(bundle, row)
             text = sources[path.partition("/")[2]].decode("utf-8")
-    except (BadZipFile, KeyError, OSError, TypeError, ValueError):
+    except (BadZipFile, KeyError, OSError, TypeError, ValueError, zlib.error):
         raise _broken() from None
     return path, text, row
 
@@ -148,7 +216,7 @@ def copy(id: str, *, out: str | Path) -> Path:
                 raise GreenwareError("BAD_ARGUMENT", f"Unknown example ID {id[:80]!r}.",
                                       "Use greenware examples to list the available IDs.")
             folder, entry, sources = _sources(bundle, match)
-    except (BadZipFile, KeyError, OSError, TypeError, ValueError):
+    except (BadZipFile, KeyError, OSError, TypeError, ValueError, zlib.error):
         raise _broken() from None
 
     try:

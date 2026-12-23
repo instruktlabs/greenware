@@ -16,12 +16,13 @@ const exhibits = new Map<string, Exhibit>([
   ['example:pumpvault', __FIGURE__
     ? { key: 'bane', picture: 'pump-960', subject: 'The environment for Bane', code: '/code/pumpvault/', scene: true }
     : { picture: 'pump-960', subject: 'The Pump Vault environment', code: '/code/pumpvault/' }],
-  ['example:saltline', { picture: 'saltline-800', subject: 'The town and harbour', code: '/gallery/?code#item/example%3Asaltline' }],
+  ['example:saltline', { picture: 'saltline-800', subject: 'The town and harbour', code: '/code/saltline/' }],
+  ['example:dove', { picture: 'dove-800', subject: 'The desert road', code: '/code/dove/' }],
 ])
 
 const groups = [
   ['showcase', 'Showcase', __FIGURE__
-    ? 'Start here for visual references. The programs are Apache-2.0. Gallery of Tides, Aurelian, Meridian Anchorage, The Pump Vault, Dove Wash and Saltline build CC0-1.0 art. Bane is a separate third-party fan-art runtime model excluded from CC0 and Apache-2.0.'
+    ? 'Start here for visual references. The programs are Apache-2.0. Gallery of Tides, Aurelian, Meridian Anchorage, The Pump Vault, Dove Wash and Saltline build CC0-1.0 art. Bane is third-party fan art excluded from CC0 and Apache-2.0.'
     : 'Start here for visual references. The programs are Apache-2.0. Gallery of Tides, Aurelian, Meridian Anchorage, The Pump Vault, Dove Wash and Saltline build CC0-1.0 art.'],
   ['technique', 'Techniques', 'Focused examples for learning a particular operation, from joint weights to steering.'],
   ['component', 'Scene parts', 'Individual pieces of a larger scene. Copy the workshop to see how the piece fits.'],

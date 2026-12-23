@@ -88,7 +88,8 @@ def retag_native(plain: Path, target: Path) -> Path:
     del message["License-File"]
     for entry in reversed(entries):
         message["License-File"] = entry
-    files[info.metadata] = message.as_bytes()
+    # maturin writes each field on one line, however long. The default here folds a line past 78 characters.
+    files[info.metadata] = message.as_bytes(policy=policy.compat32.clone(max_line_length=None))
     wheel = info.metadata.replace("METADATA", "WHEEL")
     files[wheel] = files[wheel].replace(b"Tag: py3-none-any", b"Tag: cp311-abi3-win_amd64")
     files["greenware/_native_core.pyd"] = b"MZ stand-in for the compiled module"
@@ -116,11 +117,11 @@ KINDS = ["sdist", "portable", "native"]
 def test_each_distribution_carries_the_apache_metadata_and_every_notice(artifacts, kind, capsys):
     path = artifacts[kind]
     check_native.verify_notices(path)
-    assert "Apache-2.0 AND GPL-3.0-or-later with 5 license files" in capsys.readouterr().out
+    assert f"{check_native.LICENSE_EXPRESSION} with 5 license files" in capsys.readouterr().out
     _, files = read(path)
     info = layout(path, files)
     message = BytesParser(policy=policy.default).parsebytes(files[info.metadata])
-    assert message["License-Expression"] == "Apache-2.0 AND GPL-3.0-or-later"
+    assert message["License-Expression"] == "Apache-2.0 AND GPL-3.0-or-later AND MIT AND LicenseRef-Bane-No-License"
     assert sorted(message.get_all("License-File")) == sorted(check_native.LICENSE_FILES)
     for name in check_native.LICENSE_FILES:
         assert files[info.licenses + name] == (ROOT / name).read_bytes()
@@ -165,6 +166,13 @@ def _in_workshops(inner_change):
     return change
 
 
+def _alter_search_model(name, change):
+    def run(files, at):
+        key = at.package + "greenware/examples/blink.zip"
+        files[key] = zip_bytes(files[key], lambda inner: inner.update({name: change(inner[name])}))
+    return run
+
+
 def _tamper_native_zip(files, at):
     key = at.package + "greenware/notices/native.zip"
     def change(inner):
@@ -196,6 +204,7 @@ def _add_root(name):
     return lambda files, at: {name: b"private"}
 
 
+LABEL = f"License-Expression: {check_native.LICENSE_EXPRESSION}".encode()
 NEGATIVE = {
     "Blender license is missing": (_in_resources(lambda inner: inner.pop(
         "importers/greenware-blender/greenware_blender/COPYING")), "Blender COPYING"),
@@ -203,9 +212,9 @@ NEGATIVE = {
         {"importers/greenware-blender/greenware_blender/__init__.py": b""})), "Blender __init__"),
     "helper license is missing": (_in_resources(lambda inner: inner.pop("LICENSE")), "helper LICENSE"),
     "helper notice is altered": (_in_resources(lambda inner: inner.update({"NOTICE": b"changed"})), "helper NOTICE"),
-    "expression is missing the add-on": (_replace(("metadata", ""), b"License-Expression: Apache-2.0 AND GPL-3.0-or-later",
+    "expression is missing the add-on": (_replace(("metadata", ""), LABEL,
         b"License-Expression: Apache-2.0"), "License-Expression"),
-    "expression is unrelated": (_replace(("metadata", ""), b"License-Expression: Apache-2.0 AND GPL-3.0-or-later",
+    "expression is unrelated": (_replace(("metadata", ""), LABEL,
                                               b"License-Expression: MIT"), "License-Expression"),
     "a License-File entry is missing": (_replace(("metadata", ""), b"License-File: NOTICE\n", b""), "License-File"),
     "an unlisted License-File entry": (_replace(("metadata", ""), b"License-File: NOTICE\n",
@@ -219,6 +228,9 @@ NEGATIVE = {
     "LICENSING.md is altered": (_append("licenses", "LICENSING.md"), "LICENSING.md differs"),
     "native index is missing": (_drop("package", "greenware/notices/native.md"), "native notice"),
     "native archive is altered": (_tamper_native_zip, "native notices"),
+    "search model is missing": (_drop("package", "greenware/examples/blink.zip"), "search model"),
+    "search model is altered": (_alter_search_model("vectors.i8", lambda data: b"\x01" + data[1:]), "search model"),
+    "search model license is altered": (_alter_search_model("LICENSE.txt", lambda data: data + b"more"), "search model"),
     "Earcut notice is missing": (_in_resources(lambda inner: inner.pop(check_native.EARCUT_NOTICE[0])), "Earcut"),
     "Earcut notice is altered": (_in_resources(lambda inner: inner.update(
         {check_native.EARCUT_NOTICE[0]: inner[check_native.EARCUT_NOTICE[0]].replace(b"ISC", b"MIT")})), "Earcut"),
@@ -230,11 +242,8 @@ NEGATIVE = {
     **{f"{folder}/ inside the package": (_add("package", f"greenware/{folder}/notes.txt"), "private folder")
        for folder in ("site", "projects", "agent", "evidence", "out", ".local")},
     "out/ inside the engine resources": (_in_resources(lambda inner: {"out/receipt.json": b"{}"}), "private folder"),
-    "projects/ beside the package": (_add_root("projects/bane/bane.gw.py"), "top-level"),
-    "Bane source inside workshops.zip": (_in_workshops(lambda inner: {"pump_vault/bane.gw.py": b"# private"}),
-                                         "private file or folder"),
-    "Bane folder inside the package": (_add("package", "greenware/bane/model.py", b"# private"),
-                                       "private file or folder"),
+    "projects/ beside the package": (_add_root("projects/figure/figure.gw.py"), "top-level"),
+    ".env inside workshops.zip": (_in_workshops(lambda inner: {"gallery/.env": b"SECRET=1"}), "private file or folder"),
     ".env inside the package": (_add("package", "greenware/.env", b"SECRET=1"), "private file or folder"),
     "a Windows home path": (_add("package", "greenware/guide/where.md", b"Saved at C:\\Users\\someone\\X\\file"),
                             "absolute user path"),

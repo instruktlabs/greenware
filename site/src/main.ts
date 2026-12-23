@@ -21,18 +21,18 @@ enginesPanel()
 const hero = pick<HTMLButtonElement>('.hero-art .art')
 const cover = pick<HTMLImageElement>('#cover')
 const name = pick<HTMLButtonElement>('#name')
-declare const __STUDIES__: boolean, __WORKSHOPS_URL__: string
+declare const __STUDIES__: boolean
 type Page = { key: string, title: string, type: string, action: string, alt: string, caption: string, license: string, source: string, cover: string, srcset: string }
 /** Scenes with a page of their own. They follow the ones that open in the viewer here. */
 const hosted: Page[] = [{
   key: 'saltline', title: 'Saltline', type: 'Seaside town', action: 'Play', alt: 'Two fighters in a sunlit street that runs down to a harbour',
   caption: 'Walk, run and spar through a hillside town above a working harbour.', license: 'CC0-1.0 art · Apache-2.0 code',
-  source: '/gallery/?code#item/example%3Asaltline',
+  source: '/code/saltline/',
   cover: '/stills/saltline-1600.webp', srcset: '/stills/saltline-800.webp 800w, /stills/saltline-1600.webp 1600w',
 }, ...(__STUDIES__ ? [{
-  key: 'dove', title: 'Dove Wash', type: 'Desert road', action: 'Ride', alt: 'A crossing under Joshua trees at sunset',
+  key: 'dove', title: 'Dove Wash', type: 'Desert road', action: 'Ride', alt: 'A concrete culvert beside a red dirt bank with Joshua trees',
   caption: 'Ride across the steel truss or explore the wash on foot.', license: 'CC0-1.0 art · Apache-2.0 code',
-  source: '/gallery/?code#item/example%3Adove', cover: '', srcset: '',
+  source: '/code/dove/', cover: '/stills/dove-1600.webp', srcset: '/stills/dove-800.webp 800w, /stills/dove-1600.webp 1600w',
 }] : [])]
 const featuredCount = ids.length + hosted.length
 let featured = 0
@@ -126,20 +126,15 @@ function show(filter = 'all') {
       </div>
     </article>`
   }).join('')
-  if (filter !== 'models') pick('#collection').insertAdjacentHTML('beforeend', hosted.filter(w => w.cover).map(w => `
+  if (filter !== 'models') pick('#collection').insertAdjacentHTML('beforeend', hosted.map(w => `
     <article class="entry"><a href="${play(w.key)}">
-      <div class="picture"><img src="${w.srcset ? `/stills/${w.key}-800.webp` : w.cover}" alt="" width="800" height="564" loading="lazy">
+      <div class="picture"><img src="/stills/${w.key}-800.webp" alt="" width="800" height="564" loading="lazy">
       <span class="chip">${w.type}</span></div><h3>${w.title} ${icon('up')}</h3></a>
       <p>${w.caption}</p>
       <p class="license-note">${w.license}</p>
       <div class="entry-meta"><a class="text-link" href="${play(w.key)}">${w.action} ${icon('arrow')}</a>
       <a class="text-link" href="${w.source}">Code ${icon('up')}</a></div></article>`).join(''))
 }
-if(__STUDIES__) void fetch(__WORKSHOPS_URL__).then(r=>r.json()).then(({media})=>{
-  hosted.find(w=>w.key==='dove')!.cover=media['local:dove/dove'].poster
-  if(hosted[featured-ids.length]?.key==='dove') rotate(0)
-  show([...filters].find(b=>b.getAttribute('aria-pressed')==='true')?.dataset.filter)
-})
 filters.forEach(b => b.onclick = () => show(b.dataset.filter))
 show()
 

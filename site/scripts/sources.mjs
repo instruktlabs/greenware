@@ -1,11 +1,12 @@
 // The program text the example pages show. Mesh data is linked instead: it is long and nobody reads it.
 import { readFileSync } from 'node:fs'
 import { join } from 'node:path'
+import { shownExamples } from './excerpts.mjs'
 
 const LONGEST = 256 * 1024
 
-export function displaySources(root = '../examples') {
-  const { workshops } = JSON.parse(readFileSync(join(root, 'index.json'), 'utf8'))
+export function displaySources(root = '../examples', figure = true) {
+  const { workshops } = shownExamples(JSON.parse(readFileSync(join(root, 'index.json'), 'utf8')), figure)
   const sources = {}
   for (const [folder, names] of Object.entries(workshops)) {
     for (const name of names.filter(n => n.endsWith('.py'))) {

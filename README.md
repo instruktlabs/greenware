@@ -112,7 +112,7 @@ To keep this version under the same name, [save a reviewed revision](docs/collec
 
 ### Finished scenes
 
-Run `greenware examples --tag showcase` to find the four editable starting points behind these scenes. The pictures here are frames from cinematic renders. The [interactive gallery](site/README.md) loads optimized GLBs in Three.js and shows live renderer counts. Greenware builds the models and layouts. Lighting, water and atmosphere belong to the presentation.
+Run `greenware examples --tag showcase` to find the nine editable starting points behind these scenes. The pictures here are frames from cinematic renders. The [interactive gallery](site/README.md) loads optimized GLBs in Three.js and shows live renderer counts. Greenware builds the models and layouts. Lighting, water and atmosphere belong to the presentation.
 
 **[Aurelian](examples/aurelian/README.md) and [Meridian Anchorage](examples/berth/README.md)**
 
@@ -135,7 +135,7 @@ Eighteen models make up the observatory. One [marble lion](examples/gallery/lion
 
 Seven brick bays share a [survey](examples/pumpvault/survey.py). The same measurements place the service walks, bridges and lamps and guide the [camera and navigation checks](examples/pumpvault/navigation.py). The vault is editable.
 
-**Bane is fan art.** This separate runtime model depicts a third-party character. The character’s owner has no affiliation with this project and does not endorse it. Greenware’s software licenses and CC0 dedication exclude the character. For an editable example of a clothed, animated character, start with the [Surveyor](examples/surveyor/README.md).
+**Bane is fan art.** He is [an example of his own](examples/bane/README.md) and depicts a third-party character. The character’s owner has no affiliation with this project and does not endorse it. Greenware’s software licenses and CC0 dedication exclude the character. For a smaller clothed, animated character, start with the [Surveyor](examples/surveyor/README.md).
 
 ### Focused studies and reusable parts
 
@@ -245,6 +245,6 @@ Read [CONTRIBUTING.md](CONTRIBUTING.md) for local setup, focused checks and how 
 
 ## License
 
-Greenware’s core and Python examples use [Apache 2.0](LICENSE). The optional [Blender add-on](LICENSING.md#blender-add-on) uses GPL-3.0-or-later. The original [showcase assets](LICENSING.md#showcase-art) are [CC0](CC0-1.0.txt). You can use them in a commercial game without credit. The Pump Vault character is fan art of a third-party character, not affiliated with or endorsed by its owner, and is excluded from these grants. Supplied references and brand marks are excluded too. See [licensing and third-party notices](LICENSING.md) before redistributing a bundle.
+Greenware’s core and Python examples, except [`examples/bane/`](examples/bane/README.md), use [Apache 2.0](LICENSE). The optional [Blender add-on](LICENSING.md#blender-add-on) uses GPL-3.0-or-later. The original [showcase assets](LICENSING.md#showcase-art) are [CC0](CC0-1.0.txt). You can use them in a commercial game without credit. The Pump Vault character is fan art of a third-party character, not affiliated with or endorsed by its owner, and is excluded from these grants. Supplied references and brand marks are excluded too. See [licensing and third-party notices](LICENSING.md) before redistributing a bundle.
 
 Made by [Instrukt Labs](https://github.com/instruktlabs).

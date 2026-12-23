@@ -6,12 +6,14 @@ from typing import Any
 from pydantic import BaseModel, Field
 
 from greenware.errors import GreenwareError
-from greenware.examples import copy as copy_workshop, search
+from greenware.examples import copy as copy_workshop, find
 
 
 class ExampleResult(BaseModel):
     entries: list[dict[str, Any]] = Field(default_factory=list)
     program: str | None = None
+    note: str | None = Field(default=None, exclude_if=lambda value: value is None,
+                             description="which entries hold the words searched for, and which are only close in meaning")
     filtered: bool = Field(default=False, exclude=True)
 
     def text(self) -> str:
@@ -19,7 +21,7 @@ class ExampleResult(BaseModel):
             return f'Copied {self.program}\nReview the sources, then build with greenware build --program "{self.program}"'
         if not self.entries:
             return "No matching examples. Run greenware examples to list the library."
-        lines = []
+        lines = [self.note] if self.note else []
         full = {row["purpose"] for row in self.entries} == {"showcase", "technique", "component"}
         omitted = 0
         for row in self.entries:
@@ -28,7 +30,8 @@ class ExampleResult(BaseModel):
                 continue
             needs = f" (needs {', '.join(row['requires'])})" if row["requires"] else ""
             title = row["purpose"].capitalize()
-            lines.append(f"{title:<10} {row['id']:<32} {row['title']}{needs}")
+            close = {"related": " (related)", "meaning": " (close in meaning)"}.get(row.get("match"), "")
+            lines.append(f"{title:<10} {row['id']:<32} {row['title']}{needs}{close}")
             lines.append(f"  {row['description']}")
         if omitted:
             lines.append(f"Find {omitted} reusable parts with greenware examples --tag component")
@@ -40,10 +43,10 @@ def examples(*, query: str | None = None, tag: str | None = None,
              copy: str | None = None, out: str | None = None) -> ExampleResult:
     """List editable examples or copy a workshop with its local Python helpers.
 
-    Try greenware examples --query lion or greenware examples --copy example:gallery/lion --out programs.
+    Try greenware examples lion or greenware examples --copy example:gallery/lion --out programs.
 
     Args:
-        query: words to match in titles, paths, tags, descriptions and edits.
+        query: what you are looking for, in plain words. Examples that hold the words come first, then the closest in meaning.
         tag: an exact classification such as showcase, technique, component, animation or starter.
         copy: the exact example ID to copy. This requires --out.
         out: parent for the new workshop. Existing workshops are left untouched.
@@ -56,4 +59,5 @@ def examples(*, query: str | None = None, tag: str | None = None,
     if out is not None:
         raise GreenwareError("BAD_ARGUMENT", "--out needs --copy.",
                               "Use greenware examples to find an example ID.")
-    return ExampleResult(entries=search(query or "", tag=tag), filtered=bool(query or tag))
+    entries, note = find(query or "", tag=tag)
+    return ExampleResult(entries=entries, note=note, filtered=bool(query or tag))

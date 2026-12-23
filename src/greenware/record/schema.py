@@ -669,6 +669,13 @@ class DropRecord(BaseModel):
 class ShowFromRecord(BaseModel):
     model_config = ConfigDict(extra="forbid")
     show_from: int = Field(ge=1, strict=True)
+    until: int | None = Field(default=None, ge=2, strict=True)
+
+    @model_validator(mode="after")
+    def _ends_later(self) -> "ShowFromRecord":
+        if self.until is not None and self.until <= self.show_from:
+            raise ValueError("show_from(n, until=m) needs m above n: the group leaves at level m")
+        return self
 
 
 class BlockRecord(BaseModel):
@@ -1507,6 +1514,9 @@ class PartsRecord(BaseModel):
                     name, start = next(iter(rule.model_dump().items()))
                     if start >= levels.count - 1:
                         raise ValueError(f"levels: {group} uses {name} at the crossed cards. Change the group sooner.")
+                    if (getattr(rule, "until", None) or 0) >= levels.count - 1:
+                        raise ValueError(f"levels: {group} uses until={rule.until} at the crossed cards, which replace "
+                                         "every group. Leave until out.")
         for group, rule in levels.rules.items():
             if group not in groups:
                 raise ValueError(f"levels: the asset has no group {group}")
@@ -1527,8 +1537,11 @@ class PartsRecord(BaseModel):
                 name, start = next(iter(rule.model_dump().items()))
                 if start >= levels.count:
                     raise ValueError(f"levels: {group} uses {name} from level {start}, past the last of {levels.count}")
+                if (getattr(rule, "until", None) or 0) >= levels.count:
+                    raise ValueError(f"levels: {group} uses until={rule.until}, past the last of {levels.count}. "
+                                     "Leave until out to keep it to the last level")
         # Every level must draw something and every drop must be reachable.
-        from greenware.levels.rules import level_count, present
+        from greenware.levels.rules import level_count, lost_with_parent, present
 
         count = level_count(self)
         if levels.card is not None:
@@ -1540,6 +1553,10 @@ class PartsRecord(BaseModel):
             raise ValueError("levels: level 0 would draw nothing; keep at least one group at full detail")
         for k in range(1, count):
             if not any(present(self, k)):
+                if lost := lost_with_parent(self, k):
+                    raise ValueError(f"levels: level {k} would draw nothing: {lost[0]} would stay, but it is on {lost[1]}, "
+                                     f"which is not drawn at level {k}. Keep {lost[1]}, or put {lost[0]} on a part that "
+                                     "stays")
                 raise ValueError(f"levels: level {k} would draw nothing, since every group is dropped by then; "
                                  f"keep at least one group to the last level")
         # A cover miss can truncate a valid sequence before a planned drop or
@@ -1562,3 +1579,6 @@ class PartsRecord(BaseModel):
                 if start >= count:
                     raise ValueError(f"levels: {group} uses {name} from level {start}, which is never reached. "
                                      f"Use {name}({count}), or change another group sooner")
+                if (getattr(rule, "until", None) or 0) >= count:
+                    raise ValueError(f"levels: {group} uses until={rule.until}, which is never reached. The far levels "
+                                     f"stop at {count}. Leave until out, or change another group sooner")

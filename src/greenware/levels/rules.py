@@ -8,6 +8,7 @@
   while any part it is tied to is drawn, at its own width; a part tied to none is kept. So a stalk is left out with
   the last of its leaves, and the widening of the leaves that remain is what covers what the stalks covered.
 - drop(from_level=n): the group is left out from level n on.
+- show_from(n, until=m): the group is drawn from level n, and left out again from level m when that is given.
 - Calibration (levels/calibrate.py): when the program sets a hard cover target, the build chooses which parts a thinned
   group keeps and how wide each is, by measuring, and stores both in the record's `levels.calibrated`; the levels
   stop at the first that cannot hold. With no target or only a warning, the rules above apply as written.
@@ -81,7 +82,7 @@ def present(record: PartsRecord, level: int) -> list[bool]:
         if isinstance(r, int):
             keep[p.id] = level < r
         elif isinstance(r, ShowFromRecord):
-            keep[p.id] = level >= r.show_from
+            keep[p.id] = level >= r.show_from and (r.until is None or level < r.until)
         elif p.group in blocks:
             keep[p.id] = p.id == blocks[p.group]
         elif p.group in thinned:
@@ -97,6 +98,25 @@ def present(record: PartsRecord, level: int) -> list[bool]:
         if p.on is not None and not keep[p.on]:
             keep[p.id] = False
     return keep
+
+
+def lost_with_parent(record: PartsRecord, level: int) -> tuple[str, str] | None:
+    """The first group its own rule would draw at this level but that hangs from one left out: both their names."""
+    def out(part) -> bool:
+        r = rule(record, part.group)
+        if isinstance(r, int):
+            return level >= r
+        return isinstance(r, ShowFromRecord) and not (level >= r.show_from and (r.until is None or level < r.until))
+
+    for part in record.parts:
+        if isinstance(rule(record, part.group), FoldRecord):
+            continue  # it goes with the group it folds into, whatever it is on
+        above = part
+        while not out(part) and above.on is not None:
+            above = record.parts[above.on]
+            if out(above):
+                return part.group, above.group
+    return None
 
 
 def _fold_depth(record: PartsRecord, group: str) -> int:

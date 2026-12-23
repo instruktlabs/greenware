@@ -1,6 +1,6 @@
 # Greenware gallery
 
-The gallery pairs three live scenes with the [editable example library](../docs/example-library.md).
+The gallery pairs five live scenes with the [editable example library](../docs/example-library.md).
 Try the three-arch and six-arch versions of Aurelian, open a model in the inspector,
 or enter its environment. The model panel shows the current renderer counters. The
 download panel reports the geometry in the file. Shadows and repeated objects can
@@ -10,13 +10,15 @@ make those numbers different.
 | --- | --- | --- |
 | The observatory | [Gallery of Tides](../examples/gallery/) | `tides` |
 | Meridian Station | [Aurelian](../examples/aurelian/) and [Meridian Anchorage](../examples/berth/) | `aurelian`, `sparse` and `dock` |
-| The Pump Vault | [The vault](../examples/pumpvault/) | `vault` and the separately supplied character `figure` |
+| The Pump Vault | [The vault](../examples/pumpvault/) and [Bane](../examples/bane/) | `vault` and `figure` |
 | Saltline | [The town and both characters](../examples/saltline/) | `saltline`, `redline` and `afterglow` |
+| Dove Wash | [The wash, road and motorcycle](../examples/dove/) | `wash` and `runoff` |
 
 The example browser opens on finished visual references. Techniques teach an operation
 and scene parts show how a larger program fits together. Search covers all three.
 The browser imports [the same index](../examples/index.json) as the Python library.
-The character is a runtime download with nine clips. Its source and references stay private.
+It shows the examples in that index and no others.
+Bane is a runtime download with nine clips. His program is in the examples too. He is fan art, and no license is claimed for him.
 
 ## Run locally
 
@@ -48,11 +50,14 @@ npm run preview
 Open the loopback URL printed by Vite. Only `build/` is a distribution. A production
 build reads the selected names and digests from `src/data/*.model.json` and includes
 only the selected media, plus the static code gallery (`/code/` and project walkthroughs
-for `aurelian`, `berth`, `gallery` and `pumpvault`), `404.html`, `sitemap.xml`,
+for `aurelian`, `berth`, `gallery`, `pumpvault`, `saltline` and `dove`), `404.html`, `sitemap.xml`,
 `robots.txt`, `/llms.txt`, `/examples-index.v1.json` and plain Markdown mirrors
 (`/code.md`, `/code/<slug>.md`). The developer and agent guide lives at `/docs/` and
 `/docs.md`. Each walkthrough's `#parts` section includes complete expandable Python
-files, with file links in the JSON index. The Pump Vault covers the environment only.
+files, with file links in the JSON index. When a workshop holds more than 224 KB of
+source, its longest files are linked on GitHub instead. A file that an excerpt quotes is
+always printed. The Dove Wash links to its ride and gallery entry need
+`GREENWARE_SITE_WORKSHOPS=1`. The Pump Vault covers the environment only.
 The build checks every file against both the workshop index and the explicit list in
 `scripts/excerpts.mjs`. Annotated excerpts also have line-range drift checks.
 
@@ -76,10 +81,10 @@ from the live frame. Shadow maps and reflections can submit geometry again.
 
 By default (`GREENWARE_SITE_INDEX` unset or `0`), builds stay in private-preview mode
 (`noindex, nofollow`, `X-Robots-Tag`, `Disallow: /`). Set `GREENWARE_SITE_INDEX=1` for
-the indexable `https://greenware.dev` production build. The five original showcase GLBs
+the indexable `https://greenware.dev` production build. That covers the gallery, the example library and
+the Saltline and Dove Wash pages, which are in the site map. The five original showcase GLBs
 carry CC0-1.0 labels and Apache-2.0 code links. Dove Wash and the Saltline town and characters are CC0-1.0 too. Bane stays labeled as fan art of a
-third-party character excluded from CC0-1.0 and Apache-2.0, with no public character
-program.
+third-party character excluded from CC0-1.0 and Apache-2.0. His program is `example:bane`.
 
 ## Draw a character's shadow and reflection once
 

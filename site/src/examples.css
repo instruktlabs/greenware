@@ -1,16 +1,14 @@
-.examples { width:var(--outer); margin:auto; padding:24px 0 60px }
-.examples header,.examples nav,.examples dl,.examples .tools { display:flex; align-items:center; gap:14px; flex-wrap:wrap }
-.examples header { justify-content:space-between; padding-bottom:18px; border-bottom:1px solid var(--rule) }
-.examples .brand { font-weight:700; font-size:1.5rem; letter-spacing:-.055em }
-.examples a:hover { color:var(--green); text-decoration:underline }
+.examples main { padding-bottom:60px }
+.examples main nav,.examples dl,.examples .tools { display:flex; align-items:center; gap:14px; flex-wrap:wrap }
+.examples main a:not(.button):hover { color:var(--green); text-decoration:underline }
 .examples h1 { margin:3rem 0 1.8rem; font-size:clamp(2.4rem,5vw,5rem); letter-spacing:-.062em; font-weight:510; line-height:1.04 }
 .examples h2 { font-size:1.28rem; margin:1.3rem 0 .65rem }
 .examples #detail { padding-top:22px }
 .examples #detail h1 { margin-top:1.2rem }
-.examples select,.examples input,.examples button { background:var(--paper); border:1px solid var(--rule); border-radius:6px; padding:.52rem .86rem; max-width:100% }
-.examples [aria-pressed=true] { background:var(--ink); color:white }
-.examples nav span { margin-left:6px; opacity:.75; font:var(--mono) }
-.examples nav select { margin-left:auto }
+.examples main select,.examples main input,.examples main button { background:var(--paper); border:1px solid var(--rule); border-radius:6px; padding:.52rem .86rem; max-width:100% }
+.examples main [aria-pressed=true] { background:var(--ink); color:white }
+.examples main nav span { margin-left:6px; opacity:.75; font:var(--mono) }
+.examples main nav select { margin-left:auto }
 .examples #status { margin:1.2rem 0; color:var(--soft) }
 .examples #cards { display:grid; grid-template-columns:repeat(auto-fill,minmax(min(100%,365px),1fr)); gap:32px var(--gap) }
 .examples #cards.assets { grid-template-columns:repeat(auto-fill,minmax(min(100%,256px),1fr)) }
@@ -31,26 +29,37 @@
 .examples ul,.examples #related { margin:.65rem 0; max-height:156px; overflow:auto; font-size:.93rem; padding:0; list-style:none }
 .examples li { overflow-wrap:anywhere }
 .examples #related a { display:inline-block; text-decoration:underline; margin-right:.7rem }
-.examples .source { display:inline-block; color:var(--green); font-weight:600 }
+.examples #jump { display:inline-block; color:var(--green); font-weight:600 }
 .examples #source { margin:3.5rem 0; border-top:1px solid var(--rule) }
 .examples #file { margin:1rem 1rem 1rem 0 }
 .examples pre { background:#11271f; color:#eef3e8; border-radius:9px; overflow:auto; max-height:65vh; padding:1.4rem; font:14px/1.55 Plex,monospace; tab-size:4 }
 @media(max-width:820px) {
  .examples .studio { grid-template-columns:1fr }
- .examples nav { gap:6px }
- .examples nav select { margin-left:0 }
- .examples nav input { min-width:0;flex:1 1 125px }
+ .examples main nav { gap:6px }
+ .examples main nav select { margin-left:0 }
+ .examples main nav input { min-width:0;flex:1 1 125px }
  .examples .stage { height:52vh; min-height:320px }
  .examples .tools button { font-size:.85rem; padding:.48rem }
 }
 
 
 .examples #cards article>div {display:flex; gap:16px; flex-wrap:wrap; margin-top:10px; font-size:.9rem}
-.examples #cards article>div a,.examples #complete {color:var(--green);text-decoration:underline;text-underline-offset:.22em}
+.examples #cards article>div a,.examples #status a,.examples #terms a {color:var(--green);text-decoration:underline;text-underline-offset:.22em}
 .examples #cards img {object-fit:cover}
 .examples [hidden] {display:none!important}
-.examples header .links {display:flex; gap:clamp(12px,2vw,28px)}
-.examples header [aria-current] {color:var(--green); font-weight:600}
+.examples .masthead nav a[aria-current] {color:var(--green); text-decoration:underline; text-underline-offset:.35em}
+.examples .header-cta {font-size:clamp(.84rem,.95vw,1.04rem); padding:.68em 1.05em; gap:.65em}
 .examples .lead {max-width:46rem; margin:-.9rem 0 1.6rem; color:var(--soft)}
 .examples .lead a {color:var(--green); text-decoration:underline; text-underline-offset:.22em}
-.examples #get {margin:.8rem 0 .3rem}
+.examples #cards p {color:var(--soft); font-size:.95rem; margin-top:.35rem; max-width:44ch}
+.examples aside .button {display:flex; width:100%; margin-top:1rem; padding:.85em 1.2em}
+.examples #get {margin:1rem 0; padding:1rem 0; border-block:1px solid var(--rule)}
+.examples #get>:first-child {margin-top:0}
+.examples #get .mono {color:var(--soft); margin:1rem 0 .4rem}
+.examples #command {display:flex; gap:8px; align-items:center; background:#efefe8; border:1px solid var(--rule); border-radius:8px; padding:.4rem .4rem .4rem .75rem}
+.examples #command code {font:500 .8rem/1.5 Plex,monospace; overflow-x:auto; white-space:nowrap; flex:1; min-width:0; padding-block:.3rem}
+.examples #copy {flex:none; font-size:.85rem}
+.examples #jump {margin-top:1rem}
+.examples noscript li {margin:.4rem 0; color:var(--soft)}
+.examples noscript a {color:var(--green); text-decoration:underline}
+.examples footer {margin-top:0}

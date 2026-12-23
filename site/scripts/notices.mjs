@@ -27,13 +27,13 @@ const siteLicense = [
   'Greenware licensing and attribution (Instrukt Labs)',
   'Optional Blender add-on: GPL-3.0-or-later.',
   'Core software and original Python examples: Apache License, Version 2.0 (https://www.apache.org/licenses/LICENSE-2.0).',
-  'Original showcase art (Aurelian six-arch, Aurelian three-arch, Meridian Anchorage, Gallery of Tides, The Pump Vault environment, Dove Wash with its Kestrel motorcycle, and the Saltline town with its characters Redline and Afterglow): CC0 1.0 Universal (https://creativecommons.org/publicdomain/zero/1.0/).',
+  'Original showcase art (Aurelian six-arch, Aurelian three-arch, Meridian Anchorage, Gallery of Tides, The Pump Vault environment, Dove Wash with its Kestrel motorcycle, and the Saltline town with its characters Redline and Afterglow) and the models of the Aurora Pass, Frostwater, Ridge Lake, Pipit, Walking surveyor, Trail stop bench and Solid edges examples: CC0 1.0 Universal (https://creativecommons.org/publicdomain/zero/1.0/).',
   ...(figure
     ? [
-        'Exclusions: Bane is fan art of a third-party character, not affiliated with or endorsed by its owner, and is explicitly excluded from CC0-1.0 and Apache-2.0. The character program and references stay private.',
+        'Exclusions: Bane is fan art of a third-party character, not affiliated with or endorsed by its owner, and is explicitly excluded from CC0-1.0 and Apache-2.0.',
       ]
     : []),
-  'Brand marks including the Sprout logo, supplied references and presentation films and audio are also excluded from CC0-1.0.',
+  'Brand marks including the Sprout logo and the cast emblem example, supplied references and presentation films and audio are also excluded from CC0-1.0.',
 ].join('\n')
 notices.push(siteLicense)
 

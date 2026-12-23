@@ -647,32 +647,32 @@ def picture(
     parts: list[str] | None = None,
     overlays: list[str] | None = None,
     clay: bool = False,
+    pose: dict[str, float] | None = None,
 ) -> CameraPictureResult | SheetResult:
-    """Draw an asset sheet or an eight-view scene orbit, or choose cameras. Aim at a scene node like "house.1".
-    Use metres, Z up, front -Y. Cameras replace pictures/<name>.png and <name>.cameras.json in the bundle.
+    """Draw an asset sheet, scene orbit, or custom cameras (metres, Z up, front -Y; scene nodes like "house.1").
+    Writes pictures/<name>.png and <name>.cameras.json in the bundle.
 
     Args:
         bundle: out/<asset> or out/<scene>.
-        views: up to 9 dicts. Give "eye" and "target" as [x,y,z], or "at" a group or attachment
-            with "distance" in metres or "fit": true. "from" accepts front_right (default), front,
-            back, left, right, top, bottom, front_left, back_left, back_right or [x,y,z] toward the camera.
-            Options include "up", "fov_deg" (40) or "ortho_height" in metres, "projection": "orthographic"
-            with fit, "size" in pixels or [width,height], "label". Draw sockets by exact name with
-            "attachment_labels" (list) or "attachment_facing" (one forward arrow).
+        views: up to 9 dicts: "eye"+"target" [x,y,z], or "at" (group/socket) with "distance" or "fit": true.
+            "from": front_right (default), front/back/left/right/top/bottom, *_left/*_right, or [x,y,z].
+            Optional: "up", "fov_deg" (40), "ortho_height", "projection": "orthographic" (with fit),
+            "size" (px or [w,h]), "label", "attachment_labels" (list), "attachment_facing" (socket).
         cameras: replay a saved camera file instead of views.
-        size: default view side in pixels, 64 to 1024.
-        level: far level, default 0 (full detail) or the saved level.
+        size: default view side in px, 64..1024.
+        level: far level (default 0 or saved level).
         each: also write `<name>.<n>.png` per view.
-        follow: replay follows named targets. False keeps fixed cameras, also from a recorded remix parent.
-        name: camera filename stem, clay for clay previews or picture otherwise.
-        device: auto retries hardware once then falls back to software. gpu or cpu requires that device.
-        kind: with no cameras, the review sheet: sheet (the default), distances, values or wind. Else camera, or
-            orbit, sides or parts, whose preset cameras views override in order ({} keeps one).
-        grid: [rows, columns], up to 9 cells filled by row.
-        parts: with kind="parts" or a review sheet, the groups to draw alone. Defaults to all groups.
-        overlays: attachments draws unlabeled dots; colliders draws fitted wireframes. A replay keeps its overlays.
-        clay: inspect the shape in opaque matte gray, without paint, maps or glow. Glass and cutouts look solid.
-            Defaults to six asset angles or a scene orbit, named clay. Reuse cameras without clay to see the paint.
+        follow: replay follows named targets; False keeps fixed cameras (incl. remix parent).
+        name: output stem (clay for clay previews, else picture).
+        device: auto (GPU retry then CPU), gpu, or cpu.
+        kind: review sheet without cameras (sheet default, distances, values, wind), or camera/orbit/sides/parts
+            (views override presets in order; {} keeps one).
+        grid: [rows, cols], up to 9 cells.
+        parts: groups to draw alone for kind="parts" or a review sheet (default all).
+        overlays: attachments (dots) and/or colliders (wireframes); replays keep overlays.
+        clay: opaque matte gray without paint/maps/glow (glass/cutouts solid); defaults to 6 angles or orbit
+            named clay. Replay without clay to see paint.
+        pose: move joints for this picture ({"jib": 35}: deg hinge, m slide, within limits; defaults to orbit).
     """
     import re
 
@@ -697,6 +697,22 @@ def picture(
         picture_refusal(resolve(bundle), kind=kind, level=level, overlays=overlays, views=views, reviews=REVIEWS)
         if not clay and kind is None and all(v is None for v in cameras_given.values()):
             kind = "orbit"  # a scene has no review sheet: the whole scene from all round
+    if pose is not None:
+        if scene is not None:
+            raise GreenwareError("BAD_ARGUMENT", "pose moves one asset's joints, and this bundle is a scene",
+                                 "give the bundle of the asset itself, in the scene's assets folder")
+        if not pose:
+            raise GreenwareError("BAD_ARGUMENT", "pose names no moving part",
+                                 'give at least one, for example pose={"lid": 40}, or leave pose out')
+        if kind in REVIEWS:
+            raise GreenwareError("BAD_ARGUMENT", f"the {kind} review is drawn at rest and takes no pose",
+                                 "leave kind out for an orbit of the posed asset, or give views")
+        if overlays or any(isinstance(v, dict) and (v.get("attachment_labels") or v.get("attachment_facing"))
+                           for v in views or []):
+            raise GreenwareError("BAD_ARGUMENT", "overlays and attachment labels are drawn at rest and take no pose",
+                                 "leave out the overlays and labels, or leave out pose")
+        if kind is None and views is None and cameras is None:
+            kind = "orbit"
     if clay and kind is None and views is None and cameras is None:
         if parts is not None:
             kind = "parts"
@@ -762,12 +778,21 @@ def picture(
         record = None
     else:
         stored, record, places, members, inventory = _asset_source(bundle)
+        if pose is not None:
+            from dataclasses import replace
+
+            from greenware.view.posed import pose_bundle, spelt
+
+            stored, points = pose_bundle(stored, places, pose)
+            places = replace(_places(stored, record), points=points)
     last = len(stored.levels) - 1
     if level is not None and not 0 <= level <= last:
         raise GreenwareError("BAD_ARGUMENT", f"the bundle has no level {level}; its levels are 0 to {last}",
                              f"give level from 0 to {last}; 0 is the full detail")
 
-    sheet_notes = []
+    sheet_notes = [] if pose is None else [
+        f"posed: {spelt(pose, stored.sidecar['joints'])}. The cameras file does not keep the pose: give it again to "
+        "draw the same picture"]
     if cameras is not None:
         ancestors = tuple(p["asset"] for p in stored.sidecar.get("remixed_from", []))
         head, saved = _saved(cameras, stored.asset, ancestors=ancestors, follow=follow)
@@ -776,6 +801,9 @@ def picture(
         layout = head["layout"]
         grid = layout["grid"]
         overlays = layout["overlays"]
+        if pose is not None and (overlays or any(view.get(key) for view in saved for key in ATTACHMENT_KEYS)):
+            raise GreenwareError("BAD_ARGUMENT", "this cameras file draws overlays or attachment labels, which take no pose",
+                                 "give the views again without them, or leave out pose")
         if scene is not None:
             # Saved layouts arrive after the ordinary argument check. A scene
             # has no single parts record for drawing sockets or collision.
@@ -849,6 +877,8 @@ def picture(
                                  f"give groups from this bundle: {_listed(members)}")
 
     header = f"{stored.asset}   /   {name}   /   look-1" + (f"   /   level {level}" if level else "")
+    if pose is not None:
+        header += "   /   posed"
     if clay and name != "clay":
         header += "   /   clay"
     triangles = stored.sidecar["triangles"] if scene is not None else None

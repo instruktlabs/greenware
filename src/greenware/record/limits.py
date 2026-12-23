@@ -51,35 +51,34 @@ LIMITS = {
 # characters, 57 for an attachment point) are left out: they live in a pattern and a sum, not one constant.
 # hull_growth and hull_growth_m are said in hull_points' row, the rule they belong to.
 AUTHOR_LIMITS = {
-    "parts": ("parts", "parts in one asset"),
-    "program_bytes": ("bytes", "size of one program file"),
-    "mesh_vertices": ("vertices", "vertices in one mesh() part"),
-    "mesh_triangles": ("triangles", "triangles in one mesh() part"),
-    "part_triangles": ("triangles", "triangles one drawn round part or sweep may have, checked before drawing"),
-    "outline_points": ("points", "points in one outline, sweep path or revolve profile"),
-    "round_sides": ("sides", "sides, rings or segments asked of one round part (cylinder, stem, sphere, ellipsoid, "
-                             "capsule, revolve)"),
-    "boolean_shapes": ("shapes", "shapes in one part's cut, join and intersect, nested ones counted"),
-    "boolean_depth": ("nested", "cut, join and intersect inside one another"),
-    "bevel_segments": ("strips", "strips across one bevel"),
-    "bevel_least_m": ("m", "the narrowest bevel"),
-    "bevel_edges": ("edges", "edges one bevel may cut"),
-    "bones": ("bones", "bones in one skeleton"),
-    "skin": ("calls", "skin() calls per asset", "pass a list of groups that share one weighting rule"),
-    "inside": ("calls", "inside() checks per asset", "pass a list of groups for a single fit check"),
-    "hull_points": ("corners", "corners of a hull collision shape",
-                    "a larger one is reduced to this many, and refused if that stands out more than "
-                    "{growth_mm:g} mm for each metre of the group's longest side (never less than {least_mm:g} mm)"),
-    "texture_dim": ("pixels", "width or height of one embedded texture"),
-    "texture_bytes": ("bytes", "size of one embedded PNG texture"),
-    "binary_bytes": ("bytes", "size of <asset>.parts.bin, which holds mesh() arrays and textures"),
-    "mass_kg": ("kg", "an asset's mass, gameplay(mass_kg=...)"),
-    "project_bytes": ("bytes", "a project's own data, gameplay(project=...), as JSON"),
-    "scene_assets": ("assets", "distinct assets in one scene"),
-    "scene_placements": ("placements", "placements in one scene"),
-    "edit_replacements": ("replacements", "replacements in one edit"),
-    "source_lines": ("lines", "lines one source answer shows around find or line"),
-    "source_chars": ("characters", "characters one source answer shows; a whole program if it fits"),
+    "parts": ("parts", "parts per asset"),
+    "program_bytes": ("bytes", "program file size"),
+    "mesh_vertices": ("vertices", "vertices per mesh()"),
+    "mesh_triangles": ("triangles", "triangles per mesh()"),
+    "part_triangles": ("triangles", "triangles per drawn round part or sweep"),
+    "outline_points": ("points", "points per outline, sweep or revolve"),
+    "round_sides": ("sides", "sides/rings/segments per round part"),
+    "boolean_shapes": ("shapes", "shapes per part's boolean ops"),
+    "boolean_depth": ("nested", "boolean nesting depth"),
+    "bevel_segments": ("strips", "strips per bevel"),
+    "bevel_least_m": ("m", "narrowest bevel"),
+    "bevel_edges": ("edges", "edges per bevel"),
+    "bones": ("bones", "bones per skeleton"),
+    "skin": ("calls", "skin() calls per asset", "pass a list of groups sharing a rule"),
+    "inside": ("calls", "inside() checks per asset", "pass a list of groups for one check"),
+    "hull_points": ("corners", "hull collider corners",
+                    "larger hulls reduce to this; refused past {growth_mm:g} mm for each metre of longest side "
+                    "(min {least_mm:g} mm)"),
+    "texture_dim": ("pixels", "embedded texture side"),
+    "texture_bytes": ("bytes", "embedded PNG size"),
+    "binary_bytes": ("bytes", "<asset>.parts.bin size"),
+    "mass_kg": ("kg", "asset mass_kg"),
+    "project_bytes": ("bytes", "gameplay project JSON"),
+    "scene_assets": ("assets", "distinct assets per scene"),
+    "scene_placements": ("placements", "placements per scene"),
+    "edit_replacements": ("replacements", "replacements per edit"),
+    "source_lines": ("lines", "lines per source find/line"),
+    "source_chars": ("characters", "chars per source answer"),
 }
 
 
@@ -88,9 +87,8 @@ def author_limits() -> dict[str, str]:
     first the program's time limit, as program_seconds."""
     from greenware.run.native import TIMEOUT_S
 
-    rows = {"program_seconds": f"time one program may run: at most {TIMEOUT_S} s, then it is stopped and the build refused "
-                               "(PROGRAM_TIMEOUT). Each asset a scene places has this time of its own. Drawing parts "
-                               "coloured by a function counts, at each level"}
+    rows = {"program_seconds": f"program run time: at most {TIMEOUT_S} s (PROGRAM_TIMEOUT); per scene asset, including "
+                               "colour functions per level"}
     for key, (unit, words, *note) in AUTHOR_LIMITS.items():
         value = LIMITS[key]
         shown = f"{value:g}" if isinstance(value, float) and value < 1 else f"{int(value):,}"
@@ -121,16 +119,12 @@ def _operation_limits() -> dict[str, str]:
     engines = ", ".join(f"{engine} {seconds:,} s" for engine, seconds in TIMEOUTS.items())
     updated = ", ".join(e for e in TIMEOUTS if e in ("blender", "unreal"))
     return {
-        "picture_views": f"views on one picture: at most {MAX_VIEWS}",
-        "picture_size": f"one view's side: from {MIN_SIDE} to {MAX_SIDE:,} pixels, and at most "
-                        f"{MAX_SHEET_PIXELS:,} pixels on one sheet",
-        "picture_seconds": f"time to draw one view: {DEFAULT_TIMEOUT_S:g} s, unless GREENWARE_VIEW_CELL_TIMEOUT_S "
-                           "(or else GREENWARE_VIEW_TIMEOUT_S) sets another",
-        "levels": f"levels in asset.levels(count=...), level 0 included: from {least} to {most}",
-        "value_slots": f"named value slots (TEXCOORD_1 to TEXCOORD_{SETS[-1]}): at most {2 * len(SETS)}, one of them "
-                       "taken by part and two more by behaviour('wind'). Only level_slide enables TEXCOORD_4, "
-                       "giving eight in total and using three for motion",
-        "engine_seconds": f"time one engine process may run in matrix: {engines}; update runs {updated} only",
-        "discover_ids": f"entries discover gives in full for one ids request: at most {MAX_DETAIL_IDS}; the rest are "
-                        "named in omitted_ids",
+        "picture_views": f"views per picture: at most {MAX_VIEWS}",
+        "picture_size": f"view side: from {MIN_SIDE} to {MAX_SIDE:,} pixels; sheet max {MAX_SHEET_PIXELS:,} px",
+        "picture_seconds": f"draw time per view: {DEFAULT_TIMEOUT_S:g} s (override: GREENWARE_VIEW_CELL_TIMEOUT_S)",
+        "levels": f"levels(count=...): from {least} to {most} (incl. level 0)",
+        "value_slots": f"value slots (TEXCOORD_1..{SETS[-1]}): at most {2 * len(SETS)} (part takes 1, wind 2; "
+                       "level_slide adds TEXCOORD_4, 8 total, 3 for motion)",
+        "engine_seconds": f"matrix engine timeouts: {engines}; update: {updated}",
+        "discover_ids": f"full entries per discover ids call: at most {MAX_DETAIL_IDS} (rest in omitted_ids)",
     }

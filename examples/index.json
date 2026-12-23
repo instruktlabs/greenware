@@ -30,6 +30,60 @@
       "trolley.gw.py",
       "valise.gw.py"
     ],
+    "bane": [
+      "README.md",
+      "assembly.py",
+      "atlas_apply.py",
+      "bane.gw.py",
+      "direct.py",
+      "figure_rig.py",
+      "finish.py",
+      "frame.py",
+      "hands.py",
+      "hands_bracer.py",
+      "hands_leather.py",
+      "hands_mesh.py",
+      "hands_sculpt.py",
+      "hands_skin.py",
+      "legs.py",
+      "legs_anatomy.py",
+      "legs_boot.py",
+      "legs_boot_detail.py",
+      "legs_fabric.py",
+      "legs_finish.py",
+      "legs_flow.py",
+      "legs_materials.py",
+      "legs_panels.py",
+      "legs_stitches.py",
+      "legs_tools.py",
+      "legs_uv.py",
+      "legs_weights.py",
+      "performance.py",
+      "physique.py",
+      "portrait.py",
+      "portrait_eye.py",
+      "portrait_eyes.py",
+      "portrait_finishes.py",
+      "portrait_mask.py",
+      "portrait_mask_panels.py",
+      "portrait_mask_tools.py",
+      "portrait_planes.py",
+      "portrait_skin.py",
+      "portrait_topology.py",
+      "reduction.py",
+      "reduction_data.py",
+      "sewn.py",
+      "surface.py",
+      "tailor.py",
+      "torso.py",
+      "vest.py",
+      "vest_belt.py",
+      "vest_cast.py",
+      "vest_fabric.py",
+      "vest_panels.py",
+      "vest_tools.py",
+      "vest_webbing.py"
+    ],
     "berth": [
       "README.md",
       "berth.scene.gw.py",
@@ -245,7 +299,7 @@
       "id": "example:aurelian",
       "title": "Aurelian",
       "entry": "aurelian/aurelian.gw.py",
-      "tags": ["asset", "showcase", "vehicle", "spaceship", "spacecraft", "science-fiction", "capital-ship", "city"],
+      "tags": ["asset", "showcase", "vehicle", "spaceship", "spacecraft", "science-fiction", "capital-ship", "city", "space", "ship", "metal"],
       "description": "An open-frame starship with a populated skyline and illuminated stern.",
       "edit": "Change arches from six to three. Compare the spacing and the feet on each side of the hull.",
       "note": "Use example:berth for the dock. The viewer adds the atmosphere, engine effects and flight controls."
@@ -254,7 +308,7 @@
       "id": "example:berth",
       "title": "Meridian Anchorage",
       "entry": "berth/berth.scene.gw.py",
-      "tags": ["scene", "showcase", "space", "architecture", "station", "orbital", "dock", "gates"],
+      "tags": ["scene", "showcase", "space", "architecture", "station", "orbital", "dock", "gates", "spaceship", "science-fiction"],
       "description": "An orbital dry dock with six navigation gates and outer stations.",
       "edit": "Edit channel.py and run inspection.py to recheck the departure corridor.",
       "note": "The berth is a separate environment. Copy example:aurelian for the ship. The viewer adds the planet and flight controls."
@@ -272,7 +326,7 @@
       "id": "example:trailstop/bench",
       "title": "Trail stop bench",
       "entry": "trailstop/bench.gw.py",
-      "tags": ["asset", "technique", "starter", "furniture", "wood", "seating", "contacts", "far-levels"],
+      "tags": ["asset", "technique", "starter", "furniture", "wood", "seating", "contacts", "far-levels", "seat", "park"],
       "description": "A cedar bench with four boards and two painted supports.",
       "edit": "Try width 1.8 and check both seat sockets and the contact report.",
       "note": "A short first build for dimensions, material roles and attachment checks."
@@ -281,7 +335,7 @@
       "id": "example:solid_edges/worklight",
       "title": "Portable work light",
       "entry": "solid_edges/worklight.gw.py",
-      "tags": ["asset", "technique", "lamp", "solids", "boolean", "holes", "hinge", "fillet", "chamfer"],
+      "tags": ["asset", "technique", "lamp", "solids", "boolean", "holes", "hinge", "fillet", "chamfer", "lighting"],
       "description": "A workshop lamp with a tilting head, axle holes and a grip.",
       "edit": "Change width or radius and check the clearance between the yoke and lamp.",
       "note": "Study the fillets and the hinge clearances. The shape is deliberately simple. Use Greenware's solids extra for exact fillets and chamfers.",
@@ -314,7 +368,7 @@
       "id": "example:pipit",
       "title": "Pipit mail truck",
       "entry": "pipit/pipit.gw.py",
-      "tags": ["asset", "technique", "vehicle", "car", "wheels", "steer", "paint", "atlas", "motion", "far-levels"],
+      "tags": ["asset", "technique", "vehicle", "car", "wheels", "steer", "paint", "atlas", "motion", "far-levels", "truck", "van", "delivery", "lorry"],
       "description": "An electric delivery truck with steering pivots, rolling wheels and a folding tailgate.",
       "edit": "Set wheelbase to 2.22 and fleet to 49. Recheck the gate and wheel clearance.",
       "note": "The truck demonstrates editable wheelbase, wheel clearance and steering. Use the checkout for the optional browser demo. The editable truck is self-contained."
@@ -323,7 +377,7 @@
       "id": "example:surveyor",
       "title": "Walking surveyor",
       "entry": "surveyor/surveyor.gw.py",
-      "tags": ["asset", "technique", "character", "human", "rig", "animation", "walk", "skinning", "clothing", "badge"],
+      "tags": ["asset", "technique", "character", "human", "rig", "animation", "walk", "skinning", "clothing", "badge", "person", "clothes", "jacket", "hat", "vest", "worker", "builder"],
       "description": "A field worker with a removable vest, swinging badge and two named actions.",
       "edit": "Change height or stride, then check the Walk and Signal clips with verify.py.",
       "note": "A small rig for learning how to swap clothing and preserve a walk cycle."
@@ -332,7 +386,7 @@
       "id": "example:aurora_pass/summit",
       "title": "Aurora Pass",
       "entry": "aurora_pass/summit.scene.gw.py",
-      "tags": ["scene", "technique", "winter", "station", "railway", "character", "terrain", "snow", "transport"],
+      "tags": ["scene", "technique", "winter", "station", "railway", "character", "terrain", "snow", "transport", "train", "mountain"],
       "description": "A mountain station with a porter, luggage trolley and snowbound platform.",
       "edit": "Change trolley_yaw, then inspect the luggage sockets and platform clearance.",
       "note": "Use this scene to practice placement, attachments and changing shared palettes. Use Greenware's skin and solids extras. Put Node.js on PATH to run the included optimizer.",
@@ -372,7 +426,7 @@
       "id": "example:ridge_lake/refuge",
       "title": "Trail refuge",
       "entry": "ridge_lake/refuge.gw.py",
-      "tags": ["asset", "component", "architecture", "shelter", "timber", "building"],
+      "tags": ["asset", "component", "architecture", "shelter", "timber", "building", "wood", "cabin", "house"],
       "description": "A timber shelter with a covered entrance and its origin at the foundation.",
       "edit": "Move a porch post and check the path against the front edge."
     },
@@ -380,7 +434,7 @@
       "id": "example:ridge_lake/spruce",
       "title": "Young spruce",
       "entry": "ridge_lake/spruce.gw.py",
-      "tags": ["asset", "component", "starter", "tree", "vegetation", "evergreen", "conifer"],
+      "tags": ["asset", "component", "starter", "tree", "vegetation", "evergreen", "conifer", "plant"],
       "description": "Five uneven branch whorls above an exposed trunk.",
       "edit": "Vary the crown spacing and inspect the silhouette from above."
     },
@@ -388,7 +442,7 @@
       "id": "example:aurora_pass/porter",
       "title": "Milo the porter",
       "entry": "aurora_pass/porter.gw.py",
-      "tags": ["asset", "component", "character", "human", "rig", "skinning", "skeleton", "clothing", "far-levels"],
+      "tags": ["asset", "component", "character", "human", "rig", "skinning", "skeleton", "clothing", "far-levels", "person", "man", "clothes", "jacket", "hat", "winter", "railway", "worker"],
       "description": "A railway porter with a coat, scarf, cap and hand luggage.",
       "edit": "Change the scarf colour and inspect the arms and bag handle during the joint test.",
       "note": "Use Greenware's skin extra for smooth weights. Put Node.js on PATH to run the included optimizer.",
@@ -401,7 +455,7 @@
       "id": "example:aurora_pass/trolley",
       "title": "Luggage trolley",
       "entry": "aurora_pass/trolley.gw.py",
-      "tags": ["asset", "component", "vehicle", "mechanical", "cart", "solids", "casters", "motion"],
+      "tags": ["asset", "component", "vehicle", "mechanical", "cart", "solids", "casters", "motion", "wheels", "luggage", "metal"],
       "description": "A painted platform trolley with caster pivots and side rails.",
       "edit": "Vary width or grip_height and check the luggage mounts and steering.",
       "note": "Use Greenware's solids extra for exact fillets and chamfers.",
@@ -437,7 +491,7 @@
       "id": "example:aurora_pass/pass_sign",
       "title": "Enamel station sign",
       "entry": "aurora_pass/pass_sign.gw.py",
-      "tags": ["asset", "component", "prop", "signage", "decal", "text", "railway"],
+      "tags": ["asset", "component", "prop", "signage", "decal", "text", "railway", "sign"],
       "description": "A running-in board with hand-drawn letters on one decal.",
       "edit": "Change the letter strokes and inspect the sign from the platform approach."
     },
@@ -445,7 +499,7 @@
       "id": "example:aurora_pass/beacon",
       "title": "Platform lamps",
       "entry": "aurora_pass/beacon.gw.py",
-      "tags": ["asset", "component", "prop", "light", "lantern", "copper"],
+      "tags": ["asset", "component", "prop", "light", "lantern", "copper", "lamp", "lighting", "metal"],
       "description": "Fluted lamps under green copper caps.",
       "edit": "Try different cap proportions and reuse the lamp at both ends of the station."
     },
@@ -453,7 +507,7 @@
       "id": "example:aurora_pass/postbox",
       "title": "Alpine postbox",
       "entry": "aurora_pass/postbox.gw.py",
-      "tags": ["asset", "component", "prop", "mail", "letter", "street", "furniture"],
+      "tags": ["asset", "component", "prop", "mail", "letter", "street", "furniture", "metal"],
       "description": "A pillar box with a letter under its brass lip.",
       "edit": "Alter the opening and check how much of the envelope remains visible."
     },
@@ -461,7 +515,7 @@
       "id": "example:aurora_pass/flower_box",
       "title": "Winterberry trough",
       "entry": "aurora_pass/flower_box.gw.py",
-      "tags": ["asset", "component", "vegetation", "planter", "snow", "street", "furniture"],
+      "tags": ["asset", "component", "vegetation", "planter", "snow", "street", "furniture", "plant", "flowers", "prop"],
       "description": "A zinc trough with winterberry branches in fresh snow.",
       "edit": "Vary the planting rhythm and inspect the gaps between branches."
     },
@@ -469,7 +523,7 @@
       "id": "example:aurora_pass/larch",
       "title": "Alpine larch",
       "entry": "aurora_pass/larch.gw.py",
-      "tags": ["asset", "component", "tree", "vegetation", "conifer", "snow"],
+      "tags": ["asset", "component", "tree", "vegetation", "conifer", "snow", "plant"],
       "description": "A stepped alpine crown around a leaning trunk.",
       "edit": "Change height while keeping the root on the hillside."
     },
@@ -493,7 +547,7 @@
       "id": "example:frostwater/bridge",
       "title": "Cedar footbridge",
       "entry": "frostwater/bridge.gw.py",
-      "tags": ["asset", "component", "architecture", "path", "bridge", "timber", "river"],
+      "tags": ["asset", "component", "architecture", "path", "bridge", "timber", "river", "wood"],
       "description": "A copper-capped bridge with its tread surface as the placement datum.",
       "edit": "Set span to 5.6 and inspect the posts and both approach ramps."
     },
@@ -501,7 +555,7 @@
       "id": "example:frostwater/tamarack",
       "title": "Autumn tamarack",
       "entry": "frostwater/tamarack.gw.py",
-      "tags": ["asset", "component", "tree", "vegetation", "forest", "season", "foliage"],
+      "tags": ["asset", "component", "tree", "vegetation", "forest", "season", "foliage", "plant"],
       "description": "A wind-shaped conifer with green and copper seasons.",
       "edit": "Try season late and use seed for an independent change to branching."
     },
@@ -509,7 +563,7 @@
       "id": "example:frostwater/pioneer",
       "title": "Pioneer broadleaf",
       "entry": "frostwater/pioneer.gw.py",
-      "tags": ["asset", "technique", "tree", "vegetation", "forest", "leaves", "far-levels"],
+      "tags": ["asset", "technique", "tree", "vegetation", "forest", "leaves", "far-levels", "plant"],
       "description": "A standalone broadleaf study for judging crown coverage at far levels.",
       "edit": "Set seed to 1902 and compare the gaps in the crown from four sides."
     },
@@ -517,7 +571,7 @@
       "id": "example:frostwater/reed",
       "title": "Reed bed",
       "entry": "frostwater/reed.gw.py",
-      "tags": ["asset", "component", "plant", "vegetation", "reeds", "wetland", "dragonfly"],
+      "tags": ["asset", "component", "plant", "vegetation", "reeds", "wetland", "dragonfly", "swamp", "marsh"],
       "description": "Cattails and sedges with a small scarlet dragonfly.",
       "edit": "Disable dragonfly and compare the silhouette of the remaining seed heads."
     },
@@ -533,7 +587,7 @@
       "id": "example:frostwater/cirque",
       "title": "Granite cirque",
       "entry": "frostwater/cirque.gw.py",
-      "tags": ["asset", "component", "landscape", "mountain", "sky", "environment"],
+      "tags": ["asset", "component", "landscape", "mountain", "sky", "environment", "terrain", "cliff"],
       "description": "Folded granite ridges below a dawn sky.",
       "edit": "Vary the ridge profiles and inspect the horizon from the crossing."
     },
@@ -549,7 +603,7 @@
       "id": "example:gallery/griffin",
       "title": "Bronze griffin",
       "entry": "gallery/griffin.gw.py",
-      "tags": ["asset", "component", "sculpture", "statue", "animal", "bird", "wings", "feathers", "metal"],
+      "tags": ["asset", "component", "sculpture", "statue", "animal", "bird", "wings", "feathers", "metal", "monster", "gargoyle", "mythical"],
       "description": "A winged bronze guardian with overlapping flight feathers and a feline body.",
       "edit": "Change detail or the wing contours and inspect the overlap from behind."
     },
@@ -565,7 +619,7 @@
       "id": "example:gallery/dais",
       "title": "Ceremonial stair",
       "entry": "gallery/dais.gw.py",
-      "tags": ["asset", "component", "architecture", "stairs", "stone", "marble", "pedestal"],
+      "tags": ["asset", "component", "architecture", "stairs", "stone", "marble", "pedestal", "steps"],
       "description": "A marble stair and pavement with five sculpture mounts.",
       "edit": "Re-space the mounts and compare them against EXHIBITS in tides.py."
     },
@@ -573,7 +627,7 @@
       "id": "example:gallery/arcade",
       "title": "Arcaded aisle",
       "entry": "gallery/arcade.gw.py",
-      "tags": ["asset", "component", "architecture", "hall", "columns", "arches"],
+      "tags": ["asset", "component", "architecture", "hall", "columns", "arches", "arch", "archway"],
       "description": "A deep side aisle with repeated stone bays.",
       "edit": "Adjust the bay spacing and compare the openings from the main hall."
     },
@@ -597,7 +651,7 @@
       "id": "example:gallery/buttress",
       "title": "Exterior buttress",
       "entry": "gallery/buttress.gw.py",
-      "tags": ["asset", "component", "architecture", "pilaster", "masonry"],
+      "tags": ["asset", "component", "architecture", "pilaster", "masonry", "stone", "pillar"],
       "description": "A supporting haunch with an opposing pilaster.",
       "edit": "Adjust the stepped base and compare its alignment with the aisle."
     },
@@ -621,7 +675,7 @@
       "id": "example:gallery/landing",
       "title": "Teak settle",
       "entry": "gallery/landing.gw.py",
-      "tags": ["asset", "component", "furniture", "seating", "lamp", "maritime"],
+      "tags": ["asset", "component", "furniture", "seating", "lamp", "maritime", "bench", "wood"],
       "description": "A curved teak seat with a warm opal lamp.",
       "edit": "Change the seating curve and inspect the lamp attachment."
     },
@@ -637,7 +691,7 @@
       "id": "example:gallery/order",
       "title": "Classical column",
       "entry": "gallery/order.gw.py",
-      "tags": ["asset", "component", "architecture", "column", "sculpture", "fluting"],
+      "tags": ["asset", "component", "architecture", "column", "sculpture", "fluting", "stone", "pillar"],
       "description": "A fluted column with water leaves below each volute.",
       "edit": "Adjust the leaf spacing or depth of the flutes."
     },
@@ -653,7 +707,7 @@
       "id": "example:gallery/portico",
       "title": "Southern portico",
       "entry": "gallery/portico.gw.py",
-      "tags": ["asset", "component", "architecture", "entrance", "gable", "shell"],
+      "tags": ["asset", "component", "architecture", "entrance", "gable", "shell", "stone"],
       "description": "A formal entrance with a gilded shell in the gable.",
       "edit": "Edit the relief around the shell and inspect the pediment."
     },
@@ -661,7 +715,7 @@
       "id": "example:gallery/rail",
       "title": "Stone balustrade",
       "entry": "gallery/rail.gw.py",
-      "tags": ["asset", "component", "architecture", "railing", "stone"],
+      "tags": ["asset", "component", "architecture", "railing", "stone", "fence"],
       "description": "An open stone balustrade for a waterfront edge.",
       "edit": "Change the spacing of the balusters while retaining both endpoints."
     },
@@ -685,7 +739,7 @@
       "id": "example:pumpvault/rib",
       "title": "Catenary arch",
       "entry": "pumpvault/rib.gw.py",
-      "tags": ["asset", "component", "architecture", "masonry", "industrial", "piers"],
+      "tags": ["asset", "component", "architecture", "masonry", "industrial", "piers", "arch", "archway"],
       "description": "A transverse stone rib with piers and iron plates.",
       "edit": "Change the arch in masonry.py and inspect its spring line."
     },
@@ -725,7 +779,7 @@
       "id": "example:pumpvault/bridge",
       "title": "Iron stair bridge",
       "entry": "pumpvault/bridge.gw.py",
-      "tags": ["asset", "component", "architecture", "stairs", "walkway", "iron"],
+      "tags": ["asset", "component", "architecture", "stairs", "walkway", "iron", "bridge", "steps", "metal"],
       "description": "Six treads under open iron rails link the two platform heights.",
       "edit": "Check the tread heights against navigation.py after a profile edit."
     },
@@ -733,7 +787,7 @@
       "id": "example:pumpvault/pump",
       "title": "Flywheel pump",
       "entry": "pumpvault/pump.gw.py",
-      "tags": ["asset", "component", "machinery", "mechanical", "industrial", "iron"],
+      "tags": ["asset", "component", "machinery", "mechanical", "industrial", "iron", "metal"],
       "description": "A pumping station with a large flywheel and protective rail.",
       "edit": "Adjust the spoke count in machinery.py and inspect the rim."
     },
@@ -765,7 +819,7 @@
       "id": "example:pumpvault/bulkhead",
       "title": "Floodgate",
       "entry": "pumpvault/bulkhead.gw.py",
-      "tags": ["asset", "component", "industrial", "tunnel", "door", "architecture"],
+      "tags": ["asset", "component", "industrial", "tunnel", "door", "architecture", "gate", "water"],
       "description": "A terminal shutter between two barred tunnel mouths.",
       "edit": "Re-space the locking dogs around the iron shutter."
     },
@@ -781,7 +835,7 @@
       "id": "example:berth/pilot",
       "title": "Solar channel marks",
       "entry": "berth/pilot.gw.py",
-      "tags": ["asset", "component", "space", "navigation", "beacon"],
+      "tags": ["asset", "component", "space", "navigation", "beacon", "lighting"],
       "description": "Paired channel marks with a suspended sensor.",
       "edit": "Change the beacon housing and check the sensor attachment."
     },
@@ -789,7 +843,7 @@
       "id": "example:berth/port",
       "title": "Meridian Station",
       "entry": "berth/port.gw.py",
-      "tags": ["asset", "component", "space", "city", "station", "orbital"],
+      "tags": ["asset", "component", "space", "city", "station", "orbital", "architecture"],
       "description": "A service city arranged around a tapered mast.",
       "edit": "Edit the bridges and run inspection.py to check station contacts."
     },
@@ -797,7 +851,7 @@
       "id": "example:berth/relay",
       "title": "Tracking relay",
       "entry": "berth/relay.gw.py",
-      "tags": ["asset", "component", "space", "satellite", "dish", "solar"],
+      "tags": ["asset", "component", "space", "satellite", "dish", "solar", "antenna"],
       "description": "Thermal collector wings and a long-range tracking dish.",
       "edit": "Change the wing pattern and check the clear space around the dish."
     },
@@ -829,7 +883,7 @@
       "id": "example:dove",
       "title": "Dove Wash",
       "entry": "dove/dove.scene.gw.py",
-      "tags": ["scene", "technique", "desert", "terrain", "landscape", "road", "plants"],
+      "tags": ["scene", "showcase", "desert", "terrain", "landscape", "road", "plant", "vegetation", "bridge", "motorcycle", "rain"],
       "description": "Joshua trees and flowering scrub on an eroded desert wash, with a road over a culvert.",
       "edit": "Set runoff to 1 for the first rain. Edit wash_land.py for the shape of the ground and planting."
     },
@@ -837,7 +891,7 @@
       "id": "example:dove/bajada",
       "title": "Wash terrain",
       "entry": "dove/bajada.gw.py",
-      "tags": ["asset", "component", "desert", "terrain", "landscape", "road", "rock"],
+      "tags": ["asset", "component", "desert", "terrain", "landscape", "road", "rock", "ground", "wasteland"],
       "description": "An eroded alluvial fan with rock outcrops, scree, small plants and a road.",
       "edit": "Edit wash_rock.py for the outcrops, wash_surfaces.py for the maps or wash_paving.py for the road."
     },
@@ -845,7 +899,7 @@
       "id": "example:dove/culvert",
       "title": "Concrete culvert",
       "entry": "dove/culvert.gw.py",
-      "tags": ["asset", "component", "desert", "road", "concrete", "drainage"],
+      "tags": ["asset", "component", "desert", "road", "concrete", "drainage", "architecture", "tunnel"],
       "description": "A weathered concrete culvert that carries the road over the wash.",
       "edit": "Edit the barrel, wing walls and stains in culvert.gw.py."
     },
@@ -853,7 +907,7 @@
       "id": "example:dove/joshua",
       "title": "Joshua tree",
       "entry": "dove/joshua.gw.py",
-      "tags": ["asset", "component", "desert", "plants", "vegetation", "tree"],
+      "tags": ["asset", "component", "desert", "plant", "vegetation", "tree"],
       "description": "A forking Joshua tree with leaf rosettes, shaggy bark and simpler distant versions.",
       "edit": "Change the branching and rosettes in joshua.gw.py."
     },
@@ -861,7 +915,7 @@
       "id": "example:dove/kestrel",
       "title": "Kestrel 450",
       "entry": "dove/kestrel.gw.py",
-      "tags": ["asset", "component", "vehicle", "motorcycle"],
+      "tags": ["asset", "component", "vehicle", "motorcycle", "motorbike", "bike", "desert", "wheels", "street"],
       "description": "A twin-cylinder street motorcycle with exposed coil springs and rolling wheels.",
       "edit": "Edit the frame, tank and wheels in kestrel.gw.py."
     },
@@ -869,7 +923,7 @@
       "id": "example:dove/scrub",
       "title": "Desert scrub",
       "entry": "dove/scrub.gw.py",
-      "tags": ["asset", "component", "desert", "plants", "vegetation", "shrub"],
+      "tags": ["asset", "component", "desert", "plant", "vegetation", "shrub", "bush", "hedge"],
       "description": "A flowering desert shrub with fine stems and simpler distant versions.",
       "edit": "Change the stems, leaves and flowers in scrub.gw.py."
     },
@@ -877,7 +931,7 @@
       "id": "example:dove/trestle",
       "title": "Wash bridge",
       "entry": "dove/trestle.gw.py",
-      "tags": ["asset", "component", "desert", "road", "bridge", "steel"],
+      "tags": ["asset", "component", "desert", "road", "bridge", "steel", "architecture", "metal"],
       "description": "A steel truss crossing with a paved deck.",
       "edit": "Edit the truss bays and deck in trestle.gw.py."
     },
@@ -885,7 +939,7 @@
       "id": "example:saltline",
       "title": "Saltline",
       "entry": "saltline/saltline.scene.gw.py",
-      "tags": ["scene", "showcase", "town", "coast"],
+      "tags": ["scene", "showcase", "town", "coast", "city", "seaside", "sea", "harbour", "harbor", "architecture", "street"],
       "description": "A seaside town on a hill above a working harbour: terraced shops, pines and flowers, a marina, gantry cranes and a container ship. The same scene the player walks through.",
       "edit": "Move or add placements in layout.py."
     },
@@ -893,7 +947,7 @@
       "id": "example:saltline/afterglow",
       "title": "Afterglow",
       "entry": "saltline/afterglow.gw.py",
-      "tags": ["asset", "showcase", "character", "skinning"],
+      "tags": ["asset", "showcase", "character", "skinning", "person", "human", "clothes", "clothing", "jacket", "outfit", "anime", "rig"],
       "description": "An original stylized character with a humanoid skeleton, custom face, hair and a fitted swappable outfit.",
       "edit": "Adjust the body landmarks in marks.py, the cut in trousers.py, or the chest and zip in refit.py.",
       "requires": ["skin"]
@@ -902,7 +956,7 @@
       "id": "example:saltline/redline",
       "title": "Redline",
       "entry": "saltline/redline.gw.py",
-      "tags": ["asset", "showcase", "character", "skinning"],
+      "tags": ["asset", "showcase", "character", "skinning", "person", "human", "clothes", "clothing", "jacket", "outfit", "anime", "rig", "boxer"],
       "description": "An original stylized character with a humanoid skeleton, custom face, hair and a fitted swappable outfit.",
       "edit": "Adjust the body landmarks in marks.py or the garment fit in the clothing program.",
       "requires": ["skin"]
@@ -911,7 +965,7 @@
       "id": "example:saltline/street_pine",
       "title": "Leaning street pine",
       "entry": "saltline/street_pine.gw.py",
-      "tags": ["asset", "component", "plant", "vegetation"],
+      "tags": ["asset", "component", "plant", "vegetation", "tree", "conifer", "street"],
       "description": "An old pine with plated bark and needle tufts, leaning out of a corner planter.",
       "edit": "Change height, reach and spread."
     },
@@ -919,7 +973,7 @@
       "id": "example:saltline/pine",
       "title": "Umbrella pine",
       "entry": "saltline/pine.gw.py",
-      "tags": ["asset", "component", "plant", "vegetation"],
+      "tags": ["asset", "component", "plant", "vegetation", "tree", "conifer", "coast"],
       "description": "A pavement pine in a stone bed.",
       "edit": "Change height and crown width."
     },
@@ -927,7 +981,7 @@
       "id": "example:saltline/kerb_pine",
       "title": "Kerb pine",
       "entry": "saltline/kerb_pine.gw.py",
-      "tags": ["asset", "component", "plant", "vegetation"],
+      "tags": ["asset", "component", "plant", "vegetation", "tree", "conifer", "street"],
       "description": "A tall pine arching back over the road.",
       "edit": "Change height and reach."
     },
@@ -935,7 +989,7 @@
       "id": "example:saltline/agave",
       "title": "Agave",
       "entry": "saltline/agave.gw.py",
-      "tags": ["asset", "component", "plant", "vegetation"],
+      "tags": ["asset", "component", "plant", "vegetation", "succulent", "desert", "garden"],
       "description": "A rosette agave with channelled, pale-edged blades.",
       "edit": "Change blade size and count."
     },
@@ -943,7 +997,7 @@
       "id": "example:saltline/flowers",
       "title": "Window box",
       "entry": "saltline/flowers.gw.py",
-      "tags": ["asset", "component", "plant", "vegetation"],
+      "tags": ["asset", "component", "plant", "vegetation", "flowers", "planter", "window"],
       "description": "Bougainvillea or vines spilling from a terracotta box on a rail, a ledge or a bed.",
       "edit": "Pick mount, size, lushness and whether it flowers."
     },
@@ -951,7 +1005,7 @@
       "id": "example:saltline/daffodils",
       "title": "Daffodil pot",
       "entry": "saltline/daffodils.gw.py",
-      "tags": ["asset", "component", "plant", "vegetation"],
+      "tags": ["asset", "component", "plant", "vegetation", "flowers", "planter", "pot"],
       "description": "Yellow flowers in a limestone pot.",
       "edit": "Change the pot radius and stem count."
     },
@@ -959,7 +1013,7 @@
       "id": "example:saltline/planter_wall",
       "title": "Terrace bed",
       "entry": "saltline/planter_wall.gw.py",
-      "tags": ["asset", "component", "architecture"],
+      "tags": ["asset", "component", "architecture", "planter", "wall", "garden", "stone"],
       "description": "A squared stone planting bed with a base course, coping, piers and iron rail.",
       "edit": "Change length, depth, wall and rail height, and the step beside it."
     },
@@ -967,7 +1021,7 @@
       "id": "example:saltline/planter_box",
       "title": "Planter",
       "entry": "saltline/planter_box.gw.py",
-      "tags": ["asset", "component", "prop"],
+      "tags": ["asset", "component", "prop", "planter", "street", "garden"],
       "description": "A square terracotta planter.",
       "edit": "Change side and height."
     },
@@ -975,7 +1029,7 @@
       "id": "example:saltline/cafe",
       "title": "Corner café",
       "entry": "saltline/cafe.gw.py",
-      "tags": ["asset", "component", "architecture"],
+      "tags": ["asset", "component", "architecture", "building", "shop", "town", "street"],
       "description": "A lit bar under a blue blind with balconies above.",
       "edit": "Change width, bay pattern and blind colour."
     },
@@ -983,7 +1037,7 @@
       "id": "example:saltline/cafe_table",
       "title": "Café table",
       "entry": "saltline/cafe_table.gw.py",
-      "tags": ["asset", "component", "furniture"],
+      "tags": ["asset", "component", "furniture", "table", "chair", "seating", "street", "prop"],
       "description": "A round table with a cup, a glass and chairs.",
       "edit": "Change the radius and number of chairs."
     },
@@ -991,7 +1045,7 @@
       "id": "example:saltline/townhouse",
       "title": "Townhouse",
       "entry": "saltline/townhouse.gw.py",
-      "tags": ["asset", "component", "architecture"],
+      "tags": ["asset", "component", "architecture", "building", "house", "town", "apartment"],
       "description": "A terraced shop or house on a stone plinth, with a stoop and railed balconies.",
       "edit": "Change width, floors, shop front, stone and roof."
     },
@@ -999,7 +1053,7 @@
       "id": "example:saltline/upper_house",
       "title": "Landing shop",
       "entry": "saltline/upper_house.gw.py",
-      "tags": ["asset", "component", "architecture"],
+      "tags": ["asset", "component", "architecture", "building", "house", "shop", "town"],
       "description": "The shop at the head of the stair.",
       "edit": "Change width."
     },
@@ -1007,7 +1061,7 @@
       "id": "example:saltline/roof_shade",
       "title": "Roof shades",
       "entry": "saltline/roof_shade.gw.py",
-      "tags": ["asset", "component", "architecture"],
+      "tags": ["asset", "component", "architecture", "roof", "awning", "town"],
       "description": "Two sailcloth shades over a railed roof terrace.",
       "edit": "Change width, depth and height."
     },
@@ -1015,7 +1069,7 @@
       "id": "example:saltline/stair",
       "title": "Broad stair",
       "entry": "saltline/stair.gw.py",
-      "tags": ["asset", "component", "architecture"],
+      "tags": ["asset", "component", "architecture", "stairs", "steps", "stone", "town"],
       "description": "A stone stair with cheek walls, handrails and landing.",
       "edit": "Change the number of steps and width."
     },
@@ -1023,7 +1077,7 @@
       "id": "example:saltline/street",
       "title": "High street",
       "entry": "saltline/street.gw.py",
-      "tags": ["asset", "component", "terrain"],
+      "tags": ["asset", "component", "terrain", "road", "street", "town", "paving"],
       "description": "Road, flagged pavements, kerbs and markings down the hill.",
       "edit": "Change flag size; the course comes from layout.py."
     },
@@ -1031,7 +1085,7 @@
       "id": "example:saltline/wires",
       "title": "Overhead cables",
       "entry": "saltline/wires.gw.py",
-      "tags": ["asset", "component", "prop"],
+      "tags": ["asset", "component", "prop", "cable", "street", "utility"],
       "description": "Cables strung between the street lamps.",
       "edit": "Change sag and crossarm inset."
     },
@@ -1039,7 +1093,7 @@
       "id": "example:saltline/lamp",
       "title": "Street lamp",
       "entry": "saltline/lamp.gw.py",
-      "tags": ["asset", "component", "prop"],
+      "tags": ["asset", "component", "prop", "lamp", "light", "lighting", "street"],
       "description": "A swan-necked lamp with a domed hood.",
       "edit": "Change height, reach and brasswork."
     },
@@ -1047,7 +1101,7 @@
       "id": "example:saltline/coupe",
       "title": "Hatchback",
       "entry": "saltline/coupe.gw.py",
-      "tags": ["asset", "component", "vehicle"],
+      "tags": ["asset", "component", "vehicle", "car", "wheels", "street"],
       "description": "A small rounded car.",
       "edit": "Change paint, length, width and height."
     },
@@ -1055,7 +1109,7 @@
       "id": "example:saltline/truck",
       "title": "Delivery truck",
       "entry": "saltline/truck.gw.py",
-      "tags": ["asset", "component", "vehicle"],
+      "tags": ["asset", "component", "vehicle", "car", "wheels", "delivery", "van", "lorry"],
       "description": "A short truck stacked with produce crates.",
       "edit": "Change size, bed length and paint."
     },
@@ -1063,7 +1117,7 @@
       "id": "example:saltline/pedestrian",
       "title": "Townsperson",
       "entry": "saltline/pedestrian.gw.py",
-      "tags": ["asset", "component", "character", "prop"],
+      "tags": ["asset", "component", "character", "prop", "person", "human", "clothes", "clothing", "town", "walking", "passerby"],
       "description": "A passer-by in mid-stride.",
       "edit": "Pick one of four outfits and a height."
     },
@@ -1071,7 +1125,7 @@
       "id": "example:saltline/barista",
       "title": "Barista",
       "entry": "saltline/barista.gw.py",
-      "tags": ["asset", "component", "character", "prop"],
+      "tags": ["asset", "component", "character", "prop", "person", "human", "clothes", "clothing", "cafe", "apron", "waiter", "worker"],
       "description": "Café staff in an apron.",
       "edit": "Pick the figure and height."
     },
@@ -1079,7 +1133,7 @@
       "id": "example:saltline/freighter",
       "title": "Container ship",
       "entry": "saltline/freighter.gw.py",
-      "tags": ["asset", "component", "vehicle", "boat"],
+      "tags": ["asset", "component", "vehicle", "boat", "ship", "cargo", "sea"],
       "description": "A small container ship with bridge, boats and cargo.",
       "edit": "Change length, beam, freeboard and cargo bays."
     },
@@ -1087,7 +1141,7 @@
       "id": "example:saltline/launch",
       "title": "Harbour launch",
       "entry": "saltline/launch.gw.py",
-      "tags": ["asset", "component", "vehicle", "boat"],
+      "tags": ["asset", "component", "vehicle", "boat", "ship", "harbour", "harbor", "sea"],
       "description": "A launch with a saloon and bridge.",
       "edit": "Change length, beam and hull colour."
     },
@@ -1095,7 +1149,7 @@
       "id": "example:saltline/sloop",
       "title": "Sloop",
       "entry": "saltline/sloop.gw.py",
-      "tags": ["asset", "component", "vehicle", "boat"],
+      "tags": ["asset", "component", "vehicle", "boat", "sailboat", "sail", "sea"],
       "description": "A cruising sloop under mainsail and jib.",
       "edit": "Change length, mast height and hull colour."
     },
@@ -1103,7 +1157,7 @@
       "id": "example:saltline/container",
       "title": "Cargo container",
       "entry": "saltline/container.gw.py",
-      "tags": ["asset", "component", "prop"],
+      "tags": ["asset", "component", "prop", "cargo", "shipping", "dock", "metal", "industrial"],
       "description": "A corrugated shipping container.",
       "edit": "Change length, height and paint."
     },
@@ -1111,7 +1165,7 @@
       "id": "example:saltline/crane",
       "title": "Gantry crane",
       "entry": "saltline/crane.gw.py",
-      "tags": ["asset", "component", "architecture"],
+      "tags": ["asset", "component", "dock", "dockside", "harbour", "harbor", "machinery", "industrial", "cargo", "metal"],
       "description": "A red ship-to-shore crane with its boom raised.",
       "edit": "Change gauge, girder height, apex and boom."
     },
@@ -1119,7 +1173,7 @@
       "id": "example:saltline/quay",
       "title": "Quay and cargo pier",
       "entry": "saltline/quay.gw.py",
-      "tags": ["asset", "component", "architecture", "terrain"],
+      "tags": ["asset", "component", "architecture", "terrain", "dock", "harbour", "harbor", "waterfront", "pier"],
       "description": "The shore quay, apron and working pier.",
       "edit": "The plan rectangles are in layout.py."
     },
@@ -1127,7 +1181,7 @@
       "id": "example:saltline/pontoon",
       "title": "Marina pontoon",
       "entry": "saltline/pontoon.gw.py",
-      "tags": ["asset", "component", "architecture"],
+      "tags": ["asset", "component", "architecture", "dock", "harbour", "harbor", "waterfront", "pier"],
       "description": "A planked float with piles, gangway and mooring lines.",
       "edit": "Change width and length."
     },
@@ -1135,7 +1189,7 @@
       "id": "example:saltline/warehouse",
       "title": "Transit shed",
       "entry": "saltline/warehouse.gw.py",
-      "tags": ["asset", "component", "architecture"],
+      "tags": ["asset", "component", "architecture", "building", "dock", "industrial", "shed"],
       "description": "A shed with a row of roller doors.",
       "edit": "Change width, length, height and doors."
     },
@@ -1143,7 +1197,7 @@
       "id": "example:saltline/harbor_block",
       "title": "Waterfront block",
       "entry": "saltline/harbor_block.gw.py",
-      "tags": ["asset", "component", "architecture"],
+      "tags": ["asset", "component", "architecture", "building", "harbour", "harbor", "waterfront", "town", "apartment"],
       "description": "A plain block of windows for the harbour front.",
       "edit": "Change floors, width, depth and tint."
     },
@@ -1151,7 +1205,7 @@
       "id": "example:saltline/bridge",
       "title": "Strait bridge",
       "entry": "saltline/bridge.gw.py",
-      "tags": ["asset", "component", "architecture", "distant"],
+      "tags": ["asset", "component", "architecture", "distant", "bridge", "sea"],
       "description": "The long white crossing with one arch.",
       "edit": "Change span, rise and length."
     },
@@ -1159,9 +1213,19 @@
       "id": "example:saltline/skyline",
       "title": "Far shore",
       "entry": "saltline/skyline.gw.py",
-      "tags": ["asset", "component", "architecture", "distant"],
+      "tags": ["asset", "component", "architecture", "distant", "city", "coast", "backdrop", "skyscraper", "tower"],
       "description": "Waterfront blocks and hill towers across the strait.",
       "edit": "Change spread and spire height."
+    },
+    {
+      "id": "example:bane",
+      "title": "Bane (fan art)",
+      "entry": "bane/bane.gw.py",
+      "tags": ["asset", "showcase", "character", "fan-art", "person", "man", "human", "mask", "clothes", "clothing", "vest", "boots", "rig", "animation", "villain"],
+      "description": "A masked, clothed figure with fitted gear, a full skeleton and nine actions.",
+      "edit": "Change the vest colours in vest_fabric.py. Set finish to study for quicker builds while you work on a shape.",
+      "note": "Fan art of a third-party character. It is not affiliated with or endorsed by the owner. No license is claimed or given for it.",
+      "requires": ["skin"]
     }
   ]
 }

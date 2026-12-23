@@ -9,7 +9,7 @@ const [bundles, posters] = process.argv.slice(2)
 if (!bundles || !posters) throw Error('Provide the bundle root and poster folder')
 const index = JSON.parse(readFileSync('../examples/index.json', 'utf8')).examples
 const parents = { gallery:'tides', berth:'dock', pumpvault:'vault', aurora_pass:'summit', frostwater:'lagoon', ridge_lake:'ridge_lake' }
-const approved = new Set(['tides','dock','vault','aurelian'])
+const approved = new Set(['tides','dock','vault','aurelian','figure'])
 const output = 'public/library'
 mkdirSync(output, {recursive:true})
 const entries = {}
@@ -27,7 +27,7 @@ for (const row of index) {
   const name = leaf.split('.')[0]
   const scene = row.tags.includes('scene')
   const component = row.tags.includes('component')
-  const key = scene || component ? parents[folder] : name
+  const key = folder === 'bane' ? 'figure' : scene || component ? parents[folder] : name
   // Use complete standalone assets for the uncompressed workshop scenes.
   // This preserves the wheels of the trolley and skinned children.
   const separate = component && !approved.has(key)

@@ -122,8 +122,11 @@ def _kind_entries() -> list[dict[str, Any]]:
                         "shorthand belongs to Asset.part.",
                 "radius": "Rounds every edge and corner, with the given radius in metres. From 0 to half "
                            "the shortest side. The outside dimensions stay the same.",
+                "triangles": "A radius makes 972 triangles or more. For small or repeated boxes, "
+                             "bevel(box(x, y, z), 0.01, segments=1) cuts the edges back in 44 (see kind:bevel).",
                 "topology": "closed manifold; 12 triangles and sharp face normals when radius is 0",
-                "uv0": "0..1 per face; V runs up (+Z) on sides and +Y on top/bottom",
+                "uv0": "0..1 per face; V runs up (+Z) on sides and +Y on top/bottom, so an upright picture needs "
+                       "image[::-1] (see api:material)",
             },
             limits="x, y and z above 0; radius from 0 to half the shortest side",
             example="box(0.6, 0.4, 0.3, radius=0.05, at=(0, 0, 0.15))",
@@ -140,7 +143,8 @@ def _kind_entries() -> list[dict[str, Any]]:
                 "origin": "centre of the foot cap; extends +length along axis",
                 "sides": "auto-chosen multiple of 4 keeping chord error <= 0.5 mm up to radius ~6.63 m (max 256)",
                 "topology": "closed manifold with smooth sides and flat end caps",
-                "uv0": "U wraps 0..1 around circumference, V runs 0..1 from foot to tip",
+                "uv0": "U wraps 0..1 around circumference, V runs 0..1 from foot to tip, so an upright picture needs "
+                       "image[::-1] (see api:material)",
             },
             limits=f"radius and length above 0; sides {_ROUND}, or chosen for you (at most {MAX_SIDES})",
             example="cylinder(radius=0.015, length=0.5, axis='-y')",
@@ -248,7 +252,8 @@ def _kind_entries() -> list[dict[str, Any]]:
             "kind:revolve",
             "kind",
             "revolve",
-            "Closed solid of revolution spinning a 2D (r, z) profile around axis.",
+            "Closed solid of revolution spinning a 2D (r, z) profile around axis. An open profile is capped to the "
+            "axis. Repeat the first point for a ring.",
             tags=("made", "solid", "profile", "curved", "lathe", CLOSED),
             aliases=("lathe", "vase", "bottle", "rim", "wheel", "bell", "dish", "annulus"),
             contract={
@@ -583,6 +588,9 @@ def _api_entries() -> list[dict[str, Any]]:
             contract={
                 "base_color": "linear (r, g, b) / (r, g, b, a) in [0, 1] OR sRGB hex '#RRGGBB' / '#RRGGBBAA'",
                 "maps": "PNG bytes, PIL.Image, or NumPy array (H, W[, 3|4]) uint8 or float [0, 1]",
+                "upright": "An image's first row is V=0, and built-in shapes put V=0 at the foot. For a sign, label or "
+                           "poster on a box or cylinder pass np.asarray(image)[::-1], or it hangs upside down. A mesh "
+                           "with its own uv0 can put V=0 at the top instead.",
                 "mr_map": "glTF packing: G = roughness, B = metallic; factors default to 1.0 when map is given without explicit scalar",
                 "normal_map": "linear RGB or RGBA tangent-space normals, positive Y up. A grayscale height map needs conversion",
                 "normal_scale": "nonnegative scale for the normal's X and Y components, 1 by default",
@@ -820,7 +828,8 @@ def _api_entries() -> list[dict[str, Any]]:
                 "show_from": "show_from(2) reveals an authored group from level 2 onward. It still follows "
                              "its parent's visibility. A part with moves= cannot be shown only from a far level: "
                              "build refuses it, so give a far stand-in on= a part that is there at every level and "
-                             "no moves= of its own.",
+                             "no moves= of its own. show_from(1, until=2) leaves again at level 2, for a stand-in "
+                             "that belongs to the middle distance only.",
                 "block": "block(2) replaces a dense, static group by one box from level 2 onward if the closed "
                          "parts together occupy at least 85% of the box. The box follows the first part's axes. "
                          "For sparse or moving parts, author a stand-in with show_from(2).",
@@ -1089,7 +1098,7 @@ def _api_entries() -> list[dict[str, Any]]:
                        'For a multipart group use the specific part ID, even when only one member is present at that '
                        'level. For example, MCP JSON {"gap": ["0", "2"]} or CLI --gap 0 2. IDs start at '
                        'zero in the program\'s part order; the bundle\'s <asset>.parts.json lists their groups.',
-                "flush_faces": "reports coplanar co-oriented overlapping faces across distinct parts (z-fighting risk); omitted when clean",
+                "flush_faces": "reports coplanar co-oriented overlapping faces across distinct parts (z-fighting risk), with their materials. looks_same marks a pair of one plain material with flat faces, which looks the same whichever is drawn; those come last. Omitted when clean",
                 "contacts": "contacts=True or --contacts finds sets of parts touching within 0.01 mm at rest, "
                             "including parts with no on= link. Each part counts once. Inspect separate sets in clay. "
                             "Use detail full for every ID and group. Query gap or gaps separately.",
@@ -1188,8 +1197,8 @@ def _api_entries() -> list[dict[str, Any]]:
                 "cameras": "the cameras file an earlier picture wrote draws the same views again. With follow (the "
                            "default) a view aimed at a named thing looks at it where it is now, so it survives an "
                            "edit; without, every saved camera is drawn exactly",
-                "views_pose": "Draws the authored rest pose. Move a hinge or slide in the target engine to inspect a "
-                        "different joint pose.",
+                "views_pose": "Draws the authored rest pose unless given pose={'jib': 35}: degrees for a hinge, metres for "
+                        "a slide, by moving part, inside its limits. Try both ends of each joint for clashes.",
                 "result": "the picture's path (and the image over MCP), the cameras file, each view's resolved camera, "
                           "label and rectangle on the sheet, the device, sheet_size and image_tokens_estimate",
                 "bundle": "also out/<asset>.failed, what a build that missed its targets drew, as any bundle",
@@ -1506,7 +1515,8 @@ def _technique_entries() -> list[dict[str, Any]]:
             aliases=("articulation", "moving-parts", "doors", "wheels", "drawers", "sockets"),
             contract={
                 "pivot": "hinge() pivots around the moving part's own origin; offset the shape inside the part so the edge sits on 0",
-                "review_pose": "Look-1 renders the authored rest pose. Inspect another joint pose in the target engine.",
+                "review_pose": "build and sheet draw the rest pose. picture(bundle, pose={'door': 80}) draws a joint moved, "
+                               "with everything that rides on it.",
                 "durable_key": "pass key='door_left' on moving parts in shared groups so future edits never renumber nodes",
                 "riding": "attach handles/trim with on=moving_part so they automatically move in that joint's node",
                 "sockets": "attach('grip', on=body, at=...) creates socket_grip in every engine, riding with its parent node",
@@ -1926,7 +1936,8 @@ def _operation_extras() -> dict[str, dict[str, str]]:
             "aliases": ("rojo", "studio"),
         },
         "api:save": {
-            "limits": "requires the exact bundle generation you reviewed",
+            "limits": "requires the exact bundle generation you reviewed: bundle_generation in the result, which "
+                      "`greenware build --json` and `greenware measure --bundle <folder> --json` print",
             "example": "saved = save(bundle=result.bundle, generation=result.bundle_generation)",
         },
         "api:fetch": {
@@ -2025,6 +2036,13 @@ def _example_entry(row: dict[str, Any]) -> dict[str, Any]:
                   contract=contract, example=f"from greenware import examples\nexamples.copy({row['id']!r}, out='programs')")
 
 
+def example_row(r: dict[str, Any]) -> dict[str, Any]:
+    """A packaged example as a search match."""
+    return {"id": r["id"], "kind": "example", "name": r["title"], "summary": r["description"],
+            "tags": r["tags"], "entry": r["entry"], "requires": r["requires"], "purpose": r["purpose"],
+            **({"match": r["match"]} if "match" in r else {})}
+
+
 def search(
     query: str = "",
     *,
@@ -2049,11 +2067,7 @@ def search(
     if kind == "example":
         from greenware.examples import search as examples
 
-        return [
-            {"id": r["id"], "kind": "example", "name": r["title"], "summary": r["description"],
-             "tags": r["tags"], "entry": r["entry"], "requires": r["requires"], "purpose": r["purpose"]}
-            for r in examples(query, tag=tag)[:limit]
-        ], False
+        return [example_row(r) for r in examples(query, tag=tag)[:limit]], False
     terms = search_terms(query)
     if query.strip() and not terms:
         return [], False
@@ -2296,6 +2310,7 @@ def capabilities_report() -> dict[str, Any]:
     from greenware.author.bones import ROLES
     from greenware.bundle.glb import ROLE_LOOK
     from greenware.bundle.values import GREENWARE_VALUES, SETS
+    from greenware.examples import search as examples
     from greenware.guide import list_skills
     from greenware.ops.table import COLLECTION, load_all
     from greenware.record.limits import LIMITS, author_limits
@@ -2324,6 +2339,8 @@ def capabilities_report() -> dict[str, Any]:
         "python": ".".join(map(str, sys.version_info[:3])),
         "frame": {"units": "m", "up": "+z", "front": "-y", "angles": "degrees"},
         "operations": sorted(operations),
+        "examples": f"{len(examples())} to copy and edit. Try greenware examples lion or "
+                    "discover(kind='example', query='lion')",
         "collection": {
             "mcp_command": "greenware mcp --collection",
             "mcp_tools": sorted(k for k, op in COLLECTION.items() if op.mcp),
@@ -2332,7 +2349,8 @@ def capabilities_report() -> dict[str, Any]:
         "part_kinds": list(KINDS),
         "growing_kinds": list(GROWING),
         "geom_helpers": list(geom.__all__),
-        "level_rules": ["keep", "thin", "simplify()", "drop(from_level=n)", "show_from(n)", "block(n)", "last=card()"],
+        "level_rules": ["keep", "thin", "simplify()", "drop(from_level=n)", "show_from(n)", "show_from(n, until=m)", "block(n)",
+                        "last=card()"],
         "motion_kinds": ["slide", "hinge"],
         "collision_shapes": ["box", "capsule", "hull"],
         "behaviours": ["wind", "level_slide", "colour_ramp"],

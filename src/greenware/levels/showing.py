@@ -138,7 +138,9 @@ def _spelt(group: str, r) -> str:
     """A rule as a program most likely writes it, as the catalogue's examples do: kerb=drop(1), leaf='thin'."""
     from greenware.author.levels import rule_argument
 
-    return rule_argument(group, repr(r) if isinstance(r, str) else f"{_name(r)}({_start(r)})")
+    until = getattr(r, "until", None)
+    ends = f", until={until}" if until is not None else ""
+    return rule_argument(group, repr(r) if isinstance(r, str) else f"{_name(r)}({_start(r)}{ends})")
 
 
 def _valid(record, rules: dict, count: int | None = None) -> bool:
@@ -177,7 +179,10 @@ def _keep_step(record, group: str) -> str | None:
         if s is not None and index[s] != s:
             if index[s] == 0:
                 return None
-            moved[g] = type(r)(**{_name(r): index[s]})
+            until = getattr(r, "until", None)
+            if until is not None and index[until] <= index[s]:
+                return None
+            moved[g] = type(r)(**{_name(r): index[s]}, **({} if until is None else {"until": index[until]}))
     if index[-1] == 0 or not _valid(record, {**rules, **moved}):
         return None
     pairs = [f"{_spelt(group, 'keep')} in place of {_spelt(group, old)}"]
@@ -196,4 +201,8 @@ def _fewer_step(record, level: int) -> str:
         drops = [_spelt(g, r) for g, r in late.items() if _name(r) != "show_from"]
         shows = [g for g, r in late.items() if _name(r) == "show_from"]
         step += ", taking out " + _and(drops + [f"{_spelt(g, late[g])} and every part of {g}" for g in shows])
+    ending = {g: r for g, r in rules.items() if g not in late and (getattr(r, "until", None) or 0) >= level}
+    if ending:
+        step += ", and " + _and([f"write {_spelt(g, type(r)(show_from=r.show_from))} in place of {_spelt(g, r)}"
+                                 for g, r in ending.items()])
     return step

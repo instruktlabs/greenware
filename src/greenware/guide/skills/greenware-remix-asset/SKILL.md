@@ -14,6 +14,20 @@ Use MCP `discover(capabilities=True)` and compare `workspace` with the intended 
 If another folder or nothing answers, tell the user and use the command line from this
 folder with `greenware discover --capabilities`.
 
+## Start from a packaged example
+
+A collection holds revisions someone saved. With no collection or revision id, look in the packaged examples.
+Say what you want in plain words, such as `lion` or `something to ride`. A result marked `words` holds your
+words. One marked `related` or `meaning` is only close, so check that it fits.
+
+```sh
+greenware examples lion
+greenware examples --copy example:gallery/lion --out programs
+```
+
+Over MCP use `discover(kind="example", query="lion")`. The copy includes its helpers. Read the README and program,
+then build it and change one thing. If nothing fits, say so and name the closest example.
+
 ## Inspect the exact version
 
 Get the full revision id from the collection owner or a successful save. The example

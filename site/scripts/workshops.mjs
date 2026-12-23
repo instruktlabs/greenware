@@ -51,3 +51,15 @@ export function checkedWorkshops(read) {
   assert.deepEqual([...urls].sort(), Object.keys(lock.media).sort())
   return {manifest, media, files:[...urls].map(url=>url.slice(1))}
 }
+
+// The reviewed set also holds four workshops that never joined the example library. Their files stay in
+// staging. A build delivers only what a visitor can search, copy and read: Dove Wash.
+export function offered({manifest, media}, workshops = ['dove']) {
+  const {entries, files, ...rest} = JSON.parse(manifest)
+  const kept = path => workshops.includes(path.split('/')[0])
+  const rows = entries.filter(row => kept(row.entry))
+  const models = Object.fromEntries(Object.entries(media).filter(([id]) => id === 'runoff' || rows.some(r => r.id === id)))
+  const pack = {...rest, entries: rows, files: Object.fromEntries(Object.entries(files).filter(([name]) => kept(name))), media: models}
+  return {manifest: Buffer.from(JSON.stringify(pack)), media: models,
+    files: [...new Set(Object.values(models).flatMap(item => [...item.model, item.poster]))].map(url => url.slice(1))}
+}

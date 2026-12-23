@@ -3,13 +3,14 @@ import { existsSync, readFileSync } from 'node:fs'
 import { fileURLToPath } from 'node:url'
 import { defineConfig } from 'vite'
 import { gzipModel } from './scripts/transfer.mjs'
+import { shownExamples } from './scripts/excerpts.mjs'
 import { variant, released } from './scripts/variant.mjs'
-import { enrichHomeHtml, generateStaticAssets, waiting } from './scripts/site-pages.mjs'
+import { enrichHomeHtml, enrichPageHtml, generateStaticAssets, waiting } from './scripts/site-pages.mjs'
 
-import { checkedWorkshops, workshopMode } from './scripts/workshops.mjs'
+import { checkedWorkshops, offered, workshopMode } from './scripts/workshops.mjs'
 const workshops = workshopMode()
 const localStudies = process.env.GREENWARE_LOCAL_STUDIES === '1'
-const mode = { ...variant(), released: released() }
+const mode = { ...variant(), released: released(), workshops }
 if(localStudies && (mode.indexable || mode.released)) throw Error('Studies require a private preview')
 const read = name => readFileSync(fileURLToPath(new URL(name, import.meta.url)))
 const filmPath = new URL('.local/film.json', import.meta.url)
@@ -36,6 +37,7 @@ const covers = [
   'tides-800', 'tides-1600', 'tides-2304', 'aurelian-800', 'aurelian-1600',
   ...(mode.figure ? ['bane-800', 'bane-1600'] : []),
   'clock-960', 'pump-960', 'gate-960', 'port-960', 'saltline-800', 'saltline-1600',
+  'dove-800', 'dove-1600',
 ]
 
 function collectEntryCss(bundle, entryChunk) {
@@ -77,11 +79,11 @@ function buildHeaders(indexable) {
 }
 
 // Staging retains earlier builds for comparisons. Emit only the approved files.
-// No recipes, editable private programs, reference images or prior versions leave staging.
+// No recipes, reference images or prior versions leave staging.
 export default defineConfig({
   define: {
     __RELEASED__: JSON.stringify(mode.released),
-    __WAITING__: JSON.stringify(waiting),
+    __WAITING__: JSON.stringify(waiting.filter(name => mode.figure || name !== 'bane')),
     __FILM__: JSON.stringify(reel),
     __STUDIES__: JSON.stringify(localStudies || workshops),
     __WORKSHOPS_URL__: JSON.stringify(workshops ? '/library/workshops.json' : '/library/studies.json'),
@@ -108,9 +110,18 @@ export default defineConfig({
   },
   plugins: [
     {
+      name: 'greenware-catalog',
+      enforce: 'pre',
+      transform(code, id) {
+        if (id.split('?')[0].endsWith('/examples/index.json'))
+          return { code: JSON.stringify(shownExamples(JSON.parse(code), mode.figure)), map: null }
+      },
+    },
+    {
       name: 'greenware-pages',
       transformIndexHtml(html, ctx) {
-        if (/^\/(examples|gallery|saltline|dove)\//.test(ctx.path)) return html
+        const page = /^\/(examples|gallery|saltline|dove)\//.exec(ctx.path)?.[1]
+        if (page) return enrichPageHtml(html, page, mode)
         return enrichHomeHtml(html, mode)
       },
       configureServer(server) {
@@ -118,7 +129,7 @@ export default defineConfig({
           const clean = (req.url || '/').split('?')[0]
           const { files } = generateStaticAssets({
             released: mode.released, indexable: mode.indexable,
-            figure: mode.figure,
+            figure: mode.figure, workshops,
             cssFiles: ['/src/base.css', '/src/code.css'],
             jsFile: '/src/code.ts',
           })
@@ -160,7 +171,7 @@ export default defineConfig({
 
         const { files: staticFiles } = generateStaticAssets({
           released: mode.released, indexable: mode.indexable,
-          figure: mode.figure,
+          figure: mode.figure, workshops,
           cssFiles: codeCss,
           jsFile: '/' + codeChunk.fileName,
         })
@@ -184,11 +195,17 @@ export default defineConfig({
           ...covers.map(n => 'stills/' + n + '.webp'),
         ]
         for (const path of allowed) emit(path, read('public/' + path))
-        const manifest = read('public/library/index.json')
         const media = new Set()
-        const entries = JSON.parse(manifest)
+        const entries = JSON.parse(read('public/library/index.json'))
+        const sources = JSON.parse(read('public/library/sources.json'))
+        if (!mode.figure) {
+          delete entries['example:bane']
+          for (const path of Object.keys(sources)) if (path.startsWith('bane/')) delete sources[path]
+        }
+        emit('library/index.json', JSON.stringify(entries, null, 2) + '\n')
+        emit('library/sources.json', JSON.stringify(sources))
         if (workshops) {
-          const reviewed = checkedWorkshops(path=>read('public/'+path))
+          const reviewed = offered(checkedWorkshops(path=>read('public/'+path)))
           Object.assign(entries,reviewed.media)
           emit('library/workshops.json',reviewed.manifest)
         }
@@ -210,8 +227,6 @@ export default defineConfig({
           if (!path.startsWith('library/' + key + '.')) throw Error('Changed example media ' + path)
           emit(path, data)
         }
-        emit('library/index.json', manifest)
-        emit('library/sources.json', read('public/library/sources.json'))
         emit('_headers', buildHeaders(mode.indexable))
       },
     },

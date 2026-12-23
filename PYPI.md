@@ -36,7 +36,7 @@ Compare `first/bench/sheet.png` with `wider/bench/sheet.png`. Check the gaps bet
 - [Connect an agent](https://github.com/instruktlabs/greenware/blob/main/docs/workspaces.md) or use the Python SDK and CLI directly. Review unfamiliar Python programs before running them.
 - [Check your platform and optional dependencies](https://github.com/instruktlabs/greenware/blob/main/docs/installation.md). Compatible native wheels include the accelerator. The portable wheel uses Python implementations.
 
-Bane in the Pump Vault is fan art of a third-party character, not affiliated with or endorsed by its owner. He is excluded from the CC0 art dedication and from the Apache-2.0 license.
+Bane in the Pump Vault is fan art of a third-party character, not affiliated with or endorsed by its owner. His model and his program, which this package includes as `example:bane`, are excluded from the CC0 art dedication and from the Apache-2.0 license. No license is claimed or given for them.
 
 [Contributions are welcome](https://github.com/instruktlabs/greenware/blob/main/CONTRIBUTING.md). The core uses Apache 2.0. The bundled Blender add-on uses GPL-3.0-or-later. See [licenses and art exclusions](https://github.com/instruktlabs/greenware/blob/main/LICENSING.md).
 

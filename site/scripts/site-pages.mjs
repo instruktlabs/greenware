@@ -1,6 +1,6 @@
 // Build-time static page, Markdown mirror, SEO metadata and machine-readable index generator.
 // Every source excerpt is extracted from the explicit allowlist in excerpts.mjs with drift checks.
-import { readFileSync } from 'node:fs'
+import { readFileSync, statSync } from 'node:fs'
 import path from 'node:path'
 import { ORIGIN, unreleased } from './variant.mjs'
 import {
@@ -12,7 +12,9 @@ import {
   resolveAllowedExample,
   highlightPythonLine,
   readExampleIndex,
+  shownExamples,
 } from './excerpts.mjs'
+import { workshopMode } from './workshops.mjs'
 
 // Resolve once at build time. Visitors never need a request to PyPI.
 const project = readFileSync(path.join(SITE_ROOT, '..', 'pyproject.toml'), 'utf8')
@@ -20,6 +22,20 @@ const version = project.match(/^\[project\]\s+name\s*=\s*"greenware"\s+version\s
 if (!version) throw new Error('Expected a Greenware release version in pyproject.toml')
 export const waiting = unreleased(version)
 const packaged = row => !waiting.includes(row.entry.split('/')[0])
+/** The copy command for an example, or its folder on GitHub while the version on PyPI lacks it. */
+const alternative = id => {
+  const folder = id.replace('example:', '').split('/')[0]
+  return waiting.includes(folder) ? { url: `${REPO_BLOB.replace('/blob/', '/tree/')}examples/${folder}` }
+    : { command: `greenware examples --copy ${id} --out programs` }
+}
+/** The command that copies an example, or nothing while the version on PyPI lacks it. */
+const copyCommand = row => packaged(row) ? `greenware examples --copy ${row.id} --out programs` : null
+/** The same words as src/availability.ts. */
+export const WAITING_NOTE = 'This example comes with the next Greenware release. Until then, read or download it on GitHub.'
+/** Dove Wash and its gallery entries are only in builds that hold the reviewed workshops. */
+const withDove = () => workshopMode() || process.env.GREENWARE_LOCAL_STUDIES === '1'
+/** A page prints about as much source as the longest of the first four. The rest opens on GitHub. */
+export const MOST_SOURCE = 224 * 1024
 
 export const REPO_URL = 'https://github.com/instruktlabs/greenware'
 export const REPO_BLOB = `${REPO_URL}/blob/main/`
@@ -29,7 +45,7 @@ export const LICENSE_CODE_URL = 'https://www.apache.org/licenses/LICENSE-2.0'
 export const LICENSE_ART_URL = 'https://creativecommons.org/publicdomain/zero/1.0/'
 
 export const BANE_NOTICE =
-  'Fan art of a third-party character, not affiliated with or endorsed by its owner. Excluded from CC0-1.0 and Apache-2.0. The character program and references stay private.'
+  'Fan art of a third-party character, not affiliated with or endorsed by its owner. Excluded from CC0-1.0 and Apache-2.0.'
 
 const ICON_PATHS = {
   left: 'M15 5l-7 7 7 7',
@@ -59,6 +75,12 @@ export function svgIcon(name) {
   return `<svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.65" stroke-linejoin="round" stroke-linecap="round"><path d="${d}"/></svg>`
 }
 
+const NUMBERS = ['no', 'one', 'two', 'three', 'four', 'five', 'six', 'seven', 'eight', 'nine', 'ten', 'eleven', 'twelve']
+function spelled(n, capital = false) {
+  const word = NUMBERS[n] ?? String(n)
+  return capital ? word[0].toUpperCase() + word.slice(1) : word
+}
+
 export function formatNumber(n) {
   return Number(n).toLocaleString('en-US')
 }
@@ -76,7 +98,7 @@ export function formatAnnotationLines(note) {
 }
 
 export function readModelData(siteRoot = SITE_ROOT) {
-  const keys = ['tides', 'aurelian', 'sparse', 'dock', 'vault', 'figure']
+  const keys = ['tides', 'aurelian', 'sparse', 'dock', 'vault', 'figure', 'saltline', 'redline', 'afterglow', 'wash', 'runoff']
   const models = {}
   for (const key of keys) {
     models[key] = JSON.parse(readFileSync(path.join(siteRoot, 'src', 'data', `${key}.model.json`), 'utf8'))
@@ -536,12 +558,12 @@ export const WALKTHROUGH_SPECS = Object.freeze([
       { key: 'vault', label: 'The Pump Vault (environment)', download: 'pump-vault.glb' },
     ],
     fanArtCallout: {
-      heading: 'Environment code only · Separate third-party fan-art figure',
+      heading: 'Environment code · Separate third-party fan-art figure',
       body:
         'This walkthrough covers only the original Pump Vault environment (examples/pumpvault/): Apache-2.0 code and CC0-1.0 showcase art. In the interactive gallery scene, the masked character Bane appears separately. ' +
         BANE_NOTICE,
-      alternativeId: 'example:surveyor',
-      alternativeText: 'Want an editable rigged and animated Python character instead? Start with Walking surveyor (example:surveyor).',
+      alternativeId: 'example:bane',
+      alternativeText: 'His program is a separate example, with the same notice. Walking surveyor (example:surveyor) is a smaller character to learn from first.',
     },
     edit: {
       heading: 'Mirror the spillways and end-bay overflows in survey.py',
@@ -631,9 +653,311 @@ export const WALKTHROUGH_SPECS = Object.freeze([
       },
     ],
   },
+  {
+    slug: 'saltline',
+    exampleId: 'example:saltline',
+    workshop: 'saltline',
+    title: 'Saltline',
+    headline: 'Swap a letter. <em>Change a house.</em>',
+    overline: 'Scene · Seaside town and two characters',
+    summary:
+      'A list of letters places the houses of a hillside town. One file sets where all 328 pieces of the scene stand, from the café at the top of the street to the boats in the harbour.',
+    seoDescription:
+      'Annotated Python walkthrough for Saltline: place a town from one layout file, swap a house by changing a letter, and build two characters on one skeleton.',
+    still: 'saltline-1600',
+    stillWidth: 1600,
+    stillHeight: 1200,
+    srcset: ['saltline-800', 'saltline-1600'],
+    stillAlt: 'Redline and Afterglow spar on a sunlit street that runs past cafés and terraced shops to a harbour with red cranes',
+    stillCaption: 'Redline and Afterglow at the top of the high street. The terraces step down to the quay.',
+    liveLinks: [
+      { label: 'Play Saltline', href: '/saltline/', primary: true },
+      { label: 'Inspect the town in 3D', href: '/gallery/#item/example%3Asaltline' },
+    ],
+    modelKeys: [
+      { key: 'saltline', label: 'Saltline town', inspect: '/gallery/#item/example%3Asaltline' },
+      { key: 'redline', label: 'Redline', inspect: '/gallery/#item/example%3Asaltline%2Fredline' },
+      { key: 'afterglow', label: 'Afterglow', inspect: '/gallery/#item/example%3Asaltline%2Fafterglow' },
+    ],
+    modelNote:
+      'These are the compact copies that the playable page loads. For the town, pack.py leaves out pieces that are too small or too hidden for the player to see. The gallery opens its own copies, so its counts can differ. A scene that you build yourself is larger.',
+    edit: {
+      heading: 'Change one letter in the house list',
+      parameter: 'WEST_HOUSES',
+      location: 'examples/saltline/layout.py (L116\u2013L125)',
+      originalLabel: 'Original · the ninth letter is "g"',
+      originalDetail:
+        'WEST_HOUSES starts "adcbadghg". Each letter picks a row of HOUSES. Kind "g" is 6.6 m wide with two floors.',
+      changedLabel: 'Changed · the ninth letter is "i"',
+      changedDetail:
+        'The list now starts "adcbadghi". Kind "i" is also 6.6 m wide, with three floors and another stone colour. That house changes and nothing else moves. A letter of another width moves the rest of the row. If you change the eighth letter from "h" to "i" instead, the 21 houses below it and two pines move up the street.',
+      fixed: [
+        'The other 327 placements keep their position, turn and parameters.',
+        'The town still uses 64 different assets, which is the most a scene can hold. Reuse a kind that is already in HOUSES. A kind with new parameters would be the 65th.',
+        'The street, lamps, cables and traffic follow BENDS and GRADE. They do not read the house list.',
+        'Every floor is 2.9 m high (STOREY), whatever the kind of house.',
+      ],
+      commands: [
+        { label: 'Copy the workshop', cmd: 'greenware examples --copy example:saltline --out programs' },
+        { label: 'Build one house of kind "i" first', cmd: 'greenware build --program programs/saltline/townhouse.gw.py --params \'{"width":6.6,"floors":3,"shop":false,"tint":4,"roof":"none"}\' --out out' },
+        { label: 'Build the whole town (a long build)', cmd: 'greenware build --program programs/saltline/saltline.scene.gw.py --out out/scene' },
+        { label: 'Check boats, trees and support in the built town', cmd: 'python programs/saltline/clearance.py out/scene/saltline/saltline.scene.glb' },
+        { label: 'Build Redline in cobalt (needs the skin extra)', cmd: 'greenware build --program programs/saltline/redline.gw.py --params \'{"colorway":"cobalt","detail":"web"}\' --out out/redline' },
+      ],
+    },
+    requirements: [
+      'The town needs only the base Greenware package (Python 3.11+).',
+      'Redline and Afterglow also need the optional skin extra.',
+      'WebGPU graphics driver required for preview sheets.',
+    ],
+    viewerNote:
+      'Greenware builds the town and both characters. Movement, cloth, soft tissue, muscle, the sky and the water belong to the playable page.',
+    filesOverview: [
+      ['saltline.scene.gw.py', 'The town scene. It places everything that layout.py lists.'],
+      ['layout.py', 'Where everything stands: the street, the houses, lamps, traffic, people and the harbour.'],
+      ['townhouse.gw.py', 'A terraced shop or house, with steps that fit the slope.'],
+      ['palette.py', 'The colours that the whole town shares.'],
+      ['kit.py', 'Gathers the pieces of a program into one mesh per material.'],
+      ['arch.py', 'Rails, blinds, shop fronts and the café bar.'],
+      ['flora.py', 'Bark, needles, blooms and agave.'],
+      ['redline.gw.py', 'Redline, with a crimson or cobalt outfit.'],
+      ['afterglow.gw.py', 'Afterglow, with a pink bomber jacket and harness.'],
+      ['figure.py', 'Builds either character from the same skeleton and body code.'],
+      ['marks.py', 'Where each joint sits, for both characters.'],
+      ['wardrobe.py', 'The outfit and detail choices, and how finishes share one material.'],
+      ['redline_clothing.py', 'Mesh data for the clothes of Redline.'],
+      ['afterglow_clothing.py', 'Mesh data for the clothes of Afterglow.'],
+      ['pack.py', 'Makes the compact copy that the site plays.'],
+      ['clearance.py', 'Checks boats, trees and support in the built scene.'],
+    ],
+    excerpts: [
+      {
+        title: 'Place the whole town from one layout file',
+        file: 'saltline/saltline.scene.gw.py',
+        start: 11,
+        end: 21,
+        firstLine: 'def build(p):',
+        lastLine: 'return scene',
+        mustContain: ['for program, key, at, turn, params in placements():', 'programs[program] = scene.asset(program+".gw.py")', 'scene.place(programs[program], key=key, at=at, turn=turn, params=params or None)'],
+        highlight: [16, 18, 19],
+        summary: 'The scene holds no positions. layout.placements() yields a program name, a key, a position, a turn and parameters for each asset.',
+        annotations: [
+          { range: [17, 18], text: 'Each program is named once, however many times it stands in the town. 32 programs fill 328 placements.' },
+          { lines: [19], text: 'The same program with the same parameters is one shared asset. Different parameters make another. The 73 townhouses come from 11 versions.' },
+        ],
+      },
+      {
+        title: 'Turn a row of letters into a row of houses',
+        file: 'saltline/layout.py',
+        start: 115,
+        end: 145,
+        firstLine: '# (width, floors, shop front, stone, roof) per house kind.',
+        lastLine: 'near += width',
+        mustContain: [
+          'WEST_HOUSES = "adcbadghgfiefffjijjeejeefjgff"',
+          '"g": (6.6, 2, False, 2, "none"), "h": (7.8, 2, False, 3, "parapet")',
+          '"i": (6.6, 3, False, 4, "none")',
+          'x = swing(y)+(WEST_FRONT if side < 0 else EAST_FRONT)',
+          'yield side, i, y, x, fall(near)+.133, kind',
+        ],
+        highlight: [124, 125, 143, 144],
+        summary: 'rows() walks down each side of the street. Every house starts where the one above it ends.',
+        annotations: [
+          { range: [116, 122], text: 'Ten kinds of house. A row gives the width, floors, shop front, stone colour and roof.' },
+          { range: [124, 125], text: 'One letter per house from the top of the street down, for 29 houses on the west side and 33 on the east.' },
+          { lines: [143], text: 'swing() is how far the street axis bends east or west at that distance. The house fronts follow the bend.' },
+          { lines: [144], text: 'fall() is the height of the pavement. Each house takes it at its uphill edge, so the terrace steps down the hill.' },
+        ],
+      },
+      {
+        title: 'Fit the doorstep to the slope',
+        file: 'saltline/townhouse.gw.py',
+        start: 34,
+        end: 48,
+        firstLine: '# Plinth, notched for the steps: solid to each side of the door and behind the flight.',
+        lastLine: 'b.span(pick(rng, P.ASHLAR), (door-LANDING/2, y, -2.), (door+LANDING/2, y+tread, top_i), "stone")',
+        mustContain: ['risers = int(np.ceil((.13+GRADE*(w/2+abs(door)))/RISE))', 'tread = FLIGHT/risers', 'for i in range(risers if p.stoop else 0):'],
+        highlight: [43, 44],
+        summary: 'The ground floor is level but the pavement falls away. The house counts the steps that it needs from its own width and the grade of the street.',
+        annotations: [
+          { range: [37, 41], text: 'A notch in the stone plinth leaves room for the steps. With stoop off there is no notch, for the houses on level ground.' },
+          { lines: [43], text: 'GRADE comes from layout.py. A 5.3 m shop gets four steps and a 6.6 m house gets five.' },
+          { lines: [44], text: 'The flight is always 1.2 m deep. More steps make each tread shallower.' },
+        ],
+      },
+      {
+        title: 'Build two characters on one skeleton',
+        file: 'saltline/figure.py',
+        start: 42,
+        end: 61,
+        firstLine: 'def skeleton(a, M, top):',
+        lastLine: 'return bones',
+        mustContain: ['The 21 joints, each bone running from its landmark to the next.', "chain(['hips', 'spine', 'chest', 'neck', 'head'], None", "for side in ['left_', 'right_']:"],
+        highlight: [53, 57, 59, 60],
+        summary: 'redline.gw.py and afterglow.gw.py both call figure(). M holds the joint positions of one of them, from marks.py.',
+        annotations: [
+          { range: [46, 55], text: 'chain() runs each bone from its own landmark to the next one, so moving a landmark moves both bones that meet there.' },
+          { range: [57, 60], text: 'Five joints make the trunk and head. Each arm and each leg adds four more. Both characters get the same 21 names.' },
+        ],
+      },
+    ],
+  },
+  {
+    slug: 'dove',
+    exampleId: 'example:dove',
+    workshop: 'dove',
+    title: 'Dove Wash',
+    headline: 'Let the rain in. <em>Keep the plants rooted.</em>',
+    overline: 'Scene · Desert wash and road',
+    summary:
+      'One height function shapes a desert wash with a road, a culvert, Joshua trees and scrub. Set runoff to 1 and the stream bed is cut deeper, water fills it and two shrubs move to higher gravel.',
+    seoDescription:
+      'Annotated Python walkthrough for Dove Wash: shape desert terrain with one function, set runoff for the first rain and seat plants on the ground.',
+    still: 'dove-1600',
+    stillWidth: 1600,
+    stillHeight: 900,
+    srcset: ['dove-800', 'dove-1600'],
+    stillAlt: 'A concrete culvert beside a red dirt bank with Joshua trees',
+    stillCaption: 'Dove Wash. The ground, culvert, rocks and plants are all Python.',
+    liveLinks: [
+      { label: 'Ride through Dove Wash', href: '/dove/', primary: true, requiresWorkshops: true },
+      { label: 'Inspect the wash in 3D', href: '/gallery/#item/example%3Adove', requiresWorkshops: true },
+    ],
+    modelKeys: [
+      { key: 'wash', label: 'Dove Wash · runoff = 0', inspect: '/gallery/#item/example%3Adove', requiresWorkshops: true },
+      { key: 'runoff', label: 'Dove Wash · runoff = 1' },
+    ],
+    modelNote:
+      'These are the copies that the ride loads, with reduced rock and gravel. The motorcycle and the steel bridge are separate files. The gallery opens its own copies, so its counts can differ. A scene that you build yourself is larger.',
+    edit: {
+      heading: 'Set runoff to 1 for the first rain',
+      parameter: 'runoff',
+      location: 'examples/dove/dove.scene.gw.py (L5, L15\u2013L18)',
+      originalLabel: 'Original · runoff = 0',
+      originalDetail:
+        'The wash is dry. Two of the eight shrubs grow in the stream bed, and the ground has no water surface.',
+      changedLabel: 'Changed · runoff = 1',
+      changedDetail:
+        'The stream bed is up to 0.36 m lower. A water surface lies at 0.1 m, the banks darken where they are wet, and the two shrubs move to gravel beside the stream. The build stops if a tree or shrub would stand in the water.',
+      fixed: [
+        'The three Joshua trees and the other six shrubs keep their position and turn.',
+        'The road and the culvert do not change.',
+        'Every rock and stone keeps its plan position. Stones in the stream bed move down with it.',
+        'The block of ground stays 40 m by 32 m, with a height every 0.125 m.',
+      ],
+      commands: [
+        { label: 'Copy the workshop', cmd: 'greenware examples --copy example:dove --out programs' },
+        { label: 'Build one Joshua tree first', cmd: 'greenware build --program programs/dove/joshua.gw.py --out out' },
+        { label: 'Build the dry wash (a longer build)', cmd: 'greenware build --program programs/dove/dove.scene.gw.py --out out' },
+        { label: 'Build the wash after rain', cmd: 'greenware build --program programs/dove/dove.scene.gw.py --params \'{"runoff":1}\' --out out/runoff' },
+        { label: 'Build the motorcycle in blue', cmd: 'greenware build --program programs/dove/kestrel.gw.py --params \'{"paint":"#27478A"}\' --out out/blue' },
+      ],
+    },
+    requirements: [
+      'Base Greenware package (Python 3.11+). No optional extras or image files are needed.',
+      'The surface maps for the ground, road, concrete and bark are drawn in Python.',
+      'WebGPU graphics driver required for preview sheets.',
+    ],
+    viewerNote:
+      'The scene holds the ground, road, culvert and plants. The Kestrel motorcycle and the steel bridge build on their own, and the ride adds them. The rider, sky, distant ridges and controls belong to the site.',
+    filesOverview: [
+      ['dove.scene.gw.py', 'The scene, its light and the placement of every tree and shrub.'],
+      ['wash_land.py', 'The shape of the ground and where things grow.'],
+      ['bajada.gw.py', 'The ground asset, with its rocks, road, small plants and water.'],
+      ['wash_rock.py', 'Rock outcrops, scree and gravel.'],
+      ['wash_plants.py', 'Small ground plants.'],
+      ['wash_paving.py', 'The road on each side of the culvert.'],
+      ['wash_surfaces.py', 'The painted surface maps for the ground, stone, road and water.'],
+      ['culvert.gw.py', 'The concrete culvert that carries the road.'],
+      ['trestle.gw.py', 'The steel truss bridge. It builds on its own.'],
+      ['kestrel.gw.py', 'The Kestrel 450 motorcycle, with rolling wheels. It builds on its own.'],
+      ['joshua.gw.py', 'The Joshua tree, with simpler distant versions.'],
+      ['scrub.gw.py', 'The flowering shrub, with simpler distant versions.'],
+    ],
+    excerpts: [
+      {
+        title: 'Pass one parameter to the ground and the planting',
+        file: 'dove/dove.scene.gw.py',
+        start: 5,
+        end: 21,
+        firstLine: 'PARAMS={"runoff":0}',
+        lastLine: 'return scene',
+        mustContain: ['scene.place(bank,key="fans",params={"runoff":p.runoff})', 'ground=surface(p.runoff)', 'for kind,key,xyz,angle,low,high in planting(ground,p.runoff):', 'assert .0<low<=high<.28, (key,low,high)'],
+        highlight: [5, 15, 17, 18],
+        summary: 'The scene gives runoff to the ground asset, then samples the same surface to stand the plants on it.',
+        annotations: [
+          { lines: [14, 20], text: 'One Joshua tree and one shrub are built. The scene places the tree three times and the shrub eight times, each with its own turn.' },
+          { range: [17, 18], text: 'surface() is the function that the ground asset also calls, so plants and ground agree in both versions.' },
+          { lines: [19], text: 'The build stops if the ground under the foot of a plant rises 28 cm or more above its origin. That slope is too steep.' },
+        ],
+      },
+      {
+        title: 'Shape the ground, then choose where plants grow',
+        file: 'dove/wash_land.py',
+        start: 84,
+        end: 101,
+        firstLine: 'def surface(wet):',
+        lastLine: 'return trees,shrubs',
+        mustContain: ['g=terrain.Ground(height(x,y,wet),cell=SPACING,origin=(-E,-N))', 'g=g.pool((-3.8,-N,3.8,N),level=SEA)', 'offsets=[(-3.21,-9.8),(2.98,11.25)] if wet else [', 'trees=[(-7.70,-8.41,36), (8.31,7.925,129), (-13.9,10.795,-28)]'],
+        highlight: [87, 88, 89, 95],
+        summary: 'height() returns the ground level for any x and y. surface() samples it on a grid and adds the water when it is wet.',
+        annotations: [
+          { range: [86, 87], text: 'The grid covers 40 m by 32 m with a sample every 0.125 m. Edit height() in the same file to reshape the wash.' },
+          { range: [88, 89], text: 'pool() adds water at the level SEA. bajada.gw.py draws it with water_mesh(), which covers only the ground below that level.' },
+          { range: [95, 96], text: 'The first two shrubs have a dry place in the stream bed and a wet place beside it.' },
+          { range: [97, 100], text: 'Each tree and shrub is an x, a y and a turn in degrees. Add a row to plant another.' },
+        ],
+      },
+      {
+        title: 'Seat every plant on the slope',
+        file: 'dove/wash_land.py',
+        start: 109,
+        end: 121,
+        firstLine: 'def planting(g,wet):',
+        lastLine: 'yield kind,key,(x,y,z),angle,min(heights)-z,max(heights)-z',
+        mustContain: ['samples=g.points(foot)', 'assert min(heights)>SEA, key', 'z=min(heights)-.014'],
+        highlight: [116, 119, 120],
+        summary: 'No plant has a height in the list. planting() measures the ground under the foot of each one and sets it there.',
+        annotations: [
+          { range: [113, 116], text: 'The ground is sampled at the centre and around two rings, 97 points in all.' },
+          { range: [118, 119], text: 'In the wet version, a plant whose foot reaches the water stops the build and names itself.' },
+          { lines: [120], text: 'The origin goes 14 mm below the lowest point, so no root floats on the downhill side.' },
+        ],
+      },
+      {
+        title: 'Give the Joshua tree simpler distant versions',
+        file: 'dove/joshua.gw.py',
+        start: 234,
+        end: 251,
+        firstLine: 'def build(p):',
+        lastLine: 'return a',
+        mustContain: ["rules[name+'_rind']=drop(2)", "rules[name+'_distant']=show_from(2)", 'a.levels(count=3,spines=drop(1),needles=show_from(1),thatch=drop(2),**rules)', 'a.targets(cover_by_band={1:.10,2:.16})'],
+        highlight: [243, 244, 249, 250],
+        summary: 'The program models the near leaves and bark, and the simpler ones that replace them at a distance. The tree has three levels.',
+        annotations: [
+          { range: [240, 245], text: 'AXES holds the trunk and ten limbs. Each gets full bark, plainer bark for the last level and a head of leaves.' },
+          { lines: [249], text: 'drop(1) removes the detailed leaves at the first far level. show_from(1) brings in the plain ones at the same step.' },
+          { lines: [250], text: 'Each far level has a target for how far its cover may differ from the near tree. The first allows 10% and the second allows 16%.' },
+        ],
+      },
+    ],
+  },
 ])
 
-export function loadWalkthroughs({ examplesRoot = EXAMPLES_ROOT, siteRoot = SITE_ROOT, figure = true } = {}) {
+/** Which files a page prints. Past the limit the longest give way first. A quoted file always stays. */
+export function printedFiles(files, quoted, most = MOST_SOURCE) {
+  const printed = new Set(files.map(f => f.file))
+  let total = files.reduce((sum, f) => sum + f.length, 0)
+  for (const { file, length } of [...files].sort((a, b) => b.length - a.length || a.file.localeCompare(b.file))) {
+    if (total <= most) break
+    if (quoted.has(file)) continue
+    printed.delete(file)
+    total -= length
+  }
+  return printed
+}
+
+export function loadWalkthroughs({ examplesRoot = EXAMPLES_ROOT, siteRoot = SITE_ROOT, figure = true, workshops = withDove() } = {}) {
   const index = readExampleIndex(examplesRoot)
   const models = readModelData(siteRoot)
   const byId = new Map(index.examples.map(e => [e.id, e]))
@@ -646,8 +970,21 @@ export function loadWalkthroughs({ examplesRoot = EXAMPLES_ROOT, siteRoot = SITE
       throw Error(`Missing workshop files for ${spec.workshop}`)
     }
     const excerpts = spec.excerpts.map(ex => extractExcerpt(ex, { examplesRoot, index }))
-    const resolvedModels = spec.modelKeys.map(m => ({ ...m, data: models[m.key] }))
-    const liveLinks = spec.liveLinks.filter(l => figure || !l.requiresFigure)
+    const live = l => (figure || !l.requiresFigure) && (workshops || !l.requiresWorkshops)
+    const resolvedModels = spec.modelKeys.map(m => ({ ...m, inspect: m.inspect && live(m) ? m.inspect : null, data: models[m.key] }))
+    const liveLinks = spec.liveLinks.filter(live)
+    const quoted = new Set(spec.excerpts.map(ex => ex.file.split('/').pop()))
+    const entryFile = spec.excerpts[0].file.split('/').pop()
+    const programs = workshopFiles.filter(f => f.endsWith('.py')).map(file => {
+      const full = resolveAllowedExample(spec.workshop + '/' + file, examplesRoot, index)
+      const named = spec.filesOverview.find(([f]) => f === file)?.[1]
+      // Mesh data runs to megabytes. It is never printed, so it is not read either.
+      const bytes = statSync(full).size
+      if (bytes > 2 * MOST_SOURCE) return { file, role: named || 'Mesh data', length: bytes }
+      const text = readFileSync(full, 'utf8').replace(/\r\n/g, '\n')
+      return { file, role: named || text.match(/"""([^"\n]+)/)?.[1] || 'Python module', text, length: text.length }
+    })
+    const printed = printedFiles(programs, quoted)
     return {
       ...spec,
       url: `${ORIGIN}/code/${spec.slug}/`,
@@ -657,13 +994,12 @@ export function loadWalkthroughs({ examplesRoot = EXAMPLES_ROOT, siteRoot = SITE
       githubDir: `${REPO_TREE}examples/${spec.workshop}`,
       entry,
       workshopFiles,
-      sources: workshopFiles.filter(f => f.endsWith('.py')).map(file => {
-        const full = resolveAllowedExample(spec.workshop + '/' + file, examplesRoot, index)
-        const text = readFileSync(full, 'utf8').replace(/\r\n/g, '\n')
-        const role = spec.filesOverview.find(([f]) => f === file)?.[1]
-          || text.match(/"""([^"\n]+)/)?.[1] || 'Python module'
-        return { file, role, text, id: 'part-' + file.replaceAll('.', '-') }
-      }).sort((a,b) => Number(b.file === spec.excerpts[0].file.split('/').pop()) - Number(a.file === spec.excerpts[0].file.split('/').pop())),
+      sources: programs.filter(f => printed.has(f.file))
+        .map(({ file, role, text }) => ({ file, role, text, id: 'part-' + file.replaceAll('.', '-') }))
+        .sort((a, b) => Number(b.file === entryFile) - Number(a.file === entryFile)),
+      linked: programs.filter(f => !printed.has(f.file))
+        .map(({ file, role, length }) => ({ file, role, length, url: `${REPO_BLOB}examples/${spec.workshop}/${file}` })),
+      copyCommand: copyCommand(entry),
       excerpts,
       models: resolvedModels,
       liveLinks,
@@ -686,13 +1022,13 @@ function renderMasthead(active) {
       <a class="brand" href="/" aria-label="Greenware home"><img src="/identity/sprout.webp" width="42" height="42" alt="">Greenware</a>
       <nav aria-label="Main navigation">
         <a href="/gallery/"${current('gallery')}>Gallery</a>
-        <a href="/examples/">Examples</a>
+        <a href="/examples/"${current('examples')}>Examples</a>
         <a href="/code/"${current('code')}>Code</a>
         <a href="/docs/"${current('docs')}>Docs</a>
         <a href="/#engines">Engines</a>
         <a class="repo-link" href="${REPO_URL}" target="_blank" rel="noopener noreferrer">GitHub ${svgIcon('up')}</a>
       </nav>
-      <a class="button line-button header-cta" href="${active === 'code' ? '/gallery/' : '/code/'}">${active === 'code' ? 'Open 3D gallery' : 'Browse code'} ${svgIcon('up')}</a>
+      <a class="button line-button header-cta" href="${active === 'docs' ? '/code/' : '/docs/'}">${active === 'docs' ? 'Browse code' : 'Get started'} ${svgIcon('up')}</a>
     </header>`
 }
 
@@ -900,7 +1236,7 @@ function renderCodeIndexHtml({ released, walkthroughs, index, indexable, figure,
         name: 'Greenware · Code walkthroughs',
         url: `${ORIGIN}/code/`,
         description:
-          'Annotated Python source walkthroughs for Aurelian, Meridian Anchorage, Gallery of Tides and The Pump Vault environment.',
+          'Annotated Python source walkthroughs for Aurelian, Meridian Anchorage, Gallery of Tides, The Pump Vault environment, Saltline and Dove Wash.',
         publisher: { '@type': 'Organization', name: 'Instrukt Labs', url: `${ORIGIN}/` },
         mainEntity: {
           '@type': 'ItemList',
@@ -925,12 +1261,11 @@ function renderCodeIndexHtml({ released, walkthroughs, index, indexable, figure,
   const cards = walkthroughs.map(w => {
     const primaryModel = w.models[0].data
     const fileCount = w.workshopFiles.length
-    const copyCmd = `greenware examples --copy ${w.exampleId} --out programs`
     const readLabel = w.title.startsWith('The ')
       ? `Read ${w.title} Python walkthrough`
       : `Read the ${w.title} Python walkthrough`
     const vaultFanArtNote = w.slug === 'pumpvault' && figure
-      ? `<p class="card-fanart">Environment code and GLB only. The live 3D scene includes Bane as third-party fan art (not affiliated or endorsed; excluded from CC0-1.0 and Apache-2.0; no character source).</p>`
+      ? `<p class="card-fanart">Environment code and GLB only. The live 3D scene includes Bane as third-party fan art (not affiliated or endorsed; excluded from CC0-1.0 and Apache-2.0). His program is a separate example.</p>`
       : ''
     return `<article class="walk-card">
       <a class="walk-thumb" href="${w.path}" aria-label="${escapeHtml(readLabel)}">
@@ -948,10 +1283,10 @@ function renderCodeIndexHtml({ released, walkthroughs, index, indexable, figure,
         <p>${escapeHtml(w.summary)}</p>
         ${vaultFanArtNote}
         <p class="edit-note"><strong>One edit:</strong> ${escapeHtml(w.edit.heading)} in <code>${escapeHtml(w.edit.location)}</code>.</p>
-        <div class="walk-cli">
-          <div class="walk-cli-scroll" tabindex="0" role="region" aria-label="Copy command for ${escapeHtml(w.title)}"><code>${escapeHtml(copyCmd)}</code></div>
-          ${renderCopyButton(copyCmd, `Copy command for ${w.title}`, 'Command')}
-        </div>
+        ${w.copyCommand ? `<div class="walk-cli">
+          <div class="walk-cli-scroll" tabindex="0" role="region" aria-label="Copy command for ${escapeHtml(w.title)}"><code>${escapeHtml(w.copyCommand)}</code></div>
+          ${renderCopyButton(w.copyCommand, `Copy command for ${w.title}`, 'Command')}
+        </div>` : `<p class="fine">${escapeHtml(WAITING_NOTE)}</p>`}
         <div class="actions walk-actions">
           <a class="button primary" href="${w.path}">Read walkthrough ${svgIcon('arrow')}</a>
           <a class="text-link" href="${w.path}#parts">Full source</a>
@@ -980,7 +1315,7 @@ function renderCodeIndexHtml({ released, walkthroughs, index, indexable, figure,
         <div class="code-hero-copy">
           <div class="overline">Annotated Python source</div>
           <h1>Models you can<br><em>read and revise.</em></h1>
-          <p class="lead">Every original showcase scene in Greenware is built by real Python modules checked into version control. Read the exact excerpts behind the ship, dock, observatory and pumping station — no browser execution, no hidden node graphs.</p>
+          <p class="lead">Every original showcase scene in Greenware is built by real Python modules checked into version control. Read the exact excerpts behind the ship, dock, observatory, pumping station, seaside town and desert wash. There is no browser execution and there are no hidden node graphs.</p>
           <div class="actions">
             <a class="button primary" href="/code/aurelian/">Start with Aurelian ${svgIcon('arrow')}</a>
             <a class="text-link" href="/llms.txt">Plain-text /llms.txt ${svgIcon('up')}</a>
@@ -993,7 +1328,7 @@ function renderCodeIndexHtml({ released, walkthroughs, index, indexable, figure,
           <ul>
             <li><strong>Core &amp; Python examples:</strong> Apache-2.0</li>
             <li><strong>Optional Blender add-on:</strong> GPL-3.0-or-later</li>
-            <li><strong>Five original showcase GLBs, Dove Wash, and the Saltline town and characters:</strong> CC0-1.0</li>
+            <li><strong>Five original showcase GLBs, Dove Wash, the Saltline town and characters, and the other example models except the cast emblem:</strong> CC0-1.0</li>
             ${figure ? `<li><strong>Pump Vault character (Bane):</strong> ${escapeHtml(BANE_NOTICE)}</li>` : ''}
           </ul>
         </aside>
@@ -1001,7 +1336,7 @@ function renderCodeIndexHtml({ released, walkthroughs, index, indexable, figure,
 
       <section class="ruled code-section" aria-labelledby="walkthroughs-title">
         <div class="section-intro">
-          <div class="overline">Four showcase programs</div>
+          <div class="overline">${spelled(walkthroughs.length, true)} showcase programs</div>
           <h2 id="walkthroughs-title">Pick a scene to <em>inspect the code.</em></h2>
           <p>Every snippet below is extracted at build time from the real example files with line-range drift verification. Each page pairs the finished frame with one concrete edit, what stays fixed and the commands to rebuild and check it locally.</p>
         </div>
@@ -1059,7 +1394,7 @@ function renderCodeIndexHtml({ released, walkthroughs, index, indexable, figure,
   return renderShell({
     title: 'Greenware · Code walkthroughs in Python',
     description:
-      'Read complete Python programs for a starship, orbital dock, gallery and pump vault. Find a part, change its parameters and rebuild the model locally.',
+      'Read Python programs for a starship, orbital dock, gallery, pump vault, seaside town and desert wash. Change a parameter and rebuild the model locally.',
     canonical: `${ORIGIN}/code/`,
     indexable,
     jsonLd,
@@ -1071,12 +1406,16 @@ function renderCodeIndexHtml({ released, walkthroughs, index, indexable, figure,
   })
 }
 
+function sourceSize(length) {
+  return length < 1e6 ? Math.round(length / 1000) + ' KB' : (length / 1e6).toFixed(1) + ' MB'
+}
+
 function renderParts(w) {
   return `<section class="ruled code-section" id="parts" aria-labelledby="parts-title">
     <div class="section-intro">
-      <div class="overline">${escapeHtml(w.title)} · ${w.sources.length} Python files</div>
+      <div class="overline">${escapeHtml(w.title)} · ${w.sources.length + w.linked.length} Python files</div>
       <h2 id="parts-title">Explore the <em>source.</em></h2>
-      <p>Open a file to read or copy it in full. Search by part, function or material.${w.slug === 'pumpvault' ? ' This program builds the environment only.' : ''}</p>
+      <p>Open a file to read or copy it in full. Search by part, function or material.${w.slug === 'pumpvault' ? ' This program builds the environment only.' : ''}${w.linked.length ? ` ${w.sources.length} files are printed here. The other ${spelled(w.linked.length)} are listed below them and open on GitHub.` : ''}</p>
     </div>
     <label class="part-filter" hidden>Find a part <input type="search" placeholder="Search all files" autocomplete="off"><output aria-live="polite"></output></label>
     ${w.sources.map(({file,role,text,id}) => `<details class="part" id="${id}">
@@ -1085,6 +1424,10 @@ function renderParts(w) {
       <button type="button" class="copy-btn" hidden data-copy-file>Copy file</button></div>
       <div class="code-scroll" tabindex="0" role="region" aria-label="${escapeHtml(file)}"><pre><code>${text.split('\n').map(highlightPythonLine).join('\n')}</code></pre></div>
     </details>`).join('\n')}
+    ${w.linked.length ? `<h3 class="subhead">More files on GitHub</h3>
+    <dl class="file-map part-links">
+      ${w.linked.map(({ file, role, length, url }) => `<div><dt><a class="inline-link" href="${url}" target="_blank" rel="noopener noreferrer"><code>${escapeHtml(file)}</code></a></dt><dd>${escapeHtml(role)} <span class="mono soft-meta">${sourceSize(length)}</span></dd></div>`).join('\n      ')}
+    </dl>` : ''}
   </section>`
 }
 
@@ -1163,9 +1506,11 @@ function renderWalkthroughHtml({ released, walkthrough, allWalkthroughs, indexab
           </div>
           <div class="actions">
             <span class="pill pill-art">CC0-1.0 art</span>
-            <a class="button line-button" download="${m.download}" href="/models/${m.data.file}">${svgIcon('down')} Download GLB</a>
+            ${m.download ? `<a class="button line-button" download="${m.download}" href="/models/${m.data.file}">${svgIcon('down')} Download GLB</a>`
+              : m.inspect ? `<a class="button line-button" href="${m.inspect}">Open in the gallery ${svgIcon('up')}</a>` : ''}
           </div>
         </div>`).join('\n        ')}
+        ${w.modelNote ? `<p class="fine">${escapeHtml(w.modelNote)}</p>` : ''}
       </div>`
 
   const fanArtBanner = w.fanArtCallout && figure
@@ -1173,7 +1518,7 @@ function renderWalkthroughHtml({ released, walkthrough, allWalkthroughs, indexab
         <div class="mono">Fan-art notice · Not CC0 · Not Apache-2.0</div>
         <h3>${escapeHtml(w.fanArtCallout.heading)}</h3>
         <p>${escapeHtml(w.fanArtCallout.body)}</p>
-        <p class="fine">${escapeHtml(w.fanArtCallout.alternativeText)} <code>greenware examples --copy ${escapeHtml(w.fanArtCallout.alternativeId)} --out programs</code></p>
+        <p class="fine">${escapeHtml(w.fanArtCallout.alternativeText)} ${(({ command, url }) => command ? `<code>${escapeHtml(command)}</code>` : `<a class="inline-link" href="${url}">Read ${escapeHtml(w.fanArtCallout.alternativeId)} on GitHub</a>`)(alternative(w.fanArtCallout.alternativeId))}</p>
       </aside>`
     : ''
 
@@ -1272,11 +1617,11 @@ function renderWalkthroughHtml({ released, walkthrough, allWalkthroughs, indexab
         <div class="section-intro">
           <div class="overline">Copy &amp; rebuild locally</div>
           <h2 id="run-heading">Run the same build <em>from the CLI.</em></h2>
-          <p>These commands work identically in an activated Greenware virtual environment on Windows (PowerShell 7), macOS (zsh) and Linux (bash).${released ? '' : ' Use your supplied preview wheel or trusted checkout — the public package name is reserved.'}</p>
+          <p>${w.copyCommand ? `These commands work identically in an activated Greenware virtual environment on Windows (PowerShell 7), macOS (zsh) and Linux (bash).${released ? '' : ' Use your supplied preview wheel or trusted checkout — the public package name is reserved.'}` : escapeHtml(WAITING_NOTE)}</p>
         </div>
-        <div class="cmd-stack">
+        ${w.copyCommand ? `<div class="cmd-stack">
           ${w.edit.commands.map(c => renderCommandBlock(c.label, c.cmd)).join('\n          ')}
-        </div>
+        </div>` : `<div class="actions"><a class="button line-button" href="${w.githubDir}" target="_blank" rel="noopener noreferrer">Open examples/${escapeHtml(w.workshop)} on GitHub ${svgIcon('up')}</a></div>`}
 
         <div class="meta-columns">
           <div class="meta-card">
@@ -1344,7 +1689,7 @@ function render404Html({ walkthroughs, exampleCount, indexable, cssFiles, jsFile
       <section class="not-found">
         <div class="overline">404 · Page not found</div>
         <h1>That route isn’t in <em>this workshop.</em></h1>
-        <p class="lead">The interactive 3D gallery, all four Python code walkthroughs and the machine-readable example index are linked directly below.</p>
+        <p class="lead">The interactive 3D gallery, all ${spelled(walkthroughs.length)} Python code walkthroughs and the machine-readable example index are linked directly below.</p>
         <div class="actions">
           <a class="button primary" href="/">Return to the gallery ${svgIcon('arrow')}</a>
           <a class="button line-button" href="/code/">Browse code walkthroughs ${svgIcon('up')}</a>
@@ -1391,6 +1736,7 @@ function renderCodeIndexMarkdown({ released, walkthroughs, index, figure }) {
     '- Five original showcase GLBs (Aurelian 6-arch, Aurelian 3-arch, Meridian Anchorage, Gallery of Tides, Pump Vault environment): CC0-1.0 Universal',
     '- Dove Wash with its Kestrel motorcycle: CC0-1.0 Universal',
     '- Saltline town and its characters Redline and Afterglow: CC0-1.0 Universal',
+    '- Models of the other examples, except the cast emblem, which is a Greenware brand mark: CC0-1.0 Universal',
   ]
   if (figure) {
     lines.push(`- Pump Vault character (Bane): ${BANE_NOTICE}`)
@@ -1402,9 +1748,9 @@ function renderCodeIndexMarkdown({ released, walkthroughs, index, figure }) {
       `### ${w.title}`,
       `- HTML walkthrough: ${w.url}`,
       `- Markdown walkthrough: ${w.markdownUrl}`,
-      `- Copy command: \`greenware examples --copy ${w.exampleId} --out programs\``,
+      w.copyCommand ? `- Copy command: \`${w.copyCommand}\`` : `- Availability: ${WAITING_NOTE} ${w.githubDir}`,
       `- Key edit: ${w.edit.heading} (\`${w.edit.location}\`)`,
-      `- Optimized GLB: ${formatNumber(m.triangles)} triangles, ${formatMb(m.bytes)} (CC0-1.0)`,
+      `- ${w.models[0].download ? 'Optimized GLB' : 'Site model'}: ${formatNumber(m.triangles)} triangles, ${formatMb(m.bytes)} (CC0-1.0)`,
       `- Summary: ${w.summary}`,
     )
     if (w.slug === 'pumpvault' && figure) {
@@ -1446,7 +1792,7 @@ function renderWalkthroughMarkdown({ released, walkthrough, figure }) {
   if (w.fanArtCallout && figure) {
     lines.push(
       '> **Fan-art notice (not CC0, not Apache-2.0):** ' + w.fanArtCallout.body,
-      '> ' + w.fanArtCallout.alternativeText + ` (\`greenware examples --copy ${w.fanArtCallout.alternativeId} --out programs\`)`,
+      '> ' + w.fanArtCallout.alternativeText + (({ command, url }) => command ? ` (\`${command}\`)` : ` [Read ${w.fanArtCallout.alternativeId} on GitHub](${url})`)(alternative(w.fanArtCallout.alternativeId)),
       '',
     )
   }
@@ -1457,12 +1803,13 @@ function renderWalkthroughMarkdown({ released, walkthrough, figure }) {
     `- **${w.edit.originalLabel}:** ${w.edit.originalDetail}`,
     `- **${w.edit.changedLabel}:** ${w.edit.changedDetail}`,
     '',
-    '### Optimized GLB Measurements (CC0-1.0)',
+    w.modelNote ? '### Site Model Measurements (CC0-1.0)' : '### Optimized GLB Measurements (CC0-1.0)',
     '',
   )
   for (const m of w.models) {
-    lines.push(`- **${m.label}:** ${formatNumber(m.data.triangles)} triangles, ${m.data.primitives} primitives, ${formatMb(m.data.bytes)} — ${ORIGIN}/models/${m.data.file}`)
+    lines.push(`- **${m.label}:** ${formatNumber(m.data.triangles)} triangles, ${m.data.primitives} primitives, ${formatMb(m.data.bytes)}${m.download ? ` — ${ORIGIN}/models/${m.data.file}` : m.inspect ? `. Inspect: ${ORIGIN}${m.inspect}` : ''}`)
   }
+  if (w.modelNote) lines.push('', w.modelNote)
   lines.push('', '### What Stays Fixed', '')
   for (const item of w.edit.fixed) lines.push(`- ${item}`)
 
@@ -1486,10 +1833,13 @@ function renderWalkthroughMarkdown({ released, walkthrough, figure }) {
   }
 
   lines.push('## Copy and Rebuild Locally', '')
-  lines.push('Run inside an activated Greenware virtual environment on Windows (PowerShell 7), macOS (zsh) or Linux (bash):', '')
-  lines.push('```sh')
-  for (const c of w.edit.commands) lines.push(`# ${c.label}\n${c.cmd}`)
-  lines.push('```', '', '## Requirements & Notes', '')
+  if (w.copyCommand) {
+    lines.push('Run inside an activated Greenware virtual environment on Windows (PowerShell 7), macOS (zsh) or Linux (bash):', '')
+    lines.push('```sh')
+    for (const c of w.edit.commands) lines.push(`# ${c.label}\n${c.cmd}`)
+    lines.push('```', '', `Source folder: ${w.githubDir}`)
+  } else lines.push(`${WAITING_NOTE} ${w.githubDir}`)
+  lines.push('', '## Requirements & Notes', '')
   for (const r of w.requirements) lines.push(`- ${r}`)
   lines.push(`- ${w.viewerNote}`, `- Contribute: ${CONTRIBUTE_URL}`, '')
   return lines.join('\n')
@@ -1515,12 +1865,13 @@ export function buildLlmsTxt({ released, walkthroughs, index, figure }) {
     `- Original showcase GLBs (Aurelian 6-arch, Aurelian 3-arch, Meridian Anchorage, Gallery of Tides, Pump Vault environment): CC0-1.0 Universal (${LICENSE_ART_URL})`,
     `- Dove Wash with its Kestrel motorcycle: CC0-1.0 Universal (${LICENSE_ART_URL})`,
     `- Saltline town and its characters Redline and Afterglow: CC0-1.0 Universal (${LICENSE_ART_URL})`,
+    `- Models of the other examples, except the cast emblem, which is a Greenware brand mark: CC0-1.0 Universal (${LICENSE_ART_URL})`,
     `- Third-party notices and fonts: ${ORIGIN}/identity/notices.txt`,
   ]
   if (figure) {
     lines.push(
       `- Pump Vault character (Bane): ${BANE_NOTICE}`,
-      '- Editable rigged character alternative: `greenware examples --copy example:surveyor --out programs` (Apache-2.0).',
+      '- Editable rigged character alternative: `greenware examples --copy example:surveyor --out programs` (program Apache-2.0, model CC0-1.0).',
     )
   }
   lines.push(
@@ -1528,11 +1879,11 @@ export function buildLlmsTxt({ released, walkthroughs, index, figure }) {
     '## Code Walkthroughs',
     '',
     `- [Documentation](${ORIGIN}/docs/) ([Markdown](${ORIGIN}/docs.md)): CLI, Python SDK, MCP and revision workflow.`,
-    `- [Code gallery overview](${ORIGIN}/code/) ([Markdown](${ORIGIN}/code.md)): Annotated source guide for all four showcase programs and ten technique studies.`,
+    `- [Code gallery overview](${ORIGIN}/code/) ([Markdown](${ORIGIN}/code.md)): Annotated source guide for all ${spelled(walkthroughs.length)} showcase programs and ${spelled(techniques.length)} technique studies.`,
   )
   for (const w of walkthroughs) {
     lines.push(
-      `- [${w.title}](${w.url}) ([Markdown](${w.markdownUrl})): ${w.summary} Copy: \`greenware examples --copy ${w.exampleId} --out programs\``,
+      `- [${w.title}](${w.url}) ([Markdown](${w.markdownUrl})): ${w.summary} ${w.copyCommand ? `Copy: \`${w.copyCommand}\`` : WAITING_NOTE}`,
     )
   }
   lines.push(
@@ -1559,6 +1910,11 @@ export function buildLlmsTxt({ released, walkthroughs, index, figure }) {
   return lines.join('\n')
 }
 
+const unavailable = row => ({
+  availability: `Not in Greenware ${version}. Read it in the repository until the next release.`,
+  sourceUrl: `${REPO_BLOB}examples/${row.entry}`,
+})
+
 export function buildExamplesIndexJson({ released, walkthroughs, index, models, figure }) {
   const byExampleId = new Map(walkthroughs.map(w => [w.exampleId, w]))
   const categoryOf = tags =>
@@ -1574,7 +1930,7 @@ export function buildExamplesIndexJson({ released, walkthroughs, index, models, 
   if (figure) {
     downloads.push({
       id: 'figure',
-      label: 'Bane (third-party fan art · runtime model only)',
+      label: 'Bane (third-party fan art)',
       filename: 'bane.glb',
       url: `${ORIGIN}/models/${models.figure.file}`,
       license: null,
@@ -1582,8 +1938,8 @@ export function buildExamplesIndexJson({ released, walkthroughs, index, models, 
       fanArt: true,
       excludedFrom: ['CC0-1.0', 'Apache-2.0'],
       notice: BANE_NOTICE,
-      sourceAvailable: false,
-      editableCharacterAlternative: 'example:surveyor',
+      sourceAvailable: true,
+      exampleId: 'example:bane',
       ...models.figure,
     })
   }
@@ -1609,7 +1965,7 @@ export function buildExamplesIndexJson({ released, walkthroughs, index, models, 
         originalShowcaseArtUrl: LICENSE_ART_URL,
         exclusions: [
           ...(figure ? [`Bane (Pump Vault character): ${BANE_NOTICE}`] : []),
-          'Brand marks including the Sprout logo',
+          'Brand marks including the Sprout logo and the cast emblem example',
           'Supplied references and presentation films and audio',
         ],
       },
@@ -1627,12 +1983,16 @@ export function buildExamplesIndexJson({ released, walkthroughs, index, models, 
         workshop: w.workshop,
         htmlUrl: w.url,
         markdownUrl: w.markdownUrl,
-        copyCommand: `greenware examples --copy ${w.exampleId} --out programs`,
+        copyCommand: w.copyCommand,
+        ...(w.copyCommand ? {} : unavailable(w.entry)),
         editSummary: w.edit.heading,
         editLocation: w.edit.location,
         codeLicense: 'Apache-2.0',
         artLicense: 'CC0-1.0',
-        sources: w.sources.map(src => ({ file: src.file, url: w.url + "#" + src.id })),
+        sources: [
+          ...w.sources.map(src => ({ file: src.file, url: w.url + "#" + src.id })),
+          ...w.linked.map(({ file, url }) => ({ file, url })),
+        ],
         excerpts: w.excerpts.map(ex => ({
           file: `examples/${ex.file}`,
           startLine: ex.start,
@@ -1648,8 +2008,8 @@ export function buildExamplesIndexJson({ released, walkthroughs, index, models, 
           title: row.title,
           category: categoryOf(row.tags),
           entry: `examples/${row.entry}`,
-          copyCommand: packaged(row) ? `greenware examples --copy ${row.id} --out programs` : null,
-          ...(packaged(row) ? {} : { availability: `Not in Greenware ${version}. Read it in the repository until the next release.`, sourceUrl: `${REPO_BLOB}examples/${row.entry}` }),
+          copyCommand: copyCommand(row),
+          ...(packaged(row) ? {} : unavailable(row)),
           description: row.description,
           edit: row.edit,
           ...(row.note ? { note: row.note } : {}),
@@ -1671,8 +2031,9 @@ export function buildRobotsTxt({ indexable }) {
   return `User-agent: *\nAllow: /\n\nSitemap: ${ORIGIN}/sitemap.xml\n`
 }
 
-export function buildSitemapXml(walkthroughs) {
-  const urls = [`${ORIGIN}/`, `${ORIGIN}/docs/`, `${ORIGIN}/code/`, ...walkthroughs.map(w => w.url)]
+export function buildSitemapXml(walkthroughs, workshops = false) {
+  const urls = [`${ORIGIN}/`, `${ORIGIN}/docs/`, `${ORIGIN}/code/`, ...walkthroughs.map(w => w.url),
+    ...sitePages(workshops).map(page => `${ORIGIN}/${page}/`)]
   return [
     '<?xml version="1.0" encoding="UTF-8"?>',
     '<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">',
@@ -1682,9 +2043,52 @@ export function buildSitemapXml(walkthroughs) {
   ].join('\n')
 }
 
+/** The pages with an index.html of their own. Dove Wash needs the reviewed workshops. */
+export const sitePages = workshops => ['gallery', 'examples', 'saltline', ...(workshops ? ['dove'] : [])]
+const POLISHED = ['aurelian', 'berth', 'gallery', 'pumpvault', 'saltline', 'dove']
+
+/** The library and play pages share the header, footer, search and sharing tags of the rest of the site. */
+export function enrichPageHtml(html, page, { indexable, figure = true, examplesRoot = EXAMPLES_ROOT } = {}) {
+  const title = html.match(/<title>([^<]+)<\/title>/)?.[1]
+  const description = html.match(/<meta name="description" content="([^"]+)"/)?.[1]
+  if (!title || !description) throw Error(`The ${page} page needs a title and a description`)
+  const canonical = `${ORIGIN}/${page}/`, library = page === 'gallery' || page === 'examples'
+  const head = [
+    robotsMeta(indexable),
+    '<meta name="theme-color" content="#f8f7f2" />',
+    `<link rel="canonical" href="${canonical}" />`,
+    '<link rel="icon" type="image/svg+xml" href="/identity/sprout.svg" />',
+    '<meta property="og:type" content="website" />',
+    '<meta property="og:site_name" content="Greenware" />',
+    `<meta property="og:title" content="${title}" />`,
+    `<meta property="og:description" content="${description}" />`,
+    `<meta property="og:url" content="${canonical}" />`,
+    shareMeta,
+    '<meta name="twitter:card" content="summary_large_image" />',
+    `<meta name="twitter:title" content="${title}" />`,
+    `<meta name="twitter:description" content="${description}" />`,
+    jsonLdScript({
+      '@context': 'https://schema.org', '@type': library ? 'CollectionPage' : 'WebPage', name: title, description,
+      url: canonical, isPartOf: { '@type': 'WebSite', name: 'Greenware', url: `${ORIGIN}/` },
+      publisher: { '@type': 'Organization', name: 'Instrukt Labs', url: `${ORIGIN}/` },
+    }),
+  ].join('\n')
+  // Without scripts the library is still a list of programs to read.
+  const rows = shownExamples(readExampleIndex(examplesRoot), figure).examples
+    .filter(e => page === 'examples' || POLISHED.includes(e.entry.split('/')[0]))
+  const list = `<noscript><p>The 3D views need JavaScript. Every program is on GitHub, with <a href="/code/">annotated walkthroughs</a> of the main scenes.</p><ul>
+${rows.map(e => `<li><a href="${REPO_BLOB}examples/${e.entry}">${escapeHtml(e.title)}</a> ${escapeHtml(e.description)}</li>`).join('\n')}
+</ul></noscript>`
+  return html
+    .replace('<!--HEAD_SEO-->', () => head)
+    .replace('<!--STATIC_MASTHEAD-->', () => renderMasthead(page))
+    .replace('<!--STATIC_FOOTER-->', () => renderFooter())
+    .replace('<!--STATIC_LIST-->', () => list)
+}
+
 // Static HTML enrichment for the homepage so /, cards, Aurelian comparison, engine handover,
 // licensing, fan-art notice and JSON-LD are complete before any JS runs.
-export function enrichHomeHtml(html, { released = false, indexable, figure = true, siteRoot = SITE_ROOT, examplesRoot = EXAMPLES_ROOT } = {}) {
+export function enrichHomeHtml(html, { released = false, indexable, figure = true, workshops = false, siteRoot = SITE_ROOT, examplesRoot = EXAMPLES_ROOT } = {}) {
   const models = readModelData(siteRoot)
   const walkthroughs = loadWalkthroughs({ examplesRoot, siteRoot, figure })
   const socialDesc = figure
@@ -1846,21 +2250,26 @@ export function enrichHomeHtml(html, { released = false, indexable, figure = tru
               <a class="text-link" href="${c.codePath}">${escapeHtml(c.codeLabel)} ${svgIcon('up')}</a>
               <a class="text-link" data-files="${c.key}" href="/models/${c.downloadFile}" download="${c.downloadName}" aria-label="${escapeHtml(c.downloadAria)}">${escapeHtml(c.downloadLabel)} ${svgIcon('down')}</a>
             </div>
-          </article>`).concat(`<article class="entry">
-            <a href="/saltline/">
+          </article>`).concat([
+    ['saltline', 'Saltline', 'Seaside town', 'Two fighters in a sunlit street that runs down to a harbour',
+      'Walk, run and spar through a hillside town above a working harbour.', 'Play', 600],
+    ...(workshops ? [['dove', 'Dove Wash', 'Desert road', 'A concrete culvert beside a red dirt bank with Joshua trees',
+      'Ride across the steel truss or explore the wash on foot.', 'Ride', 450]] : []),
+  ].map(([key, title, type, alt, caption, action, height]) => `<article class="entry">
+            <a href="/${key}/">
               <div class="picture">
-                <img src="/stills/saltline-800.webp" alt="Two fighters in a sunlit street that runs down to a harbour" width="800" height="564" loading="lazy">
-                <span class="chip">Seaside town</span>
+                <img src="/stills/${key}-800.webp" alt="${alt}" width="800" height="${height}" loading="lazy">
+                <span class="chip">${type}</span>
               </div>
-              <h3>Saltline ${svgIcon('up')}</h3>
+              <h3>${title} ${svgIcon('up')}</h3>
             </a>
-            <p>Walk, run and spar through a hillside town above a working harbour.</p>
+            <p>${caption}</p>
             <p class="license-note">CC0-1.0 art · Apache-2.0 code</p>
             <div class="entry-meta">
-              <a class="text-link" href="/saltline/">Play ${svgIcon('arrow')}</a>
-              <a class="text-link" href="/gallery/?code#item/example%3Asaltline">Code ${svgIcon('up')}</a>
+              <a class="text-link" href="/${key}/">${action} ${svgIcon('arrow')}</a>
+              <a class="text-link" href="/code/${key}/">Code ${svgIcon('up')}</a>
             </div>
-          </article>`).join('\n          ')
+          </article>`)).join('\n          ')
 
   const staticComparison = `${formatNumber(models.sparse.triangles)} triangles (3 arches, ${formatMb(models.sparse.bytes)}) vs ${formatNumber(models.aurelian.triangles)} triangles (6 arches, ${formatMb(models.aurelian.bytes)}) · ${models.aurelian.primitives} mesh primitives. Both builds come from aurelian.gw.py.`
 
@@ -1878,10 +2287,12 @@ export function enrichHomeHtml(html, { released = false, indexable, figure = tru
     ['1b. Or on macOS (zsh) / Linux (bash)', 'python3.13 -m venv .venv && source .venv/bin/activate'],
     [released ? '2. Install Greenware' : '2. Install the supplied portable wheel', installCommand(released)],
     ['3. Check the tools and your devices', 'greenware discover --capabilities'],
-    ['4. Copy Aurelian into your project', 'greenware examples --copy example:aurelian --out my-models/programs'],
+    ['4. Make a workspace. For an agent, choose its client with --harness', 'greenware init --path my-models --skills'],
+    ['5. Copy Aurelian into it', 'greenware examples --copy example:aurelian --out my-models/programs'],
+    ['6. Build it, then open my-models/out/aurelian', 'greenware build --program my-models/programs/aurelian/aurelian.gw.py --out my-models/out'],
   ].map(([label, cmd]) => `<p>${escapeHtml(label)}</p><code>${escapeHtml(cmd)}</code>`).join('')
 
-  const staticHeroCounter = figure ? '01 / 04' : '01 / 03'
+  const staticHeroCounter = '01 / 0' + (3 + Number(figure) + Number(workshops))
   const staticClosingLicense =
     'The core and Python examples use <strong>Apache-2.0</strong>. The optional Blender add-on uses GPL-3.0-or-later. The five original showcase GLBs (Aurelian 6-arch and 3-arch, Meridian Anchorage, Gallery of Tides and The Pump Vault environment), Dove Wash, and the Saltline town and characters are <strong>CC0-1.0</strong>. ' +
     (figure
@@ -1905,10 +2316,10 @@ export function enrichHomeHtml(html, { released = false, indexable, figure = tru
     .replace(/<i data-icon="([a-z]+)"><\/i>/g, (_, name) => svgIcon(name))
 }
 
-export function generateStaticAssets({ released = false, indexable, figure = true, cssFiles, jsFile, siteRoot = SITE_ROOT, examplesRoot = EXAMPLES_ROOT }) {
-  const index = readExampleIndex(examplesRoot)
+export function generateStaticAssets({ released = false, indexable, figure = true, workshops = withDove(), cssFiles, jsFile, siteRoot = SITE_ROOT, examplesRoot = EXAMPLES_ROOT }) {
+  const index = shownExamples(readExampleIndex(examplesRoot), figure)
   const models = readModelData(siteRoot)
-  const walkthroughs = loadWalkthroughs({ examplesRoot, siteRoot, figure })
+  const walkthroughs = loadWalkthroughs({ examplesRoot, siteRoot, figure, workshops })
 
   const files = new Map()
   const docs = guide({ released, indexable, cssFiles, jsFile })
@@ -1922,7 +2333,7 @@ export function generateStaticAssets({ released = false, indexable, figure = tru
   }
   files.set('404.html', render404Html({ walkthroughs, exampleCount: index.examples.length, indexable, cssFiles, jsFile }))
   files.set('robots.txt', buildRobotsTxt({ indexable }))
-  files.set('sitemap.xml', buildSitemapXml(walkthroughs))
+  files.set('sitemap.xml', buildSitemapXml(walkthroughs, workshops))
   files.set('llms.txt', buildLlmsTxt({ released, walkthroughs, index, figure }))
   files.set('examples-index.v1.json', buildExamplesIndexJson({ released, walkthroughs, index, models, figure }))
 

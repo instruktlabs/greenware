@@ -5,10 +5,10 @@ import { createHash } from 'node:crypto'
 import { existsSync, readdirSync, readFileSync, lstatSync } from 'node:fs'
 import { gunzipSync } from 'node:zlib'
 import { ORIGIN, variant, released, unreleased } from './variant.mjs'
-import { loadWalkthroughs, WALKTHROUGH_SPECS } from './site-pages.mjs'
-import { readExampleIndex } from './excerpts.mjs'
+import { loadWalkthroughs, sitePages, WALKTHROUGH_SPECS } from './site-pages.mjs'
+import { readExampleIndex, shownExamples } from './excerpts.mjs'
 
-import { checkedWorkshops, workshopMode } from './workshops.mjs'
+import { checkedWorkshops, offered, workshopMode } from './workshops.mjs'
 import { displaySources } from './sources.mjs'
 const workshops = workshopMode()
 const { indexable, figure } = variant()
@@ -79,12 +79,12 @@ assert(!files.includes('library/studies.json'))
 assert.equal(files.includes('dove/index.html'),workshops)
 expected.push('examples/index.html','gallery/index.html','saltline/index.html','library/index.json','library/sources.json')
 const library = JSON.parse(readText('library/index.json'))
-const catalog = record('../examples/index.json')
+const catalog = shownExamples(record('../examples/index.json'), figure)
 const sources = JSON.parse(readText('library/sources.json'))
-const originals = displaySources()
+const originals = displaySources('../examples', figure)
 const listed = Object.entries(catalog.workshops).flatMap(([folder, names]) => names.filter(n => n.endsWith('.py')).map(n => folder + '/' + n))
 // These two hold mesh data. The page links to them.
-assert.deepEqual(listed.filter(path => !(path in originals)), ['saltline/afterglow_clothing.py', 'saltline/redline_clothing.py'])
+assert.deepEqual(listed.filter(path => !(path in originals)), [...(figure && listed.includes('bane/reduction_data.py') && !('bane/reduction_data.py' in originals) ? ['bane/reduction_data.py'] : []), 'saltline/afterglow_clothing.py', 'saltline/redline_clothing.py'])
 // The reviewed workshops supply the Dove Wash models.
 assert.deepEqual(Object.keys(library).sort(),catalog.examples.filter(e=>!e.entry.startsWith('dove/')).map(e=>e.id).sort())
 const workshop = 'pumpvault/workshop.py'
@@ -103,7 +103,11 @@ for (const item of Object.values(library)) {
   }
 }
 if (workshops) {
-  const pack = checkedWorkshops(read)
+  // The staged set is locked. The build carries its Dove Wash part, and nothing of the workshops only the site had.
+  const pack = offered(checkedWorkshops(path => readFileSync('public/' + path)))
+  assert(read('library/workshops.json').equals(pack.manifest), 'Workshop inventory changed')
+  for (const file of pack.files) assert(read(file).equals(readFileSync('public/' + file)), 'Changed workshop media ' + file)
+  assert(JSON.parse(pack.manifest).entries.every(e => catalog.examples.some(row => row.entry === e.entry)))
   for (const file of pack.files) previews.add(file)
   expected.push('dove/index.html','library/workshops.json')
 }
@@ -112,6 +116,7 @@ const expectedCovers = [
   ...(figure ? ['bane-800', 'bane-1600'] : []),
   'aurelian-800', 'aurelian-1600', 'tides-800', 'tides-1600', 'tides-2304',
   'gate-960', 'clock-960', 'pump-960', 'port-960', 'saltline-800', 'saltline-1600',
+  'dove-800', 'dove-1600',
 ]
 expected.push('stills/greenware-social.jpg')
 for (const cover of expectedCovers) expected.push('stills/' + cover + '.webp')
@@ -137,8 +142,10 @@ const authoredJsChunks = []
 const uiJsChunks = []
 const expectedAssets = [
   ...(figure ? ['actor'] : []),
-  ...(workshops ? ['dove', 'dove:css', 'character-passes', 'dove-figure', 'figure.model', 'model-bytes', 'thumb-stick',
-    'collections', 'GLTFLoader', 'three.module'] : ['meshopt_decoder.module']),
+  // Bane's scene shares these with Dove Wash and the example pages. Without him they are folded into the pages.
+  ...(workshops && figure ? ['character-passes', 'dove-figure', 'figure.model', 'collections'] : []),
+  ...(workshops ? ['dove', 'dove:css', 'model-bytes', 'thumb-stick',
+    'GLTFLoader', 'three.module'] : ['meshopt_decoder.module']),
   // Saltline's page carries the WebGPU build of three.js. Its motion data is one file per character.
   'saltline', 'saltline:css', 'prepare.worker', 'redline:json', 'afterglow:json',
   // The example pages share one script and the index.
@@ -163,7 +170,7 @@ for (const name of new Set(expectedAssets)) {
 assert.match(readText(expected.find(f => /^assets\/modulepreload-polyfill-[a-zA-Z0-9_-]{8}\.js$/.test(f))), /relList.*modulepreload/, 'Missing modulepreload polyfill')
 
 // Strict no-leak checks across every emitted text artifact (including full /home/<user>/ paths and emails).
-const leakPattern = /sourceMappingURL=|file:\/\/\/|[a-z]:[\\/]+Users[\\/]|\/(?:home|Users)\/[^/\r\n]+\/|\/\.local\/|projects[\\/]bane|evidence[\\/]M1-10|fixtures[\\/]trial|portrait_eyes\.py|_lay_strands|studies[\\/]reduce|studies[\\/]finish21|\b[a-z0-9._%+-]+@[a-z0-9.-]+\.[a-z]{2,}\b/i
+const leakPattern = /sourceMappingURL=|file:\/\/\/|[a-z]:[\\/]+Users[\\/]|\/(?:home|Users)\/[^/\r\n]+\/|\/\.local\/|projects[\\/]bane|evidence[\\/]M1-10|fixtures[\\/]trial|studies[\\/]reduce|studies[\\/]finish21|\b[a-z0-9._%+-]+@[a-z0-9.-]+\.[a-z]{2,}\b/i
 const allTextFiles = files.filter(f => /\.(html|css|js|svg|txt|json|xml|md)$/.test(f))
 for (const file of allTextFiles) {
   assert.doesNotMatch(readText(file), leakPattern, 'Leak detected in ' + file)
@@ -209,7 +216,8 @@ if (indexable) {
   assert.equal(robots, 'User-agent: *\nDisallow: /\n')
 }
 const sitemap = readText('sitemap.xml')
-const expectedUrls = [`${ORIGIN}/`, `${ORIGIN}/docs/`, `${ORIGIN}/code/`, ...slugs.map(s => `${ORIGIN}/code/${s}/`)]
+const expectedUrls = [`${ORIGIN}/`, `${ORIGIN}/docs/`, `${ORIGIN}/code/`, ...slugs.map(s => `${ORIGIN}/code/${s}/`),
+  ...sitePages(workshops).map(page => `${ORIGIN}/${page}/`)]
 const actualLocs = [...sitemap.matchAll(/<loc>([^<]+)<\/loc>/g)].map(m => m[1])
 assert.deepEqual(actualLocs, expectedUrls, 'Unexpected sitemap URLs')
 assert(!sitemap.includes('404.html'), '404.html must not appear in sitemap.xml')
@@ -220,6 +228,8 @@ const canonicalPages = [
   { file: 'docs/index.html', url: `${ORIGIN}/docs/`, expectType: 'TechArticle' },
   { file: 'code/index.html', url: `${ORIGIN}/code/`, expectType: 'CollectionPage' },
   ...slugs.map(slug => ({ file: `code/${slug}/index.html`, url: `${ORIGIN}/code/${slug}/`, expectType: 'SoftwareSourceCode' })),
+  ...sitePages(workshops).map(page => ({ file: `${page}/index.html`, url: `${ORIGIN}/${page}/`,
+    expectType: page === 'gallery' || page === 'examples' ? 'CollectionPage' : 'WebPage' })),
 ]
 const seenTitles = new Set()
 const seenCanonicals = new Set()
@@ -249,6 +259,7 @@ for (const page of canonicalPages) {
   const frame = jpeg.indexOf(Buffer.from([0xff, 0xc0]))
   assert(frame > 0 && jpeg.readUInt16BE(frame+5) === 630 && jpeg.readUInt16BE(frame+7) === 1200)
   assert(html.includes('<meta name="twitter:card" content="summary_large_image" />'), 'Missing twitter:card in ' + page.file)
+  assert(html.includes('<link rel="icon" '), 'Missing favicon in ' + page.file)
   assert(html.includes('Instrukt Labs'), 'Missing Instrukt Labs branding in ' + page.file)
 
   // No external subresources (stylesheets, scripts, images) — site must work completely offline.
@@ -273,13 +284,13 @@ assert(notFoundHtml.includes('<meta name="robots" content="noindex, nofollow" />
 assert(!notFoundHtml.includes('rel="canonical"'), '404.html must not declare a canonical URL')
 assert(notFoundHtml.includes('href="/"') && notFoundHtml.includes('href="/code/"'), '404.html missing home/code links')
 
-// Validate Pump Vault page excludes character source and carries fan-art notice.
+// Validate that the Pump Vault page carries the fan-art notice and points to his example.
 const vaultHtml = readText('code/pumpvault/index.html')
 assert(vaultHtml.includes('examples/pumpvault/pumpvault.scene.gw.py'), 'Pump Vault page missing environment source')
 if (figure) {
   assert(/fan art of a third-party character/i.test(vaultHtml), 'Pump Vault page missing Bane fan-art notice')
   assert(vaultHtml.includes('Excluded from CC0-1.0 and Apache-2.0'), 'Pump Vault page missing Bane license exclusion')
-  assert(vaultHtml.includes('example:surveyor'), 'Pump Vault page missing editable character alternative')
+  assert(vaultHtml.includes('example:bane'), 'Pump Vault page missing the character example')
 }
 
 // Validate llms.txt and examples-index.v1.json, plus live source excerpt drift verification.
@@ -292,7 +303,7 @@ assert(llms.includes('greenware importers --sbox <bundle>'), 'llms.txt missing <
 if (figure) assert(/fan art of a third-party character/i.test(llms), 'llms.txt missing Bane fan-art notice')
 
 const examplesApi = JSON.parse(readText('examples-index.v1.json'))
-const sourceIndex = readExampleIndex()
+const sourceIndex = shownExamples(readExampleIndex(), figure)
 assert.equal(examplesApi.schema, 'greenware.examples-index.v1')
 const expectedVersion = readFileSync(new URL('../../pyproject.toml', import.meta.url), 'utf8').match(/^version\s*=\s*"([^"]+)"/m)[1]
 assert.equal(examplesApi.version, expectedVersion)
@@ -313,7 +324,7 @@ const cc0Downloads = examplesApi.downloads.filter(d => d.license === 'CC0-1.0')
 assert.equal(cc0Downloads.length, 5, 'Expected exactly 5 CC0-1.0 original showcase downloads')
 if (figure) {
   const baneEntry = examplesApi.downloads.find(d => d.id === 'figure')
-  assert(baneEntry && baneEntry.fanArt === true && baneEntry.license === null && baneEntry.sourceAvailable === false)
+  assert(baneEntry && baneEntry.fanArt === true && baneEntry.license === null && baneEntry.sourceAvailable === true)
   assert(examplesApi.licensing.exclusions[0].startsWith('Bane (Pump Vault character): '))
 }
 

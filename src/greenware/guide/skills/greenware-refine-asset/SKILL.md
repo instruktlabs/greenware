@@ -36,6 +36,12 @@ and output. Check the bundle with `source(program="out/model", history=True)` be
 the layout from its new base. Keep trials in separate outputs. Read text as UTF-8.
 For CLI objects or lists use a local UTF-8 JSON file, e.g. `--replacements '@changes.json'`.
 
+## Many copies in one scene
+
+Work in this order. Add far levels with `asset.levels()`. Then use fewer materials, for example one material
+with vertex colours for plain-coloured parts. Then cut triangles, starting with small rounded parts
+(`bevel(box(...), .01, segments=1)`). Report draw calls and triangles for all the copies together.
+
 ## What is available
 
 For a shape change, try `picture(bundle="out/<asset>", clay=True)` before adding surface detail.
