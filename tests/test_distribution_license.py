@@ -240,11 +240,8 @@ NEGATIVE = {
     **{f"{folder}/ inside the package": (_add("package", f"greenware/{folder}/notes.txt"), "private folder")
        for folder in ("site", "projects", "agent", "evidence", "out", ".local")},
     "out/ inside the engine resources": (_in_resources(lambda inner: {"out/receipt.json": b"{}"}), "private folder"),
-    "projects/ beside the package": (_add_root("projects/bane/bane.gw.py"), "top-level"),
-    "Bane source inside workshops.zip": (_in_workshops(lambda inner: {"pump_vault/bane.gw.py": b"# private"}),
-                                         "private file or folder"),
-    "Bane folder inside the package": (_add("package", "greenware/bane/model.py", b"# private"),
-                                       "private file or folder"),
+    "projects/ beside the package": (_add_root("projects/figure/figure.gw.py"), "top-level"),
+    ".env inside workshops.zip": (_in_workshops(lambda inner: {"gallery/.env": b"SECRET=1"}), "private file or folder"),
     ".env inside the package": (_add("package", "greenware/.env", b"SECRET=1"), "private file or folder"),
     "a Windows home path": (_add("package", "greenware/guide/where.md", b"Saved at C:\\Users\\someone\\X\\file"),
                             "absolute user path"),

@@ -229,7 +229,7 @@ def test_purpose_filters_distinguish_finished_work_and_focused_examples(workspac
     assert all(len(set(row["tags"]) & purposes) == 1 and row["purpose"] in row["tags"] for row in entries)
     featured = examples.search(tag="showcase")
     assert {"example:gallery/tides", "example:berth", "example:aurelian", "example:pumpvault", "example:saltline",
-            "example:saltline/redline", "example:saltline/afterglow", "example:dove"} == {row["id"] for row in featured}
+            "example:saltline/redline", "example:saltline/afterglow", "example:dove", "example:bane"} == {row["id"] for row in featured}
     assert entries[:len(featured)] == featured
     assert Counter(x["purpose"] for x in entries).keys() == purposes
     assert examples.search("lion", tag="component")[0]["id"] == "example:gallery/lion"
@@ -292,3 +292,13 @@ def test_reading_stays_inside_the_library_and_says_what_to_do(kw):
     with pytest.raises(GreenwareError) as refused:
         source(**kw)
     assert refused.value.code == "BAD_ARGUMENT" and refused.value.next
+
+
+def test_fan_art_says_so_wherever_it_is_offered():
+    """Bane is a packaged example with no license claimed. The title, tag, note and README each say what he is."""
+    row = examples.search("bane")[0]
+    assert "fan art" in row["title"] and "fan-art" in row["tags"] and "No license is claimed" in row["note"]
+    assert [r["id"] for r in examples.search(tag="fan-art")] == ["example:bane"]
+    assert _found("villain")["matches"][0]["id"] == "example:bane"
+    readme = every_route("source", program="example:bane/README.md")["excerpts"][0]["text"]
+    assert "fan art of a third-party character" in readme and "claims no license" in readme

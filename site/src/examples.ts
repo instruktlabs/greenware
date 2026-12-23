@@ -17,7 +17,7 @@ const studies:Record<string,string>={}
 const showcases:Record<string,string>={'example:gallery/tides':'tides','example:berth':'aurelian','example:saltline':'saltline','example:dove':'dove'}
 if (__FIGURE__) showcases['example:pumpvault']='bane'
 const featured=['example:gallery/tides','example:berth',...(__FIGURE__?['example:pumpvault']:[]),'example:saltline','example:dove',
-  'example:aurelian','example:saltline/redline','example:saltline/afterglow','example:dove/joshua','example:gallery/armillary','example:dove/kestrel','example:gallery/griffin','example:dove/culvert','example:gallery/lion','example:dove/scrub','local:slipway/dinghy','example:surveyor','example:pipit']
+  'example:aurelian','example:bane','example:saltline/redline','example:saltline/afterglow','example:dove/joshua','example:gallery/armillary','example:dove/kestrel','example:gallery/griffin','example:dove/culvert','example:gallery/lion','example:dove/scrub','local:slipway/dinghy','example:surveyor','example:pipit']
 const rank=(r:Entry)=>featured.includes(r.id)?featured.indexOf(r.id):featured.length
 const subject:Record<string,string>={tides:'Solar clock',...(__FIGURE__?{bane:'Bane · Fan art'}:{}),aurelian:'Aurelian',saltline:'Explore and spar',dove:'Ride or walk'}
 let sources:Promise<Record<string,string>>|undefined
@@ -48,7 +48,7 @@ function browse() {
     const poster=key && !pages.includes(key)?'/stills/'+key+'-800.webp':media[r.id].poster
     return `<article><a href="${key?play(key):href(r)}">
       <img src="${safe(poster)}" loading="lazy" alt="">
-      <span>${key?subject[key]:safe(title(workshop(r)))}</span><strong>${safe(r.title)}</strong></a>
+      <span>${key?subject[key]:r.tags.includes('fan-art')?'Fan art · Not CC0':safe(title(workshop(r)))}</span><strong>${safe(r.title)}</strong></a>
       ${key?`<div><a href="${play(key)}">Open scene ↗</a><a href="${href(r)}">Inspect setting &amp; code</a></div>`:''}</article>`
   }).join('')
 }
@@ -90,7 +90,8 @@ async function route() {
   window.scrollTo({top:0,behavior:'instant'})
   document.title=row.title+' · Greenware'
   pick('#title').textContent=row.title
-  pick('#description').textContent=row.description
+  // Fan art carries its notice wherever it is offered.
+  pick('#description').textContent=row.description+(row.tags.includes('fan-art')?' '+row.note:'')
   pick('#edit').textContent=row.edit
   pick<HTMLAnchorElement>('#back').href=mode==='asset'?'#assets':'#scenes'
   pick('#related').innerHTML=rows.filter(r=>r!==row&&workshop(r)===workshop(row))

@@ -6,7 +6,7 @@ import { existsSync, readdirSync, readFileSync, lstatSync } from 'node:fs'
 import { gunzipSync } from 'node:zlib'
 import { ORIGIN, variant, released, unreleased } from './variant.mjs'
 import { loadWalkthroughs, WALKTHROUGH_SPECS } from './site-pages.mjs'
-import { readExampleIndex } from './excerpts.mjs'
+import { readExampleIndex, shownExamples } from './excerpts.mjs'
 
 import { checkedWorkshops, workshopMode } from './workshops.mjs'
 import { displaySources } from './sources.mjs'
@@ -79,12 +79,12 @@ assert(!files.includes('library/studies.json'))
 assert.equal(files.includes('dove/index.html'),workshops)
 expected.push('examples/index.html','gallery/index.html','saltline/index.html','library/index.json','library/sources.json')
 const library = JSON.parse(readText('library/index.json'))
-const catalog = record('../examples/index.json')
+const catalog = shownExamples(record('../examples/index.json'), figure)
 const sources = JSON.parse(readText('library/sources.json'))
-const originals = displaySources()
+const originals = displaySources('../examples', figure)
 const listed = Object.entries(catalog.workshops).flatMap(([folder, names]) => names.filter(n => n.endsWith('.py')).map(n => folder + '/' + n))
 // These two hold mesh data. The page links to them.
-assert.deepEqual(listed.filter(path => !(path in originals)), ['saltline/afterglow_clothing.py', 'saltline/redline_clothing.py'])
+assert.deepEqual(listed.filter(path => !(path in originals)), [...(figure && listed.includes('bane/reduction_data.py') && !('bane/reduction_data.py' in originals) ? ['bane/reduction_data.py'] : []), 'saltline/afterglow_clothing.py', 'saltline/redline_clothing.py'])
 // The reviewed workshops supply the Dove Wash models.
 assert.deepEqual(Object.keys(library).sort(),catalog.examples.filter(e=>!e.entry.startsWith('dove/')).map(e=>e.id).sort())
 const workshop = 'pumpvault/workshop.py'
@@ -163,7 +163,7 @@ for (const name of new Set(expectedAssets)) {
 assert.match(readText(expected.find(f => /^assets\/modulepreload-polyfill-[a-zA-Z0-9_-]{8}\.js$/.test(f))), /relList.*modulepreload/, 'Missing modulepreload polyfill')
 
 // Strict no-leak checks across every emitted text artifact (including full /home/<user>/ paths and emails).
-const leakPattern = /sourceMappingURL=|file:\/\/\/|[a-z]:[\\/]+Users[\\/]|\/(?:home|Users)\/[^/\r\n]+\/|\/\.local\/|projects[\\/]bane|evidence[\\/]M1-10|fixtures[\\/]trial|portrait_eyes\.py|_lay_strands|studies[\\/]reduce|studies[\\/]finish21|\b[a-z0-9._%+-]+@[a-z0-9.-]+\.[a-z]{2,}\b/i
+const leakPattern = /sourceMappingURL=|file:\/\/\/|[a-z]:[\\/]+Users[\\/]|\/(?:home|Users)\/[^/\r\n]+\/|\/\.local\/|projects[\\/]bane|evidence[\\/]M1-10|fixtures[\\/]trial|studies[\\/]reduce|studies[\\/]finish21|\b[a-z0-9._%+-]+@[a-z0-9.-]+\.[a-z]{2,}\b/i
 const allTextFiles = files.filter(f => /\.(html|css|js|svg|txt|json|xml|md)$/.test(f))
 for (const file of allTextFiles) {
   assert.doesNotMatch(readText(file), leakPattern, 'Leak detected in ' + file)
@@ -273,13 +273,13 @@ assert(notFoundHtml.includes('<meta name="robots" content="noindex, nofollow" />
 assert(!notFoundHtml.includes('rel="canonical"'), '404.html must not declare a canonical URL')
 assert(notFoundHtml.includes('href="/"') && notFoundHtml.includes('href="/code/"'), '404.html missing home/code links')
 
-// Validate Pump Vault page excludes character source and carries fan-art notice.
+// Validate that the Pump Vault page carries the fan-art notice and points to his example.
 const vaultHtml = readText('code/pumpvault/index.html')
 assert(vaultHtml.includes('examples/pumpvault/pumpvault.scene.gw.py'), 'Pump Vault page missing environment source')
 if (figure) {
   assert(/fan art of a third-party character/i.test(vaultHtml), 'Pump Vault page missing Bane fan-art notice')
   assert(vaultHtml.includes('Excluded from CC0-1.0 and Apache-2.0'), 'Pump Vault page missing Bane license exclusion')
-  assert(vaultHtml.includes('example:surveyor'), 'Pump Vault page missing editable character alternative')
+  assert(vaultHtml.includes('example:bane'), 'Pump Vault page missing the character example')
 }
 
 // Validate llms.txt and examples-index.v1.json, plus live source excerpt drift verification.
@@ -292,7 +292,7 @@ assert(llms.includes('greenware importers --sbox <bundle>'), 'llms.txt missing <
 if (figure) assert(/fan art of a third-party character/i.test(llms), 'llms.txt missing Bane fan-art notice')
 
 const examplesApi = JSON.parse(readText('examples-index.v1.json'))
-const sourceIndex = readExampleIndex()
+const sourceIndex = shownExamples(readExampleIndex(), figure)
 assert.equal(examplesApi.schema, 'greenware.examples-index.v1')
 const expectedVersion = readFileSync(new URL('../../pyproject.toml', import.meta.url), 'utf8').match(/^version\s*=\s*"([^"]+)"/m)[1]
 assert.equal(examplesApi.version, expectedVersion)
@@ -313,7 +313,7 @@ const cc0Downloads = examplesApi.downloads.filter(d => d.license === 'CC0-1.0')
 assert.equal(cc0Downloads.length, 5, 'Expected exactly 5 CC0-1.0 original showcase downloads')
 if (figure) {
   const baneEntry = examplesApi.downloads.find(d => d.id === 'figure')
-  assert(baneEntry && baneEntry.fanArt === true && baneEntry.license === null && baneEntry.sourceAvailable === false)
+  assert(baneEntry && baneEntry.fanArt === true && baneEntry.license === null && baneEntry.sourceAvailable === true)
   assert(examplesApi.licensing.exclusions[0].startsWith('Bane (Pump Vault character): '))
 }
 

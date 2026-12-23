@@ -148,7 +148,7 @@ test('static generation produces no-JS usable HTML, SEO metadata, JSON-LD, llms.
 
   const vaultHtml = preview.files.get('code/pumpvault/index.html')
   assert(vaultHtml.includes(BANE_NOTICE))
-  assert(vaultHtml.includes('example:surveyor'))
+  assert(vaultHtml.includes('example:bane'))
   assert(preview.files.get('404.html').includes('noindex, nofollow'))
   assert(!preview.files.get('404.html').includes('rel="canonical"'))
 
@@ -168,7 +168,7 @@ test('static generation produces no-JS usable HTML, SEO metadata, JSON-LD, llms.
   const figureItem = api.downloads.find(d => d.id === 'figure')
   assert.equal(figureItem.license, null)
   assert.equal(figureItem.fanArt, true)
-  assert.equal(figureItem.sourceAvailable, false)
+  assert.equal(figureItem.sourceAvailable, true)
 
   // figure=0 cleanly omits Bane from all generated files.
   const noFigure = generateStaticAssets({

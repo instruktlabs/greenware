@@ -3,6 +3,7 @@ import { existsSync, readFileSync } from 'node:fs'
 import { fileURLToPath } from 'node:url'
 import { defineConfig } from 'vite'
 import { gzipModel } from './scripts/transfer.mjs'
+import { shownExamples } from './scripts/excerpts.mjs'
 import { variant, released } from './scripts/variant.mjs'
 import { enrichHomeHtml, generateStaticAssets, waiting } from './scripts/site-pages.mjs'
 
@@ -77,7 +78,7 @@ function buildHeaders(indexable) {
 }
 
 // Staging retains earlier builds for comparisons. Emit only the approved files.
-// No recipes, editable private programs, reference images or prior versions leave staging.
+// No recipes, reference images or prior versions leave staging.
 export default defineConfig({
   define: {
     __RELEASED__: JSON.stringify(mode.released),
@@ -107,6 +108,14 @@ export default defineConfig({
     },
   },
   plugins: [
+    {
+      name: 'greenware-catalog',
+      enforce: 'pre',
+      transform(code, id) {
+        if (id.split('?')[0].endsWith('/examples/index.json'))
+          return { code: JSON.stringify(shownExamples(JSON.parse(code), mode.figure)), map: null }
+      },
+    },
     {
       name: 'greenware-pages',
       transformIndexHtml(html, ctx) {
@@ -184,9 +193,15 @@ export default defineConfig({
           ...covers.map(n => 'stills/' + n + '.webp'),
         ]
         for (const path of allowed) emit(path, read('public/' + path))
-        const manifest = read('public/library/index.json')
         const media = new Set()
-        const entries = JSON.parse(manifest)
+        const entries = JSON.parse(read('public/library/index.json'))
+        const sources = JSON.parse(read('public/library/sources.json'))
+        if (!mode.figure) {
+          delete entries['example:bane']
+          for (const path of Object.keys(sources)) if (path.startsWith('bane/')) delete sources[path]
+        }
+        emit('library/index.json', JSON.stringify(entries, null, 2) + '\n')
+        emit('library/sources.json', JSON.stringify(sources))
         if (workshops) {
           const reviewed = checkedWorkshops(path=>read('public/'+path))
           Object.assign(entries,reviewed.media)
@@ -210,8 +225,6 @@ export default defineConfig({
           if (!path.startsWith('library/' + key + '.')) throw Error('Changed example media ' + path)
           emit(path, data)
         }
-        emit('library/index.json', manifest)
-        emit('library/sources.json', read('public/library/sources.json'))
         emit('_headers', buildHeaders(mode.indexable))
       },
     },

@@ -7,7 +7,7 @@ import vault from './data/vault.model.json'
 declare const __FIGURE__: boolean
 
 export const BANE_FANART_NOTICE = __FIGURE__
-  ? 'Fan art of a third-party character, not affiliated with or endorsed by its owner. Excluded from CC0-1.0 and Apache-2.0. The character program and references stay private.'
+  ? 'Fan art of a third-party character, not affiliated with or endorsed by its owner. Excluded from CC0-1.0 and Apache-2.0.'
   : ''
 
 export type Model = {

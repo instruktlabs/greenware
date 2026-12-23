@@ -153,8 +153,8 @@ THREE_LICENSES = {"0.188.0": "8b378ebe60e2fe500158cb0ac71cb5e8b7d92953c2abcc63a0
 MESHOPT_LICENSES = {"1.1.1": "f03037ca7bad1e3eb7f4a63fa6084a8baabd5ba30d3c239a9a7f35705d873e26"}
 # Checkout folders that never ship, at any depth and inside packaged archives.
 PRIVATE_FOLDERS = {"site", "projects", "agent", "evidence", "out", "dist", ".git", ".venv", ".local"}
-# Private character sources and local secret files never ship anywhere in a distribution.
-PRIVATE_NAMES = re.compile(r"(?i)(?:^|[._-])bane(?:$|[._-])|^\.env(?:\.|$)")
+# Local secret files never ship anywhere in a distribution.
+PRIVATE_NAMES = re.compile(r"(?i)^\.env(?:\.|$)")
 SOURCE_ROOTS = {"PKG-INFO", "pyproject.toml", "pyproject.toml.orig", "src", *LICENSE_FILES}
 # A user's home on Windows, Linux or macOS. Placeholders such as C:\Users\<name>, the shared
 # and public profiles and macOS's /Users/Shared engine locations are allowed.

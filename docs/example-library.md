@@ -19,12 +19,13 @@ Use a fresh output directory when you want a comparison.
 
 ## Pick a reference for the job
 
-Use `greenware examples --tag showcase` for finished visual references. Five scenes have eight
+Use `greenware examples --tag showcase` for finished visual references. Five scenes and Bane have nine
 editable starting points. The Gallery of Tides is self-contained architecture. Aurelian and
 Meridian Anchorage are separate programs for the ship and its berth. Dove Wash is a desert road
-with a motorcycle. Saltline is a seaside town. Its two characters, Redline and Afterglow, build on their own. The Pump Vault is an environment. The character shown in the vault is a separate runtime
-model. Bane is fan art of a third-party character. It is unaffiliated with and unendorsed by
-its owner. Greenware’s software and CC0 licenses exclude the character. Its source stays private.
+with a motorcycle. Saltline is a seaside town. Its two characters, Redline and Afterglow, build on
+their own. The Pump Vault is an environment, and `example:bane` is the character shown in it.
+Bane is fan art of a third-party character. He is unaffiliated with and unendorsed by the
+character’s owner. Greenware’s software and CC0 licenses exclude him, and no license is claimed or given.
 
 Use `greenware examples --tag technique` to learn a particular operation. The walking surveyor demonstrates clothing
 and motion. It is a simple rigging study. The mail truck teaches wheel placement and steering.

@@ -30,7 +30,7 @@ const siteLicense = [
   'Original showcase art (Aurelian six-arch, Aurelian three-arch, Meridian Anchorage, Gallery of Tides, The Pump Vault environment, Dove Wash with its Kestrel motorcycle, and the Saltline town with its characters Redline and Afterglow): CC0 1.0 Universal (https://creativecommons.org/publicdomain/zero/1.0/).',
   ...(figure
     ? [
-        'Exclusions: Bane is fan art of a third-party character, not affiliated with or endorsed by its owner, and is explicitly excluded from CC0-1.0 and Apache-2.0. The character program and references stay private.',
+        'Exclusions: Bane is fan art of a third-party character, not affiliated with or endorsed by its owner, and is explicitly excluded from CC0-1.0 and Apache-2.0.',
       ]
     : []),
   'Brand marks including the Sprout logo, supplied references and presentation films and audio are also excluded from CC0-1.0.',

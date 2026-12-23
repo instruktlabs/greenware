@@ -32,7 +32,7 @@ function item(label: string, file: Model, download: string, source?: keyof typeo
       ${source ? `<a class="text-link" href="${examples[source].code}">Code walkthrough ${icon('arrow')}</a>
         ${workshop(source, 'Python on GitHub')}
         <button class="text-link" data-copy-example="${examples[source].id}">Copy command ${icon('copy')}</button>`
-      : '<span class="fine">Runtime model only · No character source</span>'}
+      : '<a class="text-link" href="/examples/?code#item/example%3Abane">Python code</a>'}
     </div>
   </section>`
 }

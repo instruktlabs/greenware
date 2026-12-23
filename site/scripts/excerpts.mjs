@@ -91,6 +91,13 @@ export function readExampleIndex(examplesRoot = EXAMPLES_ROOT) {
   return JSON.parse(readFileSync(path.join(examplesRoot, 'index.json'), 'utf8'))
 }
 
+/** The catalog a build shows. Without the character, his example goes too. */
+export function shownExamples(index, figure = true) {
+  if (figure) return index
+  const { bane, ...workshops } = index.workshops
+  return { ...index, workshops, examples: index.examples.filter(e => e.id !== 'example:bane') }
+}
+
 function assertInWorkshops(relPath, index) {
   const parts = relPath.split('/')
   if (parts.length !== 2) throw Error(`Allowlisted path must be <workshop>/<file>: ${relPath}`)

@@ -79,8 +79,7 @@ By default (`GREENWARE_SITE_INDEX` unset or `0`), builds stay in private-preview
 (`noindex, nofollow`, `X-Robots-Tag`, `Disallow: /`). Set `GREENWARE_SITE_INDEX=1` for
 the indexable `https://greenware.dev` production build. The five original showcase GLBs
 carry CC0-1.0 labels and Apache-2.0 code links. Dove Wash and the Saltline town and characters are CC0-1.0 too. Bane stays labeled as fan art of a
-third-party character excluded from CC0-1.0 and Apache-2.0, with no public character
-program.
+third-party character excluded from CC0-1.0 and Apache-2.0. His program is `example:bane`.
 
 ## Draw a character's shadow and reflection once
 

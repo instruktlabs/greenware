@@ -21,7 +21,7 @@ const exhibits = new Map<string, Exhibit>([
 
 const groups = [
   ['showcase', 'Showcase', __FIGURE__
-    ? 'Start here for visual references. The programs are Apache-2.0. Gallery of Tides, Aurelian, Meridian Anchorage, The Pump Vault, Dove Wash and Saltline build CC0-1.0 art. Bane is a separate third-party fan-art runtime model excluded from CC0 and Apache-2.0.'
+    ? 'Start here for visual references. The programs are Apache-2.0. Gallery of Tides, Aurelian, Meridian Anchorage, The Pump Vault, Dove Wash and Saltline build CC0-1.0 art. Bane is third-party fan art excluded from CC0 and Apache-2.0.'
     : 'Start here for visual references. The programs are Apache-2.0. Gallery of Tides, Aurelian, Meridian Anchorage, The Pump Vault, Dove Wash and Saltline build CC0-1.0 art.'],
   ['technique', 'Techniques', 'Focused examples for learning a particular operation, from joint weights to steering.'],
   ['component', 'Scene parts', 'Individual pieces of a larger scene. Copy the workshop to see how the piece fits.'],

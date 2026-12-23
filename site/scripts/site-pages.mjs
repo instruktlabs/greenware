@@ -12,6 +12,7 @@ import {
   resolveAllowedExample,
   highlightPythonLine,
   readExampleIndex,
+  shownExamples,
 } from './excerpts.mjs'
 
 // Resolve once at build time. Visitors never need a request to PyPI.
@@ -29,7 +30,7 @@ export const LICENSE_CODE_URL = 'https://www.apache.org/licenses/LICENSE-2.0'
 export const LICENSE_ART_URL = 'https://creativecommons.org/publicdomain/zero/1.0/'
 
 export const BANE_NOTICE =
-  'Fan art of a third-party character, not affiliated with or endorsed by its owner. Excluded from CC0-1.0 and Apache-2.0. The character program and references stay private.'
+  'Fan art of a third-party character, not affiliated with or endorsed by its owner. Excluded from CC0-1.0 and Apache-2.0.'
 
 const ICON_PATHS = {
   left: 'M15 5l-7 7 7 7',
@@ -536,12 +537,12 @@ export const WALKTHROUGH_SPECS = Object.freeze([
       { key: 'vault', label: 'The Pump Vault (environment)', download: 'pump-vault.glb' },
     ],
     fanArtCallout: {
-      heading: 'Environment code only · Separate third-party fan-art figure',
+      heading: 'Environment code · Separate third-party fan-art figure',
       body:
         'This walkthrough covers only the original Pump Vault environment (examples/pumpvault/): Apache-2.0 code and CC0-1.0 showcase art. In the interactive gallery scene, the masked character Bane appears separately. ' +
         BANE_NOTICE,
-      alternativeId: 'example:surveyor',
-      alternativeText: 'Want an editable rigged and animated Python character instead? Start with Walking surveyor (example:surveyor).',
+      alternativeId: 'example:bane',
+      alternativeText: 'His program is a separate example, with the same notice. Walking surveyor (example:surveyor) is a smaller character to learn from first.',
     },
     edit: {
       heading: 'Mirror the spillways and end-bay overflows in survey.py',
@@ -1574,7 +1575,7 @@ export function buildExamplesIndexJson({ released, walkthroughs, index, models, 
   if (figure) {
     downloads.push({
       id: 'figure',
-      label: 'Bane (third-party fan art · runtime model only)',
+      label: 'Bane (third-party fan art)',
       filename: 'bane.glb',
       url: `${ORIGIN}/models/${models.figure.file}`,
       license: null,
@@ -1582,8 +1583,8 @@ export function buildExamplesIndexJson({ released, walkthroughs, index, models, 
       fanArt: true,
       excludedFrom: ['CC0-1.0', 'Apache-2.0'],
       notice: BANE_NOTICE,
-      sourceAvailable: false,
-      editableCharacterAlternative: 'example:surveyor',
+      sourceAvailable: true,
+      exampleId: 'example:bane',
       ...models.figure,
     })
   }
@@ -1906,7 +1907,7 @@ export function enrichHomeHtml(html, { released = false, indexable, figure = tru
 }
 
 export function generateStaticAssets({ released = false, indexable, figure = true, cssFiles, jsFile, siteRoot = SITE_ROOT, examplesRoot = EXAMPLES_ROOT }) {
-  const index = readExampleIndex(examplesRoot)
+  const index = shownExamples(readExampleIndex(examplesRoot), figure)
   const models = readModelData(siteRoot)
   const walkthroughs = loadWalkthroughs({ examplesRoot, siteRoot, figure })
 
