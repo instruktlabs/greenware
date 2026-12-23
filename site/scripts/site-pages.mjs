@@ -674,7 +674,7 @@ export const WALKTHROUGH_SPECS = Object.freeze([
       { key: 'afterglow', label: 'Afterglow', inspect: '/gallery/#item/example%3Asaltline%2Fafterglow' },
     ],
     modelNote:
-      'These are the compact copies that the playable page loads. For the town, pack.py leaves out pieces that are too small or too hidden for the player to see. A scene that you build yourself is larger.',
+      'These are the compact copies that the playable page loads. For the town, pack.py leaves out pieces that are too small or too hidden for the player to see. The gallery opens its own copies, so its counts can differ. A scene that you build yourself is larger.',
     edit: {
       heading: 'Change one letter in the house list',
       parameter: 'WEST_HOUSES',
@@ -822,7 +822,7 @@ export const WALKTHROUGH_SPECS = Object.freeze([
       { key: 'runoff', label: 'Dove Wash · runoff = 1' },
     ],
     modelNote:
-      'These are the copies that the ride loads, with reduced rock and gravel. The motorcycle and the steel bridge are separate files. A scene that you build yourself is larger.',
+      'These are the copies that the ride loads, with reduced rock and gravel. The motorcycle and the steel bridge are separate files. The gallery opens its own copies, so its counts can differ. A scene that you build yourself is larger.',
     edit: {
       heading: 'Set runoff to 1 for the first rain',
       parameter: 'runoff',
@@ -832,7 +832,7 @@ export const WALKTHROUGH_SPECS = Object.freeze([
         'The wash is dry. Two of the eight shrubs grow in the stream bed, and the ground has no water surface.',
       changedLabel: 'Changed · runoff = 1',
       changedDetail:
-        'The stream bed is up to 0.36 m lower. A water surface lies at 0.1 m, the banks darken where they are wet, and the two shrubs move to gravel beside the stream. The build stops if a tree or shrub would stand in the water. Any value other than 0 means wet.',
+        'The stream bed is up to 0.36 m lower. A water surface lies at 0.1 m, the banks darken where they are wet, and the two shrubs move to gravel beside the stream. The build stops if a tree or shrub would stand in the water.',
       fixed: [
         'The three Joshua trees and the other six shrubs keep their position and turn.',
         'The road and the culvert do not change.',
@@ -897,7 +897,7 @@ export const WALKTHROUGH_SPECS = Object.freeze([
         summary: 'height() returns the ground level for any x and y. surface() samples it on a grid and adds the water when it is wet.',
         annotations: [
           { range: [86, 87], text: 'The grid covers 40 m by 32 m with a sample every 0.125 m. Edit height() in the same file to reshape the wash.' },
-          { range: [88, 89], text: 'pool() adds one water surface at the level SEA. The higher ground hides its edges.' },
+          { range: [88, 89], text: 'pool() adds water at the level SEA. bajada.gw.py draws it with water_mesh(), which covers only the ground below that level.' },
           { range: [95, 96], text: 'The first two shrubs have a dry place in the stream bed and a wet place beside it.' },
           { range: [97, 100], text: 'Each tree and shrub is an x, a y and a turn in degrees. Add a row to plant another.' },
         ],
@@ -1409,7 +1409,7 @@ function renderParts(w) {
     <div class="section-intro">
       <div class="overline">${escapeHtml(w.title)} · ${w.sources.length + w.linked.length} Python files</div>
       <h2 id="parts-title">Explore the <em>source.</em></h2>
-      <p>Open a file to read or copy it in full. Search by part, function or material.${w.slug === 'pumpvault' ? ' This program builds the environment only.' : ''}${w.linked.length ? ` ${w.sources.length} files are printed here. The ${spelled(w.linked.length)} longest are listed below them and open on GitHub.` : ''}</p>
+      <p>Open a file to read or copy it in full. Search by part, function or material.${w.slug === 'pumpvault' ? ' This program builds the environment only.' : ''}${w.linked.length ? ` ${w.sources.length} files are printed here. The other ${spelled(w.linked.length)} are listed below them and open on GitHub.` : ''}</p>
     </div>
     <label class="part-filter" hidden>Find a part <input type="search" placeholder="Search all files" autocomplete="off"><output aria-live="polite"></output></label>
     ${w.sources.map(({file,role,text,id}) => `<details class="part" id="${id}">
@@ -1418,7 +1418,7 @@ function renderParts(w) {
       <button type="button" class="copy-btn" hidden data-copy-file>Copy file</button></div>
       <div class="code-scroll" tabindex="0" role="region" aria-label="${escapeHtml(file)}"><pre><code>${text.split('\n').map(highlightPythonLine).join('\n')}</code></pre></div>
     </details>`).join('\n')}
-    ${w.linked.length ? `<h3 class="subhead">Longer files on GitHub</h3>
+    ${w.linked.length ? `<h3 class="subhead">More files on GitHub</h3>
     <dl class="file-map part-links">
       ${w.linked.map(({ file, role, length, url }) => `<div><dt><a class="inline-link" href="${url}" target="_blank" rel="noopener noreferrer"><code>${escapeHtml(file)}</code></a></dt><dd>${escapeHtml(role)} <span class="mono soft-meta">${sourceSize(length)}</span></dd></div>`).join('\n      ')}
     </dl>` : ''}
@@ -1501,7 +1501,7 @@ function renderWalkthroughHtml({ released, walkthrough, allWalkthroughs, indexab
           <div class="actions">
             <span class="pill pill-art">CC0-1.0 art</span>
             ${m.download ? `<a class="button line-button" download="${m.download}" href="/models/${m.data.file}">${svgIcon('down')} Download GLB</a>`
-              : m.inspect ? `<a class="button line-button" href="${m.inspect}">Inspect in 3D ${svgIcon('up')}</a>` : ''}
+              : m.inspect ? `<a class="button line-button" href="${m.inspect}">Open in the gallery ${svgIcon('up')}</a>` : ''}
           </div>
         </div>`).join('\n        ')}
         ${w.modelNote ? `<p class="fine">${escapeHtml(w.modelNote)}</p>` : ''}
