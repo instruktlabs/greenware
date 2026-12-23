@@ -104,7 +104,9 @@ def _run(path: Path, params_file: str, out: str, observed: dict[str, str], previ
         if isinstance(e, BadDeclaration):  # a declaration in PARAMS that contradicts itself (MS-16)
             return _fail(out, e.code, f"{said}{where}", own or "correct the declaration in the program's PARAMS, then build again")
         return _fail(out, "PROGRAM_FAILED", f"{said}{where}" if own else f"{type(e).__name__}: {e}{where}",
-                     own or "change the program as the message says, then build again")
+                     own or ("this computer ran out of free memory: close what you can and build again. If it still stops, "
+                             "use smaller pictures or fewer vertices" if isinstance(e, MemoryError)
+                             else "change the program as the message says, then build again"))
 
 
 def _fail(out: str, code: str, message: str, next: str) -> int:

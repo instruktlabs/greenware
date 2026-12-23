@@ -142,6 +142,15 @@ def test_part_says_what_it_was_given(given, words):
     assert words in str(e.value)
 
 
+def test_running_out_of_memory_is_not_blamed_on_the_program(tmp_path):
+    """Bane's full build stopped this way on a busy PC, and the step told his author to change him."""
+    program = tmp_path / "hungry.gw.py"
+    program.write_text("def build(p):\n    raise MemoryError('Unable to allocate 4.00 MiB')\n", encoding="utf-8")
+    with pytest.raises(GreenwareError) as stopped:
+        gw.build(program=str(program), out=str(tmp_path / "out"))
+    assert "free memory" in stopped.value.next and "Unable to allocate" in stopped.value.message
+
+
 def test_piped_output_is_utf8():
     done = subprocess.run([sys.executable, "-m", "greenware", "discover", "--ids", "kind:revolve", "--json"],
                           capture_output=True, timeout=60)
