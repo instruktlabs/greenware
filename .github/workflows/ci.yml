@@ -23,6 +23,7 @@ jobs:
         run: |
           python3 -m compileall -q src/greenware
           python3 scripts/pack_examples.py --check
+          python3 scripts/pack_search_model.py --check
           python3 scripts/package_importers.py --check --no-npm
           python3 scripts/pack_native_notices.py --verify
           npm ci --ignore-scripts

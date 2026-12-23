@@ -34,8 +34,9 @@ let media:Media, current:Entry | undefined, view:ModelView | undefined
 let mode = 'scene', request:AbortController | undefined, readNumber=0
 
 function browse() {
-  const query = input.value.toLowerCase().trim().split(/[^a-z0-9]+/)
-  const found = rows.filter(r=>(!filter.value || workshop(r)===filter.value) &&
+  const query = input.value.toLowerCase().split(/[^a-z0-9]+/).filter(Boolean)
+  // The library is described in English. Letters it cannot match find nothing, not everything.
+  const found = !query.length && input.value.trim() ? [] : rows.filter(r=>(!filter.value || workshop(r)===filter.value) &&
     // Match the start of a word, so "lion" does not bring a pavilion.
     query.every(q=>(' '+[r.title, subject[showcases[r.id]]||"", r.entry, ...r.tags,r.description].join(' ').toLowerCase().replace(/[^a-z0-9]+/g,' ')).includes(' '+q)))
   const results = found.filter(r=>r.tags.includes(mode)), other = mode==='scene'?'asset':'scene', elsewhere = found.length-results.length
@@ -139,6 +140,8 @@ async function route() {
     }
   }
 }
+// The address after # says what is on show, so the skip link must not change it.
+pick('.skip').onclick=e=>{e.preventDefault();const main=pick('#content');main.tabIndex=-1;main.focus()}
 pick('#jump').onclick=e=>{e.preventDefault();pick('#source').scrollIntoView();file.focus({preventScroll:true})}
 pick('#wire').onclick=()=>view?.toggle()
 const motion=pick<HTMLButtonElement>('#play')

@@ -2,7 +2,7 @@
 
 ## Software
 
-Greenware’s core software, including the Python example programs, is available under the [Apache License, Version 2.0](LICENSE). Keep the [notice](NOTICE) with redistributions as applicable. You can build commercial games with Greenware. The code license does not set the license for the original art you create.
+Greenware’s core software, including the Python example programs except [`examples/bane/`](examples/bane/README.md), is available under the [Apache License, Version 2.0](LICENSE). Keep the [notice](NOTICE) with redistributions as applicable. You can build commercial games with Greenware. The code license does not set the license for the original art you create.
 
 ## Blender add-on
 

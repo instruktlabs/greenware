@@ -184,7 +184,7 @@ same views after an edit, following moved parts, and
 gives six sides with the collider. A view is `eye` and `target` in the asset's frame, or `at` (a group or
 attachment point) with `from` (default `front_right`, 25 degrees above level) and `distance` in metres or
 `"fit": true`; `fit` frames that group only, `"at": "asset:all"` the whole asset, and a point takes a distance.
-`discover(ids=["api:picture"])` has every key. Look-1 draws the rest pose; other joint poses are seen in an engine.
+`discover(ids=["api:picture"])` has every key. Look-1 draws the rest pose; `pose={"jib": 35}` moves a joint.
 
 ## A refusal
 

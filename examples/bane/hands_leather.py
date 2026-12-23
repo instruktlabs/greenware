@@ -1,4 +1,4 @@
-"""Repeatable dressed leather for the local Bane study.
+"""Repeatable dressed leather for Bane.
 
 UV extent 1 by 1 represents a square 128 mm swatch. Material coordinates
 follow the hide. Do not use a generated packing atlas for this material.

@@ -11,6 +11,7 @@ from importlib.resources import files
 from io import BytesIO
 import re
 import unicodedata
+import zlib
 from typing import Any
 from zipfile import BadZipFile, ZipFile
 
@@ -27,7 +28,7 @@ def _table() -> tuple[np.ndarray, dict[str, int]] | None:
         with ZipFile(BytesIO(files(__package__).joinpath("blink.zip").read_bytes())) as archive:
             vectors = np.frombuffer(archive.read("vectors.i8"), np.int8).reshape(30000, 256)
             words = archive.read("words.txt").decode("utf-8").split("\n")
-    except (BadZipFile, KeyError, OSError, ValueError):
+    except (BadZipFile, KeyError, OSError, ValueError, zlib.error):
         return None
     return (vectors, {word: row for row, word in enumerate(words)}) if len(words) == len(vectors) else None
 

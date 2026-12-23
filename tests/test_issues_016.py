@@ -2,7 +2,11 @@
 import pickle
 import subprocess
 import sys
+import zlib
 from concurrent.futures import ProcessPoolExecutor
+from io import BytesIO
+from pathlib import Path
+from zipfile import ZipFile
 
 import numpy as np
 import pytest
@@ -238,3 +242,38 @@ def test_a_posed_picture_draws_and_refuses_what_it_cannot(crane):
             gw.picture(bundle=str(folder), views=view, pose=pose)
     with pytest.raises(GreenwareError, match="takes no pose"):
         gw.picture(bundle=str(folder), kind="sheet", pose={"jib": 5})
+
+
+def test_discovery_answers_a_pose_search_with_the_pose_argument():
+    notes = " ".join(str(n) for n in gw.discover(query="picture open pose").model_dump(mode="json")["notes"])
+    assert "pose={'door': 80}" in notes and "target engine" not in notes
+
+
+def test_a_damaged_search_model_falls_back_to_words(monkeypatch, tmp_path):
+    """Damage inside the compressed data raises zlib's own error, not a zip error."""
+    from greenware.examples import meaning, search
+
+    whole = Path(meaning.__file__).with_name("blink.zip")
+    with ZipFile(whole) as archive:
+        start = archive.getinfo("vectors.i8").header_offset + 100
+    raw = bytearray(whole.read_bytes())
+    raw[start:start + 200] = bytes(200)
+    with pytest.raises(zlib.error), ZipFile(BytesIO(raw)) as archive:
+        archive.read("vectors.i8")
+    (tmp_path / "blink.zip").write_bytes(raw)
+    monkeypatch.setattr(meaning, "files", lambda _: tmp_path)
+    meaning._table.cache_clear()
+    try:
+        assert meaning._table() is None
+        assert any(row["id"] == "example:dove/kestrel" for row in search("motorcycle"))
+    finally:
+        meaning._table.cache_clear()
+
+
+def test_piped_errors_keep_their_escapes():
+    code = ("import sys; from greenware.ops import cli\n"
+            "try: cli.main(['discover'])\n"
+            "except SystemExit: pass\n"
+            "print(sys.stderr.errors, file=sys.stdout)")
+    ran = subprocess.run([sys.executable, "-c", code], capture_output=True, encoding="utf-8")
+    assert ran.stdout.strip().splitlines()[-1] == "backslashreplace", ran.stderr

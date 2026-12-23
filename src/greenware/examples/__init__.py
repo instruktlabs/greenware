@@ -9,6 +9,7 @@ from pathlib import Path
 import re
 from typing import Any
 from zipfile import BadZipFile, ZipFile
+import zlib
 
 from greenware.errors import GreenwareError
 
@@ -65,7 +66,7 @@ def search(query: str = "", *, tag: str | None = None) -> list[dict[str, Any]]:
     try:
         with _bundle() as bundle:
             entries = _entries(bundle)
-    except (BadZipFile, KeyError, OSError, TypeError, ValueError):
+    except (BadZipFile, KeyError, OSError, TypeError, ValueError, zlib.error):
         raise _broken() from None
     terms = _asked(query)
     if query.strip() and not terms:
@@ -194,7 +195,7 @@ def read(id: str) -> tuple[str, str, dict[str, Any]]:
                                      "discover(ids=['example:gallery/lion']) lists the files beside it.")
             _, _, sources = _sources(bundle, row)
             text = sources[path.partition("/")[2]].decode("utf-8")
-    except (BadZipFile, KeyError, OSError, TypeError, ValueError):
+    except (BadZipFile, KeyError, OSError, TypeError, ValueError, zlib.error):
         raise _broken() from None
     return path, text, row
 
@@ -215,7 +216,7 @@ def copy(id: str, *, out: str | Path) -> Path:
                 raise GreenwareError("BAD_ARGUMENT", f"Unknown example ID {id[:80]!r}.",
                                       "Use greenware examples to list the available IDs.")
             folder, entry, sources = _sources(bundle, match)
-    except (BadZipFile, KeyError, OSError, TypeError, ValueError):
+    except (BadZipFile, KeyError, OSError, TypeError, ValueError, zlib.error):
         raise _broken() from None
 
     try:

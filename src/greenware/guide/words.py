@@ -318,8 +318,8 @@ GAPS: tuple[dict, ...] = (
     {"id": "posed-render",
      "words": ("render open pose", "open pose render", "picture open pose", "view open pose",
                "pose joint values open hinge render"),
-     "answer": "Greenware look-1 pictures use the authored rest pose. To inspect a hinge or slide at a different "
-               "pose, move the joint in the target engine."},
+     "answer": "Pictures use the authored rest pose unless picture is given one: pose={'door': 80} turns a hinge by "
+               "degrees and moves a slide by metres. The review sheet always draws the rest pose."},
     {"id": "soft-forms",
      "words": ("fillet", "chamfer", "selected edges"),
      "alone": ("bevel",),
