@@ -132,6 +132,8 @@ def _check_paths(archive):
 
 
 # Every distribution carries these five files and lists each one as a License-File.
+# Bane is fan art with no license given. The reference says so where a reader of the metadata looks.
+LICENSE_EXPRESSION = "Apache-2.0 AND GPL-3.0-or-later AND MIT AND LicenseRef-Bane-No-License"
 LICENSE_FILES = ("LICENSE", "NOTICE", "LICENSING.md", "CC0-1.0.txt", "GPL-3.0.txt")
 # The standard legal texts are pinned. LICENSE is the Apache 2.0 text with an https
 # link in its appendix. Review a changed text before recording its new digest.
@@ -231,8 +233,8 @@ def _check_license_metadata(raw, label):
     if tuple(int(part) for part in version.split(".")) < (2, 4):
         raise RuntimeError(f"{label}: Metadata-Version {version} cannot carry a License-Expression")
     expression = [str(value) for value in message.get_all("License-Expression", [])]
-    if expression != ["Apache-2.0 AND GPL-3.0-or-later"]:
-        raise RuntimeError(f"{label}: License-Expression must be Apache-2.0 AND GPL-3.0-or-later, got {expression}")
+    if expression != [LICENSE_EXPRESSION]:
+        raise RuntimeError(f"{label}: License-Expression must be {LICENSE_EXPRESSION}, got {expression}")
     if message.get_all("License") or any(str(c).startswith("License ::") for c in message.get_all("Classifier", [])):
         raise RuntimeError(f"{label}: a legacy License field or classifier conflicts with License-Expression")
     entries = [str(value) for value in message.get_all("License-File", [])]
@@ -340,7 +342,7 @@ def verify_notices(path):
             if private_names:
                 raise RuntimeError(f"{label}: private file or folder {private_names} in {inner}")
             _scan_local(f"{label}: {inner}", payload)
-    print(f"{label}: Apache-2.0 AND GPL-3.0-or-later with {len(LICENSE_FILES)} license files; native, Three.js, Earcut and "
+    print(f"{label}: {LICENSE_EXPRESSION} with {len(LICENSE_FILES)} license files; native, Three.js, Earcut and "
           f"meshoptimizer notices verified; {count} files and archive members free of private paths", flush=True)
 
 

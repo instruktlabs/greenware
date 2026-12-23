@@ -238,7 +238,8 @@ def save(bundle: str, generation: str, *, collection: str = DEFAULT, authors: li
 
     Args:
         bundle: the folder returned by build.
-        generation: bundle_generation from the result you reviewed. A changed copy is refused.
+        generation: bundle_generation from the result you reviewed. A changed copy is refused. On the command line,
+            `greenware build --json` and `greenware measure --bundle <folder> --json` print it.
         collection: private collection folder. Defaults to .greenware/collection here.
         authors: additional credited names. Existing credit stays.
         model: model used for the work, if any.

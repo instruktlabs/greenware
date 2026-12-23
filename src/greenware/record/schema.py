@@ -80,13 +80,10 @@ class ShapeRecord(BaseModel):
             if (not isinstance(size, list) or len(size) != 3
                     or not all(isinstance(s, (int, float)) and s > 0 for s in size)):
                 raise ValueError("box needs size: three numbers greater than 0")
-            _only(self.params, "box", {"size"}, {"radius", "steps"})
+            _only(self.params, "box", {"size"}, {"radius"})
             radius = self.params.get("radius", 0.0)
             if not (_number(radius) and 0 <= radius <= min(size) / 2):
                 raise ValueError("box radius must be from 0 to half its shortest side")
-            if "steps" in self.params and not (radius and _int_ge(self.params["steps"], 1)
-                                               and self.params["steps"] <= LIMITS["box_steps"]):
-                raise ValueError(f"box steps must be from 1 to {LIMITS['box_steps']}, on a box with a radius")
         elif self.kind == "cylinder":
             _only(self.params, "cylinder", {"radius", "length", "axis"}, {"sides"})
             _positive(self.params, "cylinder", "radius", "length")
@@ -1544,7 +1541,7 @@ class PartsRecord(BaseModel):
                     raise ValueError(f"levels: {group} uses until={rule.until}, past the last of {levels.count}. "
                                      "Leave until out to keep it to the last level")
         # Every level must draw something and every drop must be reachable.
-        from greenware.levels.rules import level_count, present
+        from greenware.levels.rules import level_count, lost_with_parent, present
 
         count = level_count(self)
         if levels.card is not None:
@@ -1556,6 +1553,10 @@ class PartsRecord(BaseModel):
             raise ValueError("levels: level 0 would draw nothing; keep at least one group at full detail")
         for k in range(1, count):
             if not any(present(self, k)):
+                if lost := lost_with_parent(self, k):
+                    raise ValueError(f"levels: level {k} would draw nothing: {lost[0]} would stay, but it is on {lost[1]}, "
+                                     f"which is not drawn at level {k}. Keep {lost[1]}, or put {lost[0]} on a part that "
+                                     "stays")
                 raise ValueError(f"levels: level {k} would draw nothing, since every group is dropped by then; "
                                  f"keep at least one group to the last level")
         # A cover miss can truncate a valid sequence before a planned drop or

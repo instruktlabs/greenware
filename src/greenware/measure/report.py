@@ -729,6 +729,26 @@ def _fit(identity: dict, levels: list, checked: list, extra: dict, opens: list, 
     return done()
 
 
+def _by_risk(flush: list[dict], record) -> list[dict]:
+    """Name each pair's materials, and put the pairs that can flicker first, largest area first. Two flush faces
+    look the same whichever is drawn when both parts have one opaque material without pictures and neither has
+    colours or values of its own."""
+    def plain(part) -> bool:
+        made = (record.materials or {}).get(part.material)
+        return (made is not None and made.alpha_mode in (None, "OPAQUE") and part.per_vertex is None
+                and not {"colors", "values"} & set(part.shape.params)
+                and all(getattr(made, name) is None for name in ("base_map", "mr_map", "normal_map", "occlusion_map",
+                                                                 "atlas")))
+
+    for row in flush:
+        a, b = (record.parts[i] for i in row["parts"])
+        row["materials"] = [a.material, b.material]
+        row["looks_same"] = a.material == b.material and a.values == b.values and plain(a) and plain(b)
+        if row["looks_same"]:
+            row["advice"] = "both faces have one plain material, so they look the same whichever is drawn"
+    return sorted(flush, key=lambda row: row["looks_same"])
+
+
 def report(bundle, record, gap=None, level=0, detail="summary", frames=False, files=None, known=None, *,
            gaps=None, contacts=False):
     """The measures of every level. The summary, the build report's (at most 32,000 characters), keeps each level's
@@ -913,9 +933,11 @@ def report(bundle, record, gap=None, level=0, detail="summary", frames=False, fi
                 visible = [p for p in bundle.levels[index][1] if p.node not in nodes or p.node == state.node]
                 entry["damage"].append({"name": state.name, "triangles": sum(len(p.indices) for p in visible),
                                         "draw_calls": len(visible)})
-        flush = flush_faces(surfaces, parts, alternatives=record.damage_nodes())
+        flush = _by_risk(flush_faces(surfaces, parts, alternatives=record.damage_nodes()), record)
         if flush:
             entry["flush_faces"] = flush
+            if alike := sum(row["looks_same"] for row in flush):
+                entry["flush_faces_look_same"] = alike
         levels.append(entry)
     if record.unwrap:
         from greenware.measure.uvs import uv_measures

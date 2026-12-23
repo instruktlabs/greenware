@@ -89,8 +89,6 @@ def _estimate(shape):
     if kind == "mesh":
         return p["indices"]["shape"][0]
     if kind == "box":
-        if steps := p.get("steps"):
-            return 12 + 24 * steps + 8 * steps ** 2
         if p.get("radius"):
             return 12 * (2 * max(4, (sides_for(p["radius"]) + 7) // 8) + 1) ** 2
         return 12

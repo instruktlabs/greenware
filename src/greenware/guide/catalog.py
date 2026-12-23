@@ -122,15 +122,13 @@ def _kind_entries() -> list[dict[str, Any]]:
                         "shorthand belongs to Asset.part.",
                 "radius": "Rounds every edge and corner, with the given radius in metres. From 0 to half "
                            "the shortest side. The outside dimensions stay the same.",
-                "steps": "Flat strips across each rounded edge. 1 is a chamfer of 44 triangles that still shades "
-                         "softly, 2 is 92 and 3 is 156. Left out, they follow the radius, in 972 triangles or more. "
-                         "Give steps to small or repeated boxes.",
+                "triangles": "A radius makes 972 triangles or more. For small or repeated boxes, "
+                             "bevel(box(x, y, z), 0.01, segments=1) cuts the edges back in 44 (see kind:bevel).",
                 "topology": "closed manifold; 12 triangles and sharp face normals when radius is 0",
                 "uv0": "0..1 per face; V runs up (+Z) on sides and +Y on top/bottom, so an upright picture needs "
                        "image[::-1] (see api:material)",
             },
-            limits=f"x, y and z above 0; radius from 0 to half the shortest side; steps from 1 to {LIMITS['box_steps']}, "
-                   "with a radius",
+            limits="x, y and z above 0; radius from 0 to half the shortest side",
             example="box(0.6, 0.4, 0.3, radius=0.05, at=(0, 0, 0.15))",
         ),
         _entry(
@@ -1100,7 +1098,7 @@ def _api_entries() -> list[dict[str, Any]]:
                        'For a multipart group use the specific part ID, even when only one member is present at that '
                        'level. For example, MCP JSON {"gap": ["0", "2"]} or CLI --gap 0 2. IDs start at '
                        'zero in the program\'s part order; the bundle\'s <asset>.parts.json lists their groups.',
-                "flush_faces": "reports coplanar co-oriented overlapping faces across distinct parts (z-fighting risk); omitted when clean",
+                "flush_faces": "reports coplanar co-oriented overlapping faces across distinct parts (z-fighting risk), with their materials. looks_same marks a pair of one plain material, which cannot be seen to flicker; those come last. Omitted when clean",
                 "contacts": "contacts=True or --contacts finds sets of parts touching within 0.01 mm at rest, "
                             "including parts with no on= link. Each part counts once. Inspect separate sets in clay. "
                             "Use detail full for every ID and group. Query gap or gaps separately.",
@@ -1938,7 +1936,8 @@ def _operation_extras() -> dict[str, dict[str, str]]:
             "aliases": ("rojo", "studio"),
         },
         "api:save": {
-            "limits": "requires the exact bundle generation you reviewed",
+            "limits": "requires the exact bundle generation you reviewed: bundle_generation in the result, which "
+                      "`greenware build --json` and `greenware measure --bundle <folder> --json` print",
             "example": "saved = save(bundle=result.bundle, generation=result.bundle_generation)",
         },
         "api:fetch": {

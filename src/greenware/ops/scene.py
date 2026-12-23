@@ -738,6 +738,9 @@ def build_scene(ran: Ran, out: str, *, merge: str, trust: bool, times: dict | No
     warnings = [missed_target(row, side) for row in checked if not row["passed"]]
     from greenware.ops.picture import preview_warnings
     warnings += preview_warnings(folder, generation)
+    from greenware.ops.build import helper_warnings
+    warnings += helper_warnings(ran.outside)
+    warnings += [f"{one.record.asset}: {w}" for one in run.assets for w in helper_warnings(one.ran.outside)]
     if not run.received:
         warnings += trusted.remember(record.source)  # only the scene was built here
     if ran.execution is not None:

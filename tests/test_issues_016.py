@@ -44,43 +44,16 @@ def test_an_error_crosses_a_process_pool_whole(kind):
     assert getattr(again, "__notes__", []) == getattr(here.value, "__notes__", [])
 
 
-@pytest.mark.parametrize("steps", (1, 2, 3, 5, 8, 16))
-@pytest.mark.parametrize("size,radius", (((1, 1, 1), .02), ((.6, .4, .05), .025), ((.2, .2, .2), .1)))
-def test_box_steps_say_how_finely_the_edges_are_rounded(size, radius, steps):
-    """Public issue 41."""
-    mesh = draw(box(*size, radius=radius, steps=steps))
-    p, tris = np.asarray(mesh.positions, float), np.asarray(mesh.indices).reshape(-1, 3)
-    if size == (1, 1, 1):
-        assert len(tris) == 12 + 24 * steps + 8 * steps ** 2
-    assert np.allclose(p.max(0), np.array(size) / 2, atol=1e-6) and np.allclose(p.min(0), -np.array(size) / 2, atol=1e-6)
-    # Closed, facing out: every edge is shared by two triangles that run it in opposite directions.
-    _, where = np.unique(p.round(6), axis=0, return_inverse=True)
-    t = where.reshape(-1)[tris]
-    edges = np.concatenate([t[:, [0, 1]], t[:, [1, 2]], t[:, [2, 0]]])
-    assert len(np.unique(edges, axis=0)) == len(edges)
-    assert {tuple(e) for e in edges} == {tuple(e[::-1]) for e in edges}
-    a, b, c = p[tris].swapaxes(0, 1)
-    assert np.einsum("ij,ij->i", a, np.cross(b, c)).sum() / 6 > 0
-    assert (np.linalg.norm(np.cross(b - a, c - a), axis=1) > 0).all()
-    normals = np.asarray(mesh.normals, float)
-    assert np.allclose(np.linalg.norm(normals, axis=1), 1, atol=1e-5)
-    core = np.array(size) / 2 - radius
-    assert np.allclose(np.linalg.norm(p - p.clip(-core, core), axis=1), radius, atol=1e-6)
-    uv = np.asarray(mesh.uv0, float)
-    assert uv.min() >= 0 and uv.max() <= 1
+def test_the_guide_points_a_small_rounded_box_to_the_cheap_bevel():
+    """Public issue 41. bevel already cuts a box's edges back in 44 triangles, where a radius takes 972."""
+    from greenware import bevel
 
+    def count(shape):
+        return len(np.asarray(draw(shape).indices).reshape(-1, 3))
 
-def test_box_steps_leave_the_plain_rounded_box_alone_and_coarsen_far_away():
-    assert len(np.asarray(draw(box(1, 1, 1, radius=.02)).indices).reshape(-1, 3)) == 972
-    counts = [len(np.asarray(draw(box(1, 1, 1, radius=.1, steps=8), level=k).indices).reshape(-1, 3)) for k in range(4)]
-    assert counts == sorted(counts, reverse=True) and len(set(counts)) == 4
-
-
-@pytest.mark.parametrize("given", ({"steps": 1}, {"radius": .02, "steps": 0}, {"radius": .02, "steps": 17},
-                                   {"radius": .02, "steps": 1.5}, {"radius": .02, "steps": True}))
-def test_box_steps_refuse_what_they_cannot_mean(given):
-    with pytest.raises(ValueError, match="box steps"):
-        box(1, 1, 1, **given)
+    assert count(bevel(box(1, 1, 1), .02, segments=1)) == 44 and count(box(1, 1, 1, radius=.02)) == 972
+    entry = gw.discover(ids=["kind:box"]).model_dump(mode="json")["entries"][0]
+    assert "segments=1" in str(entry)
 
 
 def _record(build):
@@ -277,3 +250,71 @@ def test_piped_errors_keep_their_escapes():
             "print(sys.stderr.errors, file=sys.stdout)")
     ran = subprocess.run([sys.executable, "-c", code], capture_output=True, encoding="utf-8")
     assert ran.stdout.strip().splitlines()[-1] == "backslashreplace", ran.stderr
+
+
+CROSS = """from greenware import Asset, box
+
+
+def build(p):
+    a = Asset("rail")
+    a.material("wood", base_color="#8A6B4A"{look})
+    a.material("trim", base_color="#C03020")
+    a.part(box(1, .1, .1), group="rail", material="wood", at=(0, 0, .5))
+    a.part(box(.1, .1, 1), group="post", material="{post}", at=(0, 0, .5))
+    return a
+"""
+
+
+@pytest.mark.parametrize("post,look,harmless", (("wood", "", True), ("trim", "", False),
+                                                ("wood", ', alpha_mode="BLEND"', False)))
+def test_flush_faces_of_one_plain_material_are_told_apart(tmp_path, post, look, harmless):
+    """Public issue 46. The harmless pairs hid the ones that flicker."""
+    program = tmp_path / "rail.gw.py"
+    program.write_text(CROSS.replace("{post}", post).replace("{look}", look), encoding="utf-8")
+    made = gw.build(program=str(program), out=str(tmp_path / "out"), pictures=False)
+    level = gw.measure(bundle=made.bundle, detail="full").levels[0]
+    row = level["flush_faces"][0]
+    assert row["materials"] == ["wood", post] and row["looks_same"] is harmless
+    line = next(text for text in made.text().splitlines() if text.startswith("overlaps"))
+    assert ("may flicker" in line) is not harmless and ("look the same" in line) is harmless
+    assert harmless or f"wood on {post}" in line
+
+
+def test_a_helper_from_outside_the_folder_is_named(tmp_path):
+    """Public issue 45. It built with no word, and the recipe did not hold the helper."""
+    street = tmp_path / "street"
+    street.mkdir()
+    (tmp_path / "kit.py").write_text('RED = "#C03020"\n', encoding="utf-8")
+    text = ("import sys\nfrom pathlib import Path\nsys.path.insert(0, str(Path(__file__).resolve().parents[1]))\n"
+            "from greenware import Asset, box\nfrom kit import RED\n\n\ndef build(p):\n    a = Asset('lamp')\n"
+            "    a.material('red', base_color=RED)\n    a.part(box(.1, .1, 1), group='post', material='red')\n"
+            "    return a\n")
+    (street / "lamp.gw.py").write_text(text, encoding="utf-8")
+    made = gw.build(program=str(street / "lamp.gw.py"), out=str(tmp_path / "out"), pictures=False)
+    assert [w for w in made.warnings if w.startswith("kit: imported from outside")]
+    (street / "kit.py").write_text('RED = "#C03020"\n', encoding="utf-8")
+    (street / "lamp.gw.py").write_text(text.split("sys.path")[0] + text.split("parents[1]))\n")[1], encoding="utf-8")
+    beside = gw.build(program=str(street / "lamp.gw.py"), out=str(tmp_path / "out"), pictures=False)
+    assert not [w for w in beside.warnings if "outside the program" in w]
+
+
+@pytest.mark.parametrize("rules, said", [
+    ('hook=drop(1), board="keep"', "board would stay, but it is on hook, which is not drawn at level 1"),
+    ("hook=drop(1), board=drop(1)", "every group is dropped by then"),
+])
+def test_an_empty_level_names_the_parent_that_took_the_kept_group(tmp_path, rules, said):
+    """Issue 49: a kept group that hangs from a dropped one was reported as dropped itself."""
+    path = tmp_path / "sign.gw.py"
+    path.write_text("from greenware import Asset, box, cylinder, drop\n\n\ndef build(p):\n    a = Asset('sign')\n"
+                    "    hook = a.part(cylinder(.01, .05), group='hook', material='metal')\n"
+                    "    a.part(box(.4, .02, .3, at=(0, 0, -.2)), group='board', material='wood', on=hook)\n"
+                    f"    a.levels(2, {rules})\n    return a\n", encoding="utf-8")
+    with pytest.raises(GreenwareError) as e:
+        gw.build(program=str(path), out=str(tmp_path / "out"), pictures=False)
+    assert said in e.value.message
+
+
+def test_save_says_where_the_command_line_shows_the_generation():
+    """Issue 50: the text report has no generation, and nothing said where to read it."""
+    entry = gw.discover(ids=["api:save"]).model_dump_json()
+    assert "build --json" in entry and "measure --bundle" in entry

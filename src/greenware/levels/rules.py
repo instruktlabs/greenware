@@ -100,6 +100,23 @@ def present(record: PartsRecord, level: int) -> list[bool]:
     return keep
 
 
+def lost_with_parent(record: PartsRecord, level: int) -> tuple[str, str] | None:
+    """The first group its own rule would draw at this level but that hangs from one left out: both their names."""
+    def out(part) -> bool:
+        r = rule(record, part.group)
+        if isinstance(r, int):
+            return level >= r
+        return isinstance(r, ShowFromRecord) and not (level >= r.show_from and (r.until is None or level < r.until))
+
+    for part in record.parts:
+        above = part
+        while not out(part) and above.on is not None:
+            above = record.parts[above.on]
+            if out(above):
+                return part.group, above.group
+    return None
+
+
 def _fold_depth(record: PartsRecord, group: str) -> int:
     """How many folds lead from a group to one that does not fold (the record refuses loops)."""
     depth = 0

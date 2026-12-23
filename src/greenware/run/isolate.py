@@ -239,7 +239,7 @@ def decode(data, known):
         _check_metadata(raw, known)
         blob = data[_HEADER.size + size:]
         record = {k: v for k, v in raw.items() if k not in ("_declared", "_functions_s", "_modules",
-                                                             "_external", "_observed")}
+                                                             "_external", "_observed", "_outside")}
         if raw["greenware"] == "scene-plan-1":
             from greenware.record.scene import ScenePlan
             if blob:

@@ -42,7 +42,7 @@ def _run(path: Path, params_file: str, out: str, observed: dict[str, str], previ
         made = module.build(SimpleNamespace(**params))
         from greenware.author.asset import Asset
         from greenware.author.scene import Scene
-        from greenware.run.recipe import imported_inputs
+        from greenware.run.recipe import imported_inputs, outside_modules
 
         later = None
         if isinstance(made, Scene):  # its assets' programs are the parent's to run, each in a process of its own
@@ -82,6 +82,8 @@ def _run(path: Path, params_file: str, out: str, observed: dict[str, str], previ
             more, outside = imported_inputs(path, later)
             record["_modules"] = sorted({*modules, *more})
             record["_external"] = sorted({*external, *outside})
+        if outside := outside_modules(record["_external"]):
+            record["_outside"] = outside
         record["_observed"] = observed
         if declared is not None:
             record["_declared"] = declared

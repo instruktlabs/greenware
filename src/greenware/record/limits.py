@@ -40,7 +40,6 @@ LIMITS = {
     "scene_placements": 10_000,
     "round_end_least_m": 0.0001,  # a sweep's shortest rounded end, as a bevel's least width (M2-05, a proposal)
     "bevel_segments": 3,  # strips across a bevel (M2-03)
-    "box_steps": 16,  # strips across a rounded box edge (a proposal)
     "bevel_least_m": 0.0001,  # the narrowest bevel: ten of a 32-bit float's steps, 100 m from the middle (a proposal)
     "bevel_edges": 20_000,  # edges one bevel may cut: some seconds' work (a proposal)
 }
@@ -63,7 +62,6 @@ AUTHOR_LIMITS = {
     "boolean_shapes": ("shapes", "shapes in one part's cut, join and intersect, nested ones counted"),
     "boolean_depth": ("nested", "cut, join and intersect inside one another"),
     "bevel_segments": ("strips", "strips across one bevel"),
-    "box_steps": ("strips", "strips across a box's rounded edge, box(..., radius=, steps=)"),
     "bevel_least_m": ("m", "the narrowest bevel"),
     "bevel_edges": ("edges", "edges one bevel may cut"),
     "bones": ("bones", "bones in one skeleton"),

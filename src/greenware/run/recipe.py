@@ -75,6 +75,26 @@ def imported_inputs(program: Path, previously_loaded: set[str]) -> tuple[list[st
     return sorted(sources), sorted(external)
 
 
+def outside_modules(names) -> list[str]:
+    """Which of these top-level modules came from files outside every Python installation: an author's own helpers,
+    reached through sys.path. A package may load compiled pieces under names no distribution lists (SciPy does),
+    and those are not an author's."""
+    import site
+    import sysconfig
+
+    installed = {Path(p).resolve() for p in (sys.prefix, sys.base_prefix, *sysconfig.get_paths().values(),
+                                             *site.getsitepackages(), site.getusersitepackages()) if p}
+    found = set()
+    for name, module in sys.modules.copy().items():
+        top = name.partition(".")[0]
+        origin = vars(module).get("__file__") if top in names and module is not None else None
+        if isinstance(origin, str) and origin and not origin.startswith("<"):
+            path = Path(origin).resolve()
+            if not any(path.is_relative_to(place) for place in installed):
+                found.add(top)
+    return sorted(found)
+
+
 def _error(message: str) -> GreenwareError:
     return GreenwareError("BAD_RECIPE", message, "check the script metadata and relative input files")
 

@@ -64,11 +64,8 @@ class Shape:
         return rec
 
 
-def box(x: float, y: float, z: float, *, radius: float = 0.0, steps: int | None = None, at: Any = None,
-        turn: Any = None) -> Shape:
-    """A centred box of overall size x by y by z metres, with an optional radius on all its edges and corners.
-    `steps` counts the flat strips across each rounded edge, 1 for a plain chamfer. Left out, they follow the
-    radius, in about a thousand triangles or more."""
+def box(x: float, y: float, z: float, *, radius: float = 0.0, at: Any = None, turn: Any = None) -> Shape:
+    """A centred box of overall size x by y by z metres, with an optional radius on all its edges and corners."""
     for name, v in (("x", x), ("y", y), ("z", z)):
         if not float(v) > 0:
             raise ValueError(f"box {name} must be greater than 0")
@@ -79,13 +76,6 @@ def box(x: float, y: float, z: float, *, radius: float = 0.0, steps: int | None 
     params = {"size": size}
     if radius:
         params["radius"] = float(radius)
-    if steps is not None:
-        if not radius:
-            raise ValueError("box steps count the strips across a rounded edge: give a radius too")
-        if (isinstance(steps, (bool, np.bool_)) or not isinstance(steps, (int, np.integer))
-                or not 1 <= steps <= LIMITS["box_steps"]):
-            raise ValueError(f"box steps must be a whole number from 1 to {LIMITS['box_steps']}")
-        params["steps"] = int(steps)
     return Shape("box", params, _vec(at), _vec(turn))
 
 

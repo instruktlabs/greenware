@@ -40,7 +40,7 @@ For CLI objects or lists use a local UTF-8 JSON file, e.g. `--replacements '@cha
 
 Work in this order. Add far levels with `asset.levels()`. Then use fewer materials, for example one material
 with vertex colours for plain-coloured parts. Then cut triangles, starting with small rounded parts
-(`box(..., radius=.01, steps=1)`). Report draw calls and triangles for all the copies together.
+(`bevel(box(...), .01, segments=1)`). Report draw calls and triangles for all the copies together.
 
 ## What is available
 

@@ -190,7 +190,7 @@ class MeasureResult(BaseModel):
                     continue
                 lines.append(
                     f"  flush faces: parts {ff['parts']} ({ff['groups'][0]}/{ff['groups'][1]}), "
-                    f"area {ff['area_m2']:.6g} m², normal {ff['normal']} — {ff['advice']}"
+                    f"{ff['materials'][0]} on {ff['materials'][1]}, area {ff['area_m2']:.6g} m², normal {ff['normal']} — {ff['advice']}"
                 )
             if flush_left:
                 lines.append(f"  and {flush_left} more flush-face pair{'s' if flush_left != 1 else ''}: ask with "

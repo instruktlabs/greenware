@@ -167,8 +167,9 @@ function offer(row:Entry) {
   pick('#waiting').textContent=waitingNote
   const code='<a href="https://github.com/instruktlabs/greenware/blob/main/LICENSING.md" target="_blank" rel="noopener">'
   pick('#terms').innerHTML=row.tags.includes('fan-art')?'No license is claimed or given for this model or its program.'
-    : polished.includes(folder)?`The model is ${code}CC0-1.0</a>, free to use without credit. The program is Apache-2.0.`
-    : `The program is ${code}Apache-2.0</a>.`
+    // The emblem is Greenware's own logo, which stays a brand mark.
+    : folder==='mark'?`The emblem is a Greenware brand mark and is not CC0. The program is ${code}Apache-2.0</a>.`
+    : `The model is ${code}CC0-1.0</a>, free to use without credit. The program is Apache-2.0.`
 }
 pick('#copy').onclick=()=>{if(current) void copy(copyCommand(current.id))}
 pick('#reset').onclick=()=>view?.reset()

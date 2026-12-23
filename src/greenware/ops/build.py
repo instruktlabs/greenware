@@ -1,7 +1,7 @@
 """`build`: run a program, draw, merge, and write the bundle."""
 from __future__ import annotations
 
-from dataclasses import dataclass, replace
+from dataclasses import dataclass, field, replace
 from pathlib import Path
 from typing import Literal
 
@@ -126,11 +126,26 @@ class BuildResult(PictureResult):
             lines.append(f"{'cover':<10} " + " | ".join(cover) + " against level 0")
         lines.append(f"{'gaps':<10} " + ("on= joins only, largest " + " | ".join(gaps)
                                         if gaps else "no on= joins, use measure --gap for a specific pair"))
-        risks = [(lv["level"], len(lv.get("flush_faces", [])) + lv.get("flush_faces_not_shown", 0))
-                 for lv in self.measures.levels]
-        if any(count for _, count in risks):
-            listing = " | ".join(f"level {level} ({count} pairs)" for level, count in risks if count)
-            lines.append(f"{'overlaps':<10} {listing}. Faces may flicker. See flush_faces in measure --detail full.")
+        alike = [(lv["level"], lv.get("flush_faces_look_same", 0)) for lv in self.measures.levels]
+        risks = [(lv["level"], len(lv.get("flush_faces", [])) + lv.get("flush_faces_not_shown", 0) - same, lv)
+                 for lv, (_, same) in zip(self.measures.levels, alike)]
+
+        def pairs(rows) -> str:
+            return " | ".join(f"level {level} ({count} pair{'s' if count != 1 else ''})" for level, count in rows if count)
+
+        same = (f"{pairs(alike)} of one plain material look the same whichever is drawn." if any(n for _, n in alike)
+                else "")
+        if any(count for _, count, _ in risks):
+            worst = next((lv["flush_faces"][0] for _, count, lv in risks if count and lv.get("flush_faces")), None)
+            named = ""
+            if worst:
+                size = "area not measured" if worst["area_m2"] is None else f"{worst['area_m2']:.4g} m²"
+                named = (f" Largest: {size} at parts {worst['parts']}, {worst['materials'][0]} on "
+                         f"{worst['materials'][1]}.")
+            lines.append(f"{'overlaps':<10} {pairs([row[:2] for row in risks])}. Faces may flicker.{named} See "
+                         f"flush_faces in measure --detail full.{' Also ' + same if same else ''}")
+        elif same:
+            lines.append(f"{'overlaps':<10} {same}")
         ranges = self.measures.levels[0]["values"]
         lines.append(f"{'values':<10} " + "   ".join(f"{n} {lo:.4g} to {hi:.4g}" for n, (lo, hi) in ranges.items()))
         lines.append(f"{'sheets':<10} {self.device['name']} ({self.device['backend']})" if self.pictures
@@ -193,6 +208,7 @@ class Ran:
     parameters: dict | None = None  # what its declared PARAMS allow, and its families (MS-16); None if none declared
     execution: object | None = None  # reviewed snapshot, also inherited by scenes' asset programs
     runtime: dict | None = None  # determined by the host, never read from a parts record
+    outside: list = field(default_factory=list)  # the author's modules that `recipe` could not hold
 
     @property
     def is_scene(self) -> bool:
@@ -209,9 +225,12 @@ class Ran:
 
             libigl(transfer="transfer" in rules)
             used = ("libigl", "scipy") if "transfer" in rules else ("libigl",)
-        return capture_recipe(self.path, self.text, self.raw["params"], self.raw.pop("_modules"),
+        outside = self.raw.pop("_outside", [])
+        made = capture_recipe(self.path, self.text, self.raw["params"], self.raw.pop("_modules"),
                               self.raw.pop("_external"), self.raw.pop("_observed"), self.script, self.declared,
                               merge=merge, used=used, unwrapped=bool(self.raw.get("unwrap")), runtime=self.runtime)
+        self.outside.extend(name for name in outside if name in made[0]["unresolved_modules"])
+        return made
 
 
 @dataclass(frozen=True)
@@ -664,6 +683,7 @@ def build(program: str, params: dict | None = None, out: str = "out", text: str 
     program_text = made[entry].decode("utf-8")
     if ran.execution is None or not ran.execution.isolated:
         revisions.store(resolve(program), program_text, recipe, inputs, history=ledger)
+    notes += helper_warnings(ran.outside)
     if ran.execution is None:
         notes += trusted.remember(recipe["source"])
     history_name, files, files_left = report_files(record.asset, write_bundle(bundle, out_dir), measures._whole)
@@ -945,6 +965,16 @@ def _round_radius(shape) -> float | None:
     if kind == "revolve" and not params.get("sides"):
         return float(max(p[0] for p in params["profile"]))
     return None
+
+
+def helper_warnings(names: list[str]) -> list[str]:
+    """Name the author's modules that were imported from outside the program's folder."""
+    if not names:
+        return []
+    one = len(names) == 1
+    return [f"{', '.join(names)}: imported from outside the program's folder, so {'it is' if one else 'they are'} not "
+            f"in the recipe or the bundle, and a change to {'it' if one else 'them'} goes unnoticed. Keep "
+            f"{'a copy' if one else 'copies'} beside the program"]
 
 
 def round_warnings(record) -> list[str]:

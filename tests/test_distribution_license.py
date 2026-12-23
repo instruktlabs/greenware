@@ -88,7 +88,8 @@ def retag_native(plain: Path, target: Path) -> Path:
     del message["License-File"]
     for entry in reversed(entries):
         message["License-File"] = entry
-    files[info.metadata] = message.as_bytes()
+    # maturin writes each field on one line, however long. The default here folds a line past 78 characters.
+    files[info.metadata] = message.as_bytes(policy=policy.compat32.clone(max_line_length=None))
     wheel = info.metadata.replace("METADATA", "WHEEL")
     files[wheel] = files[wheel].replace(b"Tag: py3-none-any", b"Tag: cp311-abi3-win_amd64")
     files["greenware/_native_core.pyd"] = b"MZ stand-in for the compiled module"
@@ -116,11 +117,11 @@ KINDS = ["sdist", "portable", "native"]
 def test_each_distribution_carries_the_apache_metadata_and_every_notice(artifacts, kind, capsys):
     path = artifacts[kind]
     check_native.verify_notices(path)
-    assert "Apache-2.0 AND GPL-3.0-or-later with 5 license files" in capsys.readouterr().out
+    assert f"{check_native.LICENSE_EXPRESSION} with 5 license files" in capsys.readouterr().out
     _, files = read(path)
     info = layout(path, files)
     message = BytesParser(policy=policy.default).parsebytes(files[info.metadata])
-    assert message["License-Expression"] == "Apache-2.0 AND GPL-3.0-or-later"
+    assert message["License-Expression"] == "Apache-2.0 AND GPL-3.0-or-later AND MIT AND LicenseRef-Bane-No-License"
     assert sorted(message.get_all("License-File")) == sorted(check_native.LICENSE_FILES)
     for name in check_native.LICENSE_FILES:
         assert files[info.licenses + name] == (ROOT / name).read_bytes()
@@ -203,6 +204,7 @@ def _add_root(name):
     return lambda files, at: {name: b"private"}
 
 
+LABEL = f"License-Expression: {check_native.LICENSE_EXPRESSION}".encode()
 NEGATIVE = {
     "Blender license is missing": (_in_resources(lambda inner: inner.pop(
         "importers/greenware-blender/greenware_blender/COPYING")), "Blender COPYING"),
@@ -210,9 +212,9 @@ NEGATIVE = {
         {"importers/greenware-blender/greenware_blender/__init__.py": b""})), "Blender __init__"),
     "helper license is missing": (_in_resources(lambda inner: inner.pop("LICENSE")), "helper LICENSE"),
     "helper notice is altered": (_in_resources(lambda inner: inner.update({"NOTICE": b"changed"})), "helper NOTICE"),
-    "expression is missing the add-on": (_replace(("metadata", ""), b"License-Expression: Apache-2.0 AND GPL-3.0-or-later",
+    "expression is missing the add-on": (_replace(("metadata", ""), LABEL,
         b"License-Expression: Apache-2.0"), "License-Expression"),
-    "expression is unrelated": (_replace(("metadata", ""), b"License-Expression: Apache-2.0 AND GPL-3.0-or-later",
+    "expression is unrelated": (_replace(("metadata", ""), LABEL,
                                               b"License-Expression: MIT"), "License-Expression"),
     "a License-File entry is missing": (_replace(("metadata", ""), b"License-File: NOTICE\n", b""), "License-File"),
     "an unlisted License-File entry": (_replace(("metadata", ""), b"License-File: NOTICE\n",
