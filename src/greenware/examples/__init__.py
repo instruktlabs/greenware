@@ -103,7 +103,9 @@ def closest(query: str, *, tag: str | None = None, limit: int = 5) -> tuple[list
         if found and len(found) == len(held):
             best.append((row, found))
     # Different examples can hold different words. Keep those that agree with the first, so the note is true of all.
-    rows = [row for row, found in best if found == held]
+    # A description that holds the words too says the example is about them, not only near them.
+    rows = sorted((row for row, found in best if found == held),
+                  key=lambda row: -len(held & _words(row["title"] + " " + row["description"])))
     return rows[:limit], [w for w in words if (s := _words(w)) & terms and not s & held]
 
 

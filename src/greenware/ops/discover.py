@@ -228,7 +228,8 @@ def _discover(query, ids, kind, tag, capabilities, limit) -> DiscoverResult:
             from greenware.examples import find
             from greenware.guide.catalog import example_row
 
-            found, advice = find(query or "", tag=tag)
+            # Guesses stay few unless a longer list was asked for. The default limit suits the exact contracts.
+            found, advice = find(query or "", tag=tag, limit=5 if limit == 12 else limit)
             matches = [example_row(r) for r in found[:limit]]
             if not matches:
                 advice = "No matching examples. Try a broader query or list all with greenware examples."
