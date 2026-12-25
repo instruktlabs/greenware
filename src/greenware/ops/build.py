@@ -291,10 +291,11 @@ def run_checked(program: str, params: dict | None, text: str | None, *, trust: b
         packages = locked(script, declared.get(path.name + ".lock"))
         if packages is None:
             require_declared_packages(script)
-            raw = run_program(path, params or {}, helper_dirs=helper_dirs)
+            raw = run_program(path, params or {}, helper_dirs=helper_dirs) if helper_dirs else run_program(path, params or {})
         else:
             runtime = {"mode": "native-locked", "packages": versions(packages)}
-            raw = run_program(path, params or {}, packages=packages, helper_dirs=helper_dirs)
+            raw = (run_program(path, params or {}, packages=packages, helper_dirs=helper_dirs)
+                   if helper_dirs else run_program(path, params or {}, packages=packages))
     binary = raw.pop("_binary", b"")
     functions_s = raw.pop("_functions_s", None)
     parameters = raw.pop("_declared", None)
@@ -614,44 +615,6 @@ def _lost_parent_warnings(record, level_count: int) -> list[str]:
     return notes
 
 
-def _upright_frame_warnings(record) -> list[str]:
-    """Warn when a loft(path=...) or sweep(...) without explicit up= starts leaning near the 2.56-degree upright flip."""
-    import math
-    import numpy as np
-
-    near_upright = math.cos(math.radians(20.0))
-    notes: list[str] = []
-    seen_groups: set[str] = set()
-
-    def visit(shape, group: str) -> None:
-        if shape.kind in ("loft", "sweep") and "path" in shape.params and "up" not in shape.params:
-            path = np.asarray(shape.params["path"], dtype=np.float64)
-            closed = bool(shape.params.get("closed", False))
-            if len(path) >= 2:
-                steps = (np.roll(path, -1, axis=0) - path) if closed else np.diff(path, axis=0)
-                lengths = np.linalg.norm(steps, axis=1)
-                if lengths.min() > 1e-12:
-                    unit = steps / lengths[:, None]
-                    t0 = unit[0] + unit[-1] if closed else unit[0]
-                    t0_len = float(np.linalg.norm(t0))
-                    if t0_len > 1e-12:
-                        az = abs(float(t0[2]) / t0_len)
-                        if near_upright <= az < 1.0 - 1e-6 and group not in seen_groups:
-                            seen_groups.add(group)
-                            rule = "+Y (upright rule)" if az >= 0.999 else "+Z (non-upright rule)"
-                            deg = math.degrees(math.acos(min(1.0, az)))
-                            notes.append(
-                                f"{shape.kind} in {group} starts {deg:.1f} degrees from vertical and placed its "
-                                f"outline's y toward {rule}; pass up=(0, 1, 0) or up=(0, 0, 1) to fix its orientation"
-                            )
-        for child in shape.operands or ():
-            visit(child, group)
-
-    for p in record.parts:
-        visit(p.shape, p.group)
-    return notes
-
-
 @operation("build", pictures=True)
 def build(program: str, params: dict | None = None, out: str = "out", text: str | None = None,
           merge: Literal["material", "group"] = "material", trust: bool = False,
@@ -734,7 +697,6 @@ def build(program: str, params: dict | None = None, out: str = "out", text: str 
     notes = build_warnings(measures, shown_warnings, warnings_left)
     notes += _reduction_notes(levels)
     notes += _lost_parent_warnings(record, len(levels))
-    notes += _upright_frame_warnings(record)
     notes += far_level_notes(record, [lv.sizes for lv in levels], side, max(
         hi - lo for lo, hi in zip(measures.levels[0]["bounds_m"]["min"], measures.levels[0]["bounds_m"]["max"])))
     family = family_warnings(ran.parameters)

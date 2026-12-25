@@ -730,7 +730,7 @@ class LevelsRecord(BaseModel):
     model_config = ConfigDict(extra="forbid")
     count: int = Field(ge=2, le=6)
     card: int | None = Field(default=None, ge=32, le=1024, strict=True)
-    shared_images: bool = False
+    shared_images: bool | None = None
     rules: dict[str, Literal["keep", "thin"] | DropRecord | ShowFromRecord | BlockRecord | FoldRecord | SimplifyRecord] = Field(
         default_factory=dict)
     calibrated: CalibratedRecord | None = None  # written only by a build whose program sets a cover target
@@ -1356,8 +1356,8 @@ class PartsRecord(BaseModel):
             for p in self.parts:
                 if p.group in show_groups and not (p.shape.kind == "mesh" and "weight_bones" in p.shape.params):
                     raise ValueError(
-                        f"levels: part {p.id} ({p.group}) uses show_from on bones without authored weights. "
-                        "Give its mesh(..., weights=...), or keep it from level zero."
+                        f"levels: part {p.id} ({p.group}) uses show_from and has no full-detail surface to copy bone "
+                        "weights from. Give its mesh(..., weights=...), or keep it from level zero."
                     )
         if any(p.moves is not None for p in self.parts):
             raise ValueError(f"moves: moving parts in an asset with bones are {later}")

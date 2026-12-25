@@ -39,6 +39,7 @@ SHAPES = {
     "rounded box": "box(0.4, 0.3, 0.2, radius=0.03)",
     "cylinder": "cylinder(0.1, 0.5, axis='+x')",
     "loft": "loft([(0.3, 0.2), (0.2, 0.1)], length=0.4)",
+    "panel": "panel((0.3, 0.2))",
     "sphere": "sphere(0.2)",
     "ellipsoid": "ellipsoid(0.3, 0.2, 0.1)",
     "capsule": "capsule(0.1, 0.5)",

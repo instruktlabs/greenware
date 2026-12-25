@@ -325,7 +325,7 @@ def reduce_with_reasons(jobs, level):
     base_jobs = {i: _job(mesh, rule, level) for i, (mesh, rule) in enumerate(jobs)}
     pending = dict(base_jobs)
     results = [None] * len(jobs)
-    failed_indices: list[int] = []
+    facing_fallback: set[int] = set()
     for attempt in range(3):
         if not pending:
             break
@@ -344,19 +344,24 @@ def reduce_with_reasons(jobs, level):
                     if reason == "topology" and not np.isin(rows, original).any():
                         reason = "missing"
                     results[i] = mesh, 0., f"The {len(indices)}-triangle candidate {_REASONS[reason]}."
-                    # An entirely inverted candidate has no valid region to salvage.
-                    if reason == "facing" and len(rows) < original.size and attempt < 2 and _protect(source, rows):
-                        patch = _open_patch(source, job)
-                        if patch is not None:
-                            retry[i] = patch
+                    if reason == "facing" and len(rows) < original.size:
+                        facing_fallback.add(i)
+                        if attempt < 2 and _protect(source, rows):
+                            patch = _open_patch(source, job)
+                            if patch is not None:
+                                retry[i] = patch
+                    else:
+                        facing_fallback.discard(i)
                     continue
+            facing_fallback.discard(i)
             results[i] = _gather(mesh, ids, indices), error, None
         pending = retry
 
-    # Issue #51: when a single requested fraction still fails orientation/topology checks,
+    # Issue #51: when a partial face-orientation fault still fails after local pinning,
     # probe neighboring keep fractions in one batched meshoptimizer call before giving up.
     fallback_batch: list[tuple[int, float, dict]] = []
-    for i, res in enumerate(results):
+    for i in sorted(facing_fallback):
+        res = results[i]
         if res is not None and res[2] is not None and res[0].triangles == sources[i].mesh.triangles:
             mesh = sources[i].mesh
             base = base_jobs[i]
@@ -367,22 +372,23 @@ def reduce_with_reasons(jobs, level):
                 fallback_batch.append((i, frac, {**base, "target": target}))
     if fallback_batch:
         replies = invoke([job for _, _, job in fallback_batch])
-        solved: set[int] = set()
-        for (i, frac, _), reply in zip(fallback_batch, replies, strict=True):
-            if i in solved:
-                continue
-            mesh = sources[i].mesh
-            ids, indices, error = _candidate(mesh, reply)
-            if len(indices) >= mesh.triangles:
-                continue
-            reason, _ = _issue(mesh, ids[indices])
-            if reason is None:
-                orig_note = results[i][2]
-                results[i] = (
-                    _gather(mesh, ids, indices),
-                    error,
-                    f"Used {frac:.0%} fallback instead of {sources[i].simplify:.0%} ({orig_note})",
-                )
-                solved.add(i)
+        if len(replies) == len(fallback_batch):
+            solved: set[int] = set()
+            for (i, frac, _), reply in zip(fallback_batch, replies, strict=True):
+                if i in solved:
+                    continue
+                mesh = sources[i].mesh
+                ids, indices, error = _candidate(mesh, reply)
+                if len(indices) >= mesh.triangles:
+                    continue
+                reason, _ = _issue(mesh, ids[indices])
+                if reason is None:
+                    orig_note = results[i][2]
+                    results[i] = (
+                        _gather(mesh, ids, indices),
+                        error,
+                        f"Used {frac:.0%} fallback instead of {sources[i].simplify:.0%} ({orig_note})",
+                    )
+                    solved.add(i)
 
     yield from results

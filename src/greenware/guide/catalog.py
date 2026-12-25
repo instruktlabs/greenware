@@ -1393,9 +1393,9 @@ def _geom_entries() -> list[dict[str, Any]]:
             "geom:mesh-ops",
             "geom",
             "greenware.geom mesh & color ops",
-            "Pure-NumPy helpers for mesh() and material(): compute_normals, box_project_uv, mirror_mesh, merge_meshes, srgb_hex.",
-            tags=("geom", "numpy", "mesh", "mirror", "normals", "uv", "color"),
-            aliases=("compute_normals", "box_project_uv", "mirror_mesh", "merge_meshes", "srgb_hex"),
+            "Pure-NumPy helpers for mesh() and material(): compute_normals, box_project_uv, mirror_mesh, merge_meshes, srgb_hex, fill, surface.",
+            tags=("geom", "numpy", "mesh", "mirror", "normals", "uv", "color", "ray", "polygon"),
+            aliases=("compute_normals", "box_project_uv", "mirror_mesh", "merge_meshes", "srgb_hex", "fill", "surface"),
             contract={
                 "mirror_mesh": "mirrors coordinates, flips triangle winding (0, 2, 1) to keep positive volume, and reflects normals; "
                                "with bones, joints and weights it also returns them, each influence on its _L/_R pair",

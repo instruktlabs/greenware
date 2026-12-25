@@ -163,21 +163,22 @@ def test_loft_up_validation():
         draw(loft([(0.4, 0.2), (0.4, 0.2)], path=[(0, 0, 0), (0, 0, 1)], up=(0, 0, 1)))
 
 
-def test_leaning_loft_without_up_warns_and_with_up_is_silent(tmp_path):
-    """Issue #57: leaning near vertical without up= emits a warning naming the rule; passing up= silences it."""
+def test_leaning_loft_with_explicit_up_builds_cleanly(tmp_path):
+    """Issue #57: passing up=(0, 1, 0) builds cleanly with consistent orientation across the 2.56-degree lean."""
     prog = _write(
         tmp_path,
         "post.gw.py",
         "from greenware import Asset, loft\n\n"
-        "PARAMS = {'use_up': 0}\n\n"
+        "PARAMS = {'lean': 0.05}\n\n"
         "def build(p):\n"
         "    a = Asset('post')\n"
-        "    kw = {'up': (0, 1, 0)} if p.use_up else {}\n"
-        "    a.part(loft([(0.6, 0.2), (0.6, 0.2)], path=[(0, 0, 0), (0.05, 0, 1)], **kw), group='post', material='wood')\n"
+        "    a.part(loft([(0.6, 0.2), (0.6, 0.2)], path=[(0, 0, 0), (p.lean, 0, 1)], up=(0, 1, 0)), "
+        "group='post', material='wood')\n"
         "    return a\n",
     )
-    warned = gw.build(program=prog, out=str(tmp_path / "out1"), pictures=False)
-    assert any("from vertical" in w and "up=" in w for w in warned.warnings)
-
-    clean = gw.build(program=prog, params={"use_up": 1}, out=str(tmp_path / "out2"), pictures=False)
-    assert not any("from vertical" in w for w in clean.warnings)
+    b1 = gw.build(program=prog, params={"lean": 0.04}, out=str(tmp_path / "out1"), pictures=False)
+    b2 = gw.build(program=prog, params={"lean": 0.05}, out=str(tmp_path / "out2"), pictures=False)
+    assert b1.warnings == [] and b2.warnings == []
+    # Y depth stays 0.20 m at both lean=0.04 and lean=0.05 (no 90-degree flip!)
+    assert (b1.bounds.max[1] - b1.bounds.min[1]) == pytest.approx(0.2, abs=1e-3)
+    assert (b2.bounds.max[1] - b2.bounds.min[1]) == pytest.approx(0.2, abs=1e-3)

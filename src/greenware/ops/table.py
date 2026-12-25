@@ -213,12 +213,14 @@ LIST_EXAMPLES = {
     "views": [{"eye": [1.2, -2, 0.8], "target": [0, 0, 0.4]}], "replacements": [{"old": "0.30", "new": "0.34"}],
     "grid": [2, 3], "overlays": ["attachments", "colliders"],
     "targets": ["three", "blender"], "use": ["three", "unreal"],
+    "keep_separate": ["glass", "trim"],
 }
 LEFT_OUT = {"engines": "the workspace's declared targets", "sides": "every side", "distances": "the far levels' own distances",
             "parts": "every part", "values": "every named value", "ids": "the grammar card",
             "gap": "the asset's own measures", "views": "then give cameras",
             "grid": "the sheet kind's own layout", "overlays": "no overlays",
-            "targets": "no external readers", "use": "the targets as they are"}
+            "targets": "no external readers", "use": "the targets as they are",
+            "keep_separate": "no materials kept apart"}
 
 
 def _cli_value(value) -> str:
@@ -551,7 +553,7 @@ def _suggest_list(name: str, given: dict, items: list | None) -> list | None:
         return items if items and all(item in SHEET_OVERLAYS for item in items) and len(items) == len(set(items)) else example
     if name == "replacements":
         return items if _valid_replacements(items) else None
-    if name not in ("views", "parts", "values", "gap", "gaps"):
+    if name not in ("views", "parts", "values", "gap", "gaps", "keep_separate"):
         return items or example
 
     from greenware.bundle.read import open_bundle
@@ -563,6 +565,11 @@ def _suggest_list(name: str, given: dict, items: list | None) -> list | None:
 
     try:
         with open_bundle(resolve(given["bundle"]), looking=True) as stored:
+            if name == "keep_separate":
+                mats = list(stored.sidecar.get("materials", ()))
+                if items and all(item in mats for item in items):
+                    return items
+                return mats[:2] or example
             if name == "parts" and given.get("kind") == "parts":
                 groups = list(dict.fromkeys(part["group"] for part in stored.sidecar["parts"]))
                 if items and len(items) <= 9 and all(item in groups for item in items) and len(items) == len(set(items)):
@@ -600,6 +607,8 @@ def _suggest_list(name: str, given: dict, items: list | None) -> list | None:
         # A missing or unreadable bundle has its own refusal on the next call. Its names cannot be checked here.
         if name == "views":
             return items if items and _views_fit(items, Places(), given, "") else example
+        if name == "keep_separate":
+            return example
         return items or example
 
 
