@@ -10,12 +10,22 @@ from pathlib import Path
 from types import SimpleNamespace
 
 
+def _env_helper_dirs() -> tuple[Path, ...]:
+    raw = os.environ.get("GREENWARE_HELPER_DIRS", "")
+    return tuple(Path(p).resolve() for p in raw.split(os.pathsep) if p)
+
+
 def main(program: str, params_file: str, out: str) -> int:
     path = Path(program)
     from greenware.run.recipe import observe_local_sources
 
-    with observe_local_sources(path) as observed:
-        return _run(path, params_file, out, observed, set(sys.modules))
+    hdirs = _env_helper_dirs()
+    for d in reversed(hdirs):
+        s = str(d)
+        if s not in sys.path:
+            sys.path.insert(1 if sys.path else 0, s)
+    with observe_local_sources(path, hdirs) as observed:
+        return _run(path, params_file, out, observed, set(sys.modules), helper_dirs=hdirs)
 
 
 def standby() -> int:
@@ -39,17 +49,20 @@ def standby() -> int:
     base_cwd = os.getcwd()
     cwd = job["cwd"]
     os.chdir(cwd)
+    helpers = [str(Path(h).resolve()) for h in job.get("helpers") or ()]
+    hdirs = tuple(Path(h) for h in helpers)
     if sys.path and sys.path[0] in ("", base_cwd):
         sys.path[0] = cwd
+        sys.path[1:1] = helpers
     else:
-        sys.path.insert(0, cwd)
+        sys.path[:0] = [cwd, *helpers]
     path = Path(job["program"])
-    with observe_local_sources(path) as observed:
-        return _run(path, job["given"], job["out"], observed, previously_loaded)
+    with observe_local_sources(path, hdirs) as observed:
+        return _run(path, job["given"], job["out"], observed, previously_loaded, helper_dirs=hdirs)
 
 
 def _run(path: Path, params_file: str, out: str, observed: dict[str, str], previously_loaded: set[str],
-         baseline_external: list[str] = ()) -> int:
+         baseline_external: list[str] = (), helper_dirs: tuple[Path, ...] = ()) -> int:
     try:
         spec = importlib.util.spec_from_file_location("greenware_program", path)
         module = importlib.util.module_from_spec(spec)
@@ -83,7 +96,7 @@ def _run(path: Path, params_file: str, out: str, observed: dict[str, str], previ
             if made._has_functions():
                 # The program's functions run as the record is made (M2-06), after the drawing it needs has loaded:
                 # what loads while they run is the program's too, and Greenware's own drawing is not.
-                modules, external = imported_inputs(path, previously_loaded)
+                modules, external = imported_inputs(path, previously_loaded, helper_dirs)
                 from greenware.draw.functions import warm_up
 
                 warm_up()
@@ -109,10 +122,10 @@ def _run(path: Path, params_file: str, out: str, observed: dict[str, str], previ
         else:
             return _fail(out, "NOT_AN_ASSET", "build(p) did not return an Asset", "return the Asset you made")
         if later is None:
-            record["_modules"], ext = imported_inputs(path, previously_loaded)
+            record["_modules"], ext = imported_inputs(path, previously_loaded, helper_dirs)
             record["_external"] = sorted({*baseline_external, *ext})
         else:
-            more, outside = imported_inputs(path, later)
+            more, outside = imported_inputs(path, later, helper_dirs)
             record["_modules"] = sorted({*modules, *more})
             record["_external"] = sorted({*baseline_external, *external, *outside})
         if outside := outside_modules(record["_external"]):
@@ -191,10 +204,12 @@ def reuse_loop() -> int:
             job = json.loads(line)
             cwd = job["cwd"]
             os.chdir(cwd)
-            sys.path[:] = ([cwd, *base_sys_path[1:]] if replaces_head else [cwd, *base_sys_path])
+            helpers = [str(Path(h).resolve()) for h in job.get("helpers") or ()]
+            hdirs = tuple(Path(h) for h in helpers)
+            sys.path[:] = ([cwd, *helpers, *base_sys_path[1:]] if replaces_head else [cwd, *helpers, *base_sys_path])
             path = Path(job["program"])
-            with observe_local_sources(path) as observed:
-                code = _run(path, job["given"], job["out"], observed, warm_modules, baseline_external)
+            with observe_local_sources(path, hdirs) as observed:
+                code = _run(path, job["given"], job["out"], observed, warm_modules, baseline_external, helper_dirs=hdirs)
             sys.stdout = devnull
             os.chdir(base_cwd)
             sys.path[:] = base_sys_path
@@ -205,7 +220,7 @@ def reuse_loop() -> int:
                 or not (warm_modules <= set(sys.modules))
             )
             if not dirty:
-                program_dir = path.parent.resolve()
+                allowed_dirs = (path.parent.resolve(), *hdirs)
                 for name in added:
                     top = name.partition(".")[0]
                     if top in ("greenware_program", "greenware") or top in sys.stdlib_module_names:
@@ -216,7 +231,8 @@ def reuse_loop() -> int:
                         dirty = True
                         break
                     try:
-                        if not Path(origin).resolve().is_relative_to(program_dir):
+                        resolved_origin = Path(origin).resolve()
+                        if not any(resolved_origin.is_relative_to(d) for d in allowed_dirs):
                             dirty = True
                             break
                     except OSError:

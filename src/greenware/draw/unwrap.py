@@ -158,16 +158,40 @@ CURVED_PER_METRE = 1024.0  # the texels a metre xatlas is asked for while it lay
 # shapes are kept, not where it puts them
 
 
+def _curved_key(local: np.ndarray, p: np.ndarray, normals: np.ndarray) -> bytes:
+    """Canonical translation-invariant key for deduplicating identical curved regions before xatlas."""
+    origin = p.min(axis=0)
+    h = hashlib.sha256()
+    h.update(np.ascontiguousarray(np.round(p - origin, 6), dtype="<f4").tobytes())
+    h.update(np.ascontiguousarray(np.round(normals, 5), dtype="<f4").tobytes())
+    h.update(np.ascontiguousarray(local, dtype="<u4").tobytes())
+    return h.digest()
+
+
 def _curved(items: list, xatlas) -> list[list[Chart]]:
     """Curved regions cut and laid flat by xatlas, in metres, each as its own mesh of one atlas for each cut in
-    CUTS: for each region, the cut whose worst texel is least oblong and whose density varies least."""
+    CUTS: for each region, the cut whose worst texel is least oblong and whose density varies least.
+    Identical regions (up to translation) are parametrized once and cloned for packing."""
     from greenware.measure.uvs import triangle_measures
 
-    best: list = [None] * len(items)
-    score = [np.inf] * len(items)
+    unique_items: list = []
+    key_to_uid: dict[bytes, int] = {}
+    item_to_uid: list[int] = []
+    for item in items:
+        _, _, local, p, normals = item
+        key = _curved_key(local, p, normals)
+        uid = key_to_uid.get(key)
+        if uid is None:
+            uid = len(unique_items)
+            key_to_uid[key] = uid
+            unique_items.append(item)
+        item_to_uid.append(uid)
+
+    best: list = [None] * len(unique_items)
+    score = [np.inf] * len(unique_items)
     for cut in CUTS:
         atlas = xatlas.Atlas()
-        for _, _, local, p, normals in items:
+        for _, _, local, p, normals in unique_items:
             atlas.add_mesh(p.astype(np.float32), local.astype(np.uint32), np.asarray(normals, np.float32))
         chart_options = xatlas.ChartOptions()
         chart_options.normal_seam_weight = 2000.0  # never cut across where the region's own normals split
@@ -180,28 +204,35 @@ def _curved(items: list, xatlas) -> list[list[Chart]]:
         pack.rotate_charts_to_axis = False
         atlas.generate(chart_options, pack)
         scale = np.array([atlas.width, atlas.height]) / CURVED_PER_METRE
-        for k, (_, _, _, p, _) in enumerate(items):
-            vmap, tri, uv = atlas.get_mesh(k)
-            _, chart_of = atlas.get_mesh_vertex_assignment(k)
+        for u, (_, _, _, p, _) in enumerate(unique_items):
+            vmap, tri, uv = atlas.get_mesh(u)
+            _, chart_of = atlas.get_mesh_vertex_assignment(u)
             metres = uv.astype(np.float64) * scale
             _, density, stretch = triangle_measures(p[vmap][tri], metres[tri], 1)
             if not np.isfinite(density).any():
                 continue
             mark = float(np.nanmax(stretch)) * float(np.nanmax(density) / np.nanmin(density))
-            if mark < score[k] - 1e-9:
-                best[k], score[k] = (vmap, tri, chart_of, metres), mark
-    out = []
-    for k, (m_i, used, _, _, _) in enumerate(items):
-        if best[k] is None:
+            if mark < score[u] - 1e-9:
+                best[u], score[u] = (vmap, tri, chart_of, metres), mark
+
+    # Pre-split each unique region's charts once, then instantiate for every copy.
+    templates: list[list[tuple[np.ndarray, np.ndarray, np.ndarray]]] = []
+    for u in range(len(unique_items)):
+        if best[u] is None:
             raise ValueError("xatlas could not lay a curved region flat")
-        vmap, tri, chart_of, metres = best[k]
-        charts = []
+        vmap, tri, chart_of, metres = best[u]
+        tpl = []
         for c in np.unique(chart_of):
             faces = tri[chart_of[tri[:, 0]] == c].astype(np.int64)
             verts, inner = np.unique(faces, return_inverse=True)
             inner = inner.reshape(-1, 3)
-            charts.append(Chart(m_i, used[vmap[verts]], inner, _image_wise(metres[verts], inner)))
-        out.append(charts)
+            tpl.append((vmap[verts], inner, _image_wise(metres[verts], inner)))
+        templates.append(tpl)
+
+    out = []
+    for k, (m_i, used, _, _, _) in enumerate(items):
+        tpl = templates[item_to_uid[k]]
+        out.append([Chart(m_i, used[src_local], inner, uv_pts.copy()) for src_local, inner, uv_pts in tpl])
     return out
 
 

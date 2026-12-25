@@ -18,7 +18,7 @@ from greenware.record.limits import LIMITS
 Vec3 = tuple[float, float, float]
 NamePattern = r"^[A-Za-z][A-Za-z0-9_-]{0,63}$"
 
-KINDS = ("box", "cylinder", "loft", "cut", "join", "intersect", "ribbon", "stem", "tube", "mesh", "sphere", "capsule", "sweep", "revolve", "bevel")
+KINDS = ("box", "cylinder", "loft", "panel", "cut", "join", "intersect", "ribbon", "stem", "tube", "mesh", "sphere", "capsule", "sweep", "revolve", "bevel")
 BOOLEANS = ("cut", "join", "intersect")
 GROWING = ("ribbon", "stem", "tube")
 
@@ -121,6 +121,10 @@ class ShapeRecord(BaseModel):
                                  "the foot greater than 0")
             if self.params.get("sides") != "round":
                 _count(self.params, "stem", "sides", 3)
+        elif self.kind == "panel":
+            _only(self.params, "panel", {"outline", "axis"}, set())
+            _loft_corners(self.params["outline"], "panel")
+            _axis(self.params, "panel")
         elif self.kind == "loft":
             if "path" in self.params:
                 _only(self.params, "loft", {"outlines", "path"}, {"crease_deg", "up"})

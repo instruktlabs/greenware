@@ -141,6 +141,14 @@ def _up_vec(kind: str, up: Any) -> list[float]:
     return v
 
 
+def panel(outline: Any, *, axis: str = "+z", at: Any = None, turn: Any = None) -> Shape:
+    """A single one-sided flat face filling a 2D outline, facing `axis`.
+
+    `outline` is a (width, height) rectangle or counter-clockwise polygon, as in `loft`.
+    An n-corner outline draws n - 2 triangles with no back face or rim."""
+    return Shape("panel", {"outline": _outline(outline, "panel"), "axis": _axis(axis)}, _vec(at), _vec(turn))
+
+
 def loft(outlines: Any, length: float | None = None, *, axis: str = "+z", path: Any = None,
          up: Any = None, crease_deg: float | None = None, at: Any = None, turn: Any = None) -> Shape:
     """A solid through cross-sections along a straight length or at specified 3D path points.

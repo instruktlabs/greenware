@@ -147,6 +147,31 @@ def surface_gap(a: Surface, b: Surface) -> float:
     return float(np.sqrt(best))
 
 
+def part_gap_points(parts, surfaces, first, second) -> tuple[float, list[float], list[float]]:
+    """Closest surface gap in metres and a witness pair (point_a on `first`, point_b on `second`) in asset metres."""
+    from greenware.measure.inside import Near
+
+    dist = part_gap(parts, surfaces, first, second)
+    fa, fb = surfaces[first].faces, surfaces[second].faces
+    va = np.vstack([np.unique(fa.reshape(-1, 3), axis=0), fa.mean(axis=1)])
+    vb = np.vstack([np.unique(fb.reshape(-1, 3), axis=0), fb.mean(axis=1)])
+    t_ab, w_ab = Near(fb)(va)
+    hit_b = w_ab[:, 0:1] * fb[t_ab, 0] + w_ab[:, 1:2] * fb[t_ab, 1] + w_ab[:, 2:3] * fb[t_ab, 2]
+    d2_ab = np.sum((va - hit_b) ** 2, axis=1)
+    ia = int(np.argmin(d2_ab))
+
+    t_ba, w_ba = Near(fa)(vb)
+    hit_a = w_ba[:, 0:1] * fa[t_ba, 0] + w_ba[:, 1:2] * fa[t_ba, 1] + w_ba[:, 2:3] * fa[t_ba, 2]
+    d2_ba = np.sum((vb - hit_a) ** 2, axis=1)
+    ib = int(np.argmin(d2_ba))
+
+    if d2_ab[ia] <= d2_ba[ib]:
+        pa, pb = va[ia], hit_b[ia]
+    else:
+        pa, pb = hit_a[ib], vb[ib]
+    return dist, [round(float(c), 6) + 0.0 for c in pa], [round(float(c), 6) + 0.0 for c in pb]
+
+
 def part_gap(parts, surfaces, first, second):
     for child, parent in ((first, second), (second, first)):
         if parts[child].on == parent and parts[child].shape.kind in ("ribbon", "stem", "tube"):

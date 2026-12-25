@@ -219,6 +219,7 @@ class Ran:
     execution: object | None = None  # reviewed snapshot, also inherited by scenes' asset programs
     runtime: dict | None = None  # determined by the host, never read from a parts record
     outside: list = field(default_factory=list)  # the author's modules that `recipe` could not hold
+    helper_dirs: tuple[Path, ...] = ()  # declared workspace helper folders (and bundle _helpers)
 
     @property
     def is_scene(self) -> bool:
@@ -238,7 +239,8 @@ class Ran:
         outside = self.raw.pop("_outside", [])
         made = capture_recipe(self.path, self.text, self.raw["params"], self.raw.pop("_modules"),
                               self.raw.pop("_external"), self.raw.pop("_observed"), self.script, self.declared,
-                              merge=merge, used=used, unwrapped=bool(self.raw.get("unwrap")), runtime=self.runtime)
+                              merge=merge, used=used, unwrapped=bool(self.raw.get("unwrap")), runtime=self.runtime,
+                              helper_dirs=self.helper_dirs)
         self.outside.extend(outside)
         return made
 
@@ -274,6 +276,9 @@ def run_checked(program: str, params: dict | None, text: str | None, *, trust: b
         program_text = normalise_text(path.read_text(encoding="utf-8"))
     except UnicodeDecodeError:
         raise GreenwareError("BAD_PROGRAM", f"{path.name} is not UTF-8 text", "save the program as UTF-8") from None
+    from greenware.workspace import workspace_helpers
+
+    helper_dirs = tuple(workspace_helpers(path))
     script, declared = declared_inputs(path, program_text)
     runtime = None
     if execution is not None and execution.isolated:
@@ -286,10 +291,10 @@ def run_checked(program: str, params: dict | None, text: str | None, *, trust: b
         packages = locked(script, declared.get(path.name + ".lock"))
         if packages is None:
             require_declared_packages(script)
-            raw = run_program(path, params or {})
+            raw = run_program(path, params or {}, helper_dirs=helper_dirs)
         else:
             runtime = {"mode": "native-locked", "packages": versions(packages)}
-            raw = run_program(path, params or {}, packages=packages)
+            raw = run_program(path, params or {}, packages=packages, helper_dirs=helper_dirs)
     binary = raw.pop("_binary", b"")
     functions_s = raw.pop("_functions_s", None)
     parameters = raw.pop("_declared", None)
@@ -299,7 +304,8 @@ def run_checked(program: str, params: dict | None, text: str | None, *, trust: b
         if fault := plain_fault(name, finite=False) or plain_fault(value, finite=False):
             raise GreenwareError("BAD_RECORD", f"{path.name} gives {name!r} in its PARAMS a value that {fault}",
                                  f"give {name!r} a simpler value in the program's PARAMS, then build again")
-    return Ran(path, program_text, raw, binary, script, declared, functions_s, parameters, execution, runtime)
+    return Ran(path, program_text, raw, binary, script, declared, functions_s, parameters, execution, runtime,
+               helper_dirs=helper_dirs)
 
 
 def author_asset(ran: Ran, merge: str = "material") -> Authored:

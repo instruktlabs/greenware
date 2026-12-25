@@ -150,6 +150,21 @@ def _kind_entries() -> list[dict[str, Any]]:
             example="cylinder(radius=0.015, length=0.5, axis='-y')",
         ),
         _entry(
+            "kind:panel",
+            "kind",
+            "panel",
+            "Single one-sided flat face filling a 2D outline (rectangle or CCW polygon), facing axis.",
+            tags=("made", "flat", "profile", "sign", "badge", "sheet"),
+            aliases=("polygon", "face", "sign", "badge", "stripe", "decal", "triangulate"),
+            contract={
+                "outline": "(width, height) rectangle or CCW [[x, y], ...] polygon",
+                "axis": "normal direction (+x, -x, +y, -y, +z, -z); default +z",
+                "topology": "open one-sided ear-clipped face (n corners -> n - 2 triangles)",
+            },
+            limits=f"{_OUTLINE}; axis in +x/-x/+y/-y/+z/-z",
+            example="panel(geom.profile_circle(0.2, sides=12), axis='-y')",
+        ),
+        _entry(
             "kind:loft",
             "kind",
             "loft",
@@ -1794,7 +1809,7 @@ SCENE_METHODS = ("asset", "place", "shared", "targets", "environment")
 GEOM_HELPERS = {
     "geom:curves": ("arc", "bezier", "catmull_rom", "rounded_path", "parallel_frames"),
     "geom:profiles": ("profile_rect", "profile_rounded_rect", "profile_circle"),
-    "geom:mesh-ops": ("compute_normals", "box_project_uv", "mirror_mesh", "merge_meshes", "srgb_hex"),
+    "geom:mesh-ops": ("compute_normals", "box_project_uv", "mirror_mesh", "merge_meshes", "srgb_hex", "fill", "surface"),
     "geom:transforms": ("transform_mesh",),
     "geom:strips": ("pack_strips", "StripPatch", "StripMesh", "StripRegion", "StripLayout"),
     "geom:fairing": ("smooth_mesh", "remesh"),

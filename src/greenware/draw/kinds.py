@@ -199,6 +199,13 @@ def _least_twist(outlines: list[np.ndarray]) -> list[np.ndarray]:
     return out
 
 
+def draw_panel(params: dict, level: int = 0) -> Mesh:
+    """Single one-sided flat face filling a 2D outline, facing `axis`."""
+    pos, nrm, uv, idx = _cap(_outline(params["outline"]), 0.0, True, 0)
+    mesh = Mesh(pos, nrm, uv, idx.astype(np.uint32))
+    return _to_axis(mesh, params.get("axis", "+z"))
+
+
 def draw_loft(params: dict, level: int = 0) -> Mesh:
     outlines = _least_twist([_outline(o) for o in params["outlines"]])
     s = len(outlines)
@@ -495,7 +502,7 @@ def _curved(name: str):
     return draw
 
 
-DRAWERS = {"box": draw_box, "cylinder": draw_cylinder, "loft": draw_loft,
+DRAWERS = {"box": draw_box, "cylinder": draw_cylinder, "loft": draw_loft, "panel": draw_panel,
            "ribbon": _growing("ribbon"), "stem": _growing("stem"), "tube": _growing("tube"),
            "sphere": _curved("sphere"), "capsule": _curved("capsule"), "sweep": _curved("sweep"),
            "revolve": _curved("revolve")}

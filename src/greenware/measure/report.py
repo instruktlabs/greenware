@@ -859,8 +859,11 @@ def report(bundle, record, gap=None, level=0, detail="summary", frames=False, fi
         pair = [_part(name, parts, surfaces) for name in gap]
         if pair[0] == pair[1]:
             raise GreenwareError("BAD_ARGUMENT", "both names select the same part", "name two different parts")
+        from greenware.measure.surface import part_gap_points
+
+        metres, point_a, point_b = part_gap_points(parts, surfaces, *pair)
         return MeasureResult(
-            **identity, gap=dict(level=level, parts=pair, metres=part_gap(parts, surfaces, *pair))
+            **identity, gap=dict(level=level, parts=pair, metres=metres, point_a=point_a, point_b=point_b)
         )
     if level != 0:
         raise GreenwareError("BAD_ARGUMENT", "level selects the level of a gap query", "give a gap or omit level")

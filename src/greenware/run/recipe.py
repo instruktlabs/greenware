@@ -21,22 +21,36 @@ def _local_module(path: Path, directory: Path) -> bool:
     )
 
 
+def _helper_key(path: Path, helper_dirs: tuple[Path, ...]) -> str | None:
+    """If `path` lies inside a declared workspace helper directory, return its bundle-relative `_helpers/...` key."""
+    if any(path.is_relative_to(prefix) for prefix in (sys.prefix, sys.base_prefix, Path(__file__).resolve().parents[1])):
+        return None
+    for hdir in helper_dirs:
+        if path.is_relative_to(hdir):
+            return "_helpers/" + path.relative_to(hdir).as_posix()
+    return None
+
+
 @contextmanager
-def observe_local_sources(program: Path):
-    """Capture the exact sibling Python sources executed, bypassing stale timestamp-based bytecode.
+def observe_local_sources(program: Path, helper_dirs: tuple[Path, ...] = ()):
+    """Capture the exact sibling and declared shared helper Python sources executed, bypassing stale bytecode.
 
     This hook is scoped to the disposable author process. Installed packages keep their normal loader.
     """
     captured = {}
     original = SourceFileLoader.get_code
     directory = program.parent.resolve()
+    hdirs = tuple(Path(h).resolve() for h in helper_dirs)
 
     def get_code(loader, fullname):
         path = Path(loader.get_filename(fullname)).resolve()
-        if not _local_module(path, directory):
+        if _local_module(path, directory):
+            name = path.relative_to(directory).as_posix()
+        elif (hkey := _helper_key(path, hdirs)) is not None:
+            name = hkey
+        else:
             return original(loader, fullname)
         data = loader.get_data(str(path))
-        name = path.relative_to(directory).as_posix()
         digest = hashlib.sha256(data).hexdigest()
         if captured.setdefault(name, digest) != digest:
             raise ValueError(f"local source {name} changed during execution")
@@ -49,9 +63,10 @@ def observe_local_sources(program: Path):
         SourceFileLoader.get_code = original
 
 
-def imported_inputs(program: Path, previously_loaded: set[str]) -> tuple[list[str], list[str]]:
-    """Observe loaded Python modules after build(), including relative and dynamic imports."""
+def imported_inputs(program: Path, previously_loaded: set[str], helper_dirs: tuple[Path, ...] = ()) -> tuple[list[str], list[str]]:
+    """Observe loaded Python modules after build(), including relative, shared helper, and dynamic imports."""
     directory = program.parent.resolve()
+    hdirs = tuple(Path(h).resolve() for h in helper_dirs)
     sources, external = set(), set()
     for name, module in sys.modules.copy().items():
         top = name.partition(".")[0]
@@ -64,6 +79,9 @@ def imported_inputs(program: Path, previously_loaded: set[str]) -> tuple[list[st
         if _local_module(path, directory):
             if path != program and path.is_file():
                 sources.add(path.relative_to(directory).as_posix())
+        elif (hkey := _helper_key(path, hdirs)) is not None:
+            if path.is_file():
+                sources.add(hkey)
         elif top not in sys.stdlib_module_names:
             # CPython generates a platform-specific table that its fixed stdlib
             # name list cannot enumerate. Keep similarly named third-party files.
@@ -261,16 +279,37 @@ def recipe_matches(recipe, *, entry: str, source: str | None, merge: str) -> boo
             and recipe.get("merge", "material") == merge and recipe.get("id") == _recipe_id(recipe))
 
 
+def _helper_input(directory: Path, name: str, helper_dirs: tuple[Path, ...]) -> bytes:
+    """Read a local input or a declared shared helper (`_helpers/<relpath>`)."""
+    if name.startswith("_helpers/"):
+        rel_name = name.removeprefix("_helpers/")
+        relative = PurePosixPath(rel_name)
+        if (not rel_name or "\\" in rel_name or relative.is_absolute() or PureWindowsPath(rel_name).drive
+                or ".." in relative.parts or relative.as_posix() != rel_name):
+            raise _error(f"helper input {name!r} must be a relative path")
+        local_bundle = (directory / "_helpers" / rel_name).resolve()
+        if local_bundle.is_relative_to(directory) and local_bundle.is_file():
+            return local_bundle.read_bytes()
+        for hdir in helper_dirs:
+            hroot = Path(hdir).resolve()
+            cand = (hroot / rel_name).resolve()
+            if cand.is_relative_to(hroot) and cand.is_file():
+                return cand.read_bytes()
+        raise _error(f"shared helper {name!r} is missing from declared helper folders")
+    return _local_input(directory, name)
+
+
 def capture_recipe(program: Path, source: str, params: dict, modules: list[str], external: list[str],
                    observed: dict[str, str], script: dict, declared: dict[str, bytes], *, merge: str = "material",
-                   used: tuple[str, ...] = (), unwrapped: bool = False, runtime: dict | None = None):
-    """Package local module bytes, explicitly declared data and the adjacent uv script lock. `used` names the
+                   used: tuple[str, ...] = (), unwrapped: bool = False, runtime: dict | None = None,
+                   helper_dirs: tuple[Path, ...] = ()):
+    """Package local module bytes, declared shared helpers, declared data and the adjacent uv script lock. `used` names the
     optional packages the build draws with (including libigl for smooth skin weights), whose versions the recipe records."""
     from greenware.bundle.ids import source_id
 
     lock = program.name + ".lock"
     names = (set(modules) | set(declared) | set(observed)) - {program.name}
-    inputs = {name: _local_input(program.parent, name) for name in sorted(names)}
+    inputs = {name: _helper_input(program.parent, name, helper_dirs) for name in sorted(names)}
     if any(inputs[name] != data for name, data in declared.items()):
         raise GreenwareError("SOURCE_CHANGED", "a declared input changed during the build", "retry the build")
     file_hashes = {n: hashlib.sha256(b).hexdigest() for n, b in inputs.items()}

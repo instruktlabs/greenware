@@ -126,7 +126,12 @@ class MeasureResult(BaseModel):
                 lines.append(f"{self.gaps_not_shown} more pairs. {self.rest}")
             return self._with_size(lines)
         if self.gap:
-            return f"{self.asset}, level {self.gap['level']}, parts {self.gap['parts']}: {self.gap['metres']:.8g} m gap"
+            base = f"{self.asset}, level {self.gap['level']}, parts {self.gap['parts']}: {self.gap['metres']:.8g} m gap"
+            if "point_a" in self.gap and "point_b" in self.gap:
+                from greenware.measure.report import place as v
+
+                base += f" (nearest {v(self.gap['point_a'])} to {v(self.gap['point_b'])})"
+            return base
         from greenware.measure.report import number, place as v
 
         lines = [self.asset]

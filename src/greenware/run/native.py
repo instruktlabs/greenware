@@ -267,7 +267,8 @@ def _sent(params) -> str:
     raise GreenwareError("BAD_ARGUMENT", "params cannot be sent to the program", _PLAIN)
 
 
-def run_program(program: Path, params: dict, *, packages: Path | None = None) -> dict:
+def run_program(program: Path, params: dict, *, packages: Path | None = None,
+                helper_dirs: tuple[Path, ...] = ()) -> dict:
     sent = _sent(params)
     with scratch_directory(prefix="gw-run-", program=program) as tmp:
         given, out = Path(tmp) / "params.json", Path(tmp) / "record.json"
@@ -275,6 +276,7 @@ def run_program(program: Path, params: dict, *, packages: Path | None = None) ->
         env = {**os.environ, "PYTHONHASHSEED": "0", "PYTHONDONTWRITEBYTECODE": "1"}
         if packages is not None:
             env["PYTHONPATH"] = os.pathsep.join([str(packages), *filter(None, [env.get("PYTHONPATH")])])
+        helpers = [str(Path(d).resolve()) for d in helper_dirs]
         use_reuse = packages is None and os.environ.get("GREENWARE_TEST_REUSE_CHILD") == "1" and os.environ.get("GREENWARE_NO_STANDBY") != "1"
         use_standby = not use_reuse and packages is None and os.environ.get("GREENWARE_NO_STANDBY") != "1"
         standby_proc = _take_standby(env) if use_standby else None
@@ -282,11 +284,11 @@ def run_program(program: Path, params: dict, *, packages: Path | None = None) ->
         try:
             if use_reuse:
                 job = json.dumps({"program": str(program), "given": str(given), "out": str(out),
-                                  "cwd": str(program.parent)}) + "\n"
+                                  "cwd": str(program.parent), "helpers": helpers}) + "\n"
                 stderr = _run_reused(job, env, TIMEOUT_S)
             elif standby_proc is not None:
                 job = json.dumps({"program": str(program), "given": str(given), "out": str(out),
-                                  "cwd": str(program.parent)}) + "\n"
+                                  "cwd": str(program.parent), "helpers": helpers}) + "\n"
                 try:
                     _, stderr = standby_proc.communicate(job, timeout=TIMEOUT_S)
                 except subprocess.TimeoutExpired:
@@ -294,9 +296,10 @@ def run_program(program: Path, params: dict, *, packages: Path | None = None) ->
                     standby_proc.communicate()
                     raise
             else:
+                cold_env = {**env, "GREENWARE_HELPER_DIRS": os.pathsep.join(helpers)} if helpers else env
                 proc = subprocess.run(
                     [sys.executable, "-m", "greenware.run.child", str(program), str(given), str(out)],
-                    capture_output=True, text=True, timeout=TIMEOUT_S, env=env, cwd=program.parent,
+                    capture_output=True, text=True, timeout=TIMEOUT_S, env=cold_env, cwd=program.parent,
                 )
                 stderr = proc.stderr or ""
         except subprocess.TimeoutExpired:
