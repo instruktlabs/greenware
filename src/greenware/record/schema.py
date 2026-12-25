@@ -123,8 +123,13 @@ class ShapeRecord(BaseModel):
                 _count(self.params, "stem", "sides", 3)
         elif self.kind == "loft":
             if "path" in self.params:
-                _only(self.params, "loft", {"outlines", "path"}, {"crease_deg"})
+                _only(self.params, "loft", {"outlines", "path"}, {"crease_deg", "up"})
                 path = _point_list(self.params["path"], "loft path", 3, 2)
+                if "up" in self.params:
+                    up = self.params["up"]
+                    if not (isinstance(up, list) and len(up) == 3 and all(_number(c) for c in up)
+                            and sum(c * c for c in up) > 1e-18):
+                        raise ValueError("loft up must be a non-zero 3D direction")
             else:
                 _only(self.params, "loft", {"outlines", "length", "axis"}, {"crease_deg"})
                 _positive(self.params, "loft", "length")
@@ -160,7 +165,12 @@ class ShapeRecord(BaseModel):
         elif self.kind == "sweep":
             several = "outlines" in self.params
             _only(self.params, "sweep", {"outlines" if several else "outline", "path"},
-                  {"twist", "closed", "crease_deg", "round_ends", "fold"} | (set() if several else {"scale"}))
+                  {"twist", "closed", "up", "crease_deg", "round_ends", "fold"} | (set() if several else {"scale"}))
+            if "up" in self.params:
+                up = self.params["up"]
+                if not (isinstance(up, list) and len(up) == 3 and all(_number(c) for c in up)
+                        and sum(c * c for c in up) > 1e-18):
+                    raise ValueError("sweep up must be a non-zero 3D direction")
             closed = self.params.get("closed", False)
             if not isinstance(closed, bool):
                 raise ValueError("sweep closed must be true or false")
@@ -191,7 +201,7 @@ class ShapeRecord(BaseModel):
             if not isinstance(self.params.get("fold", False), bool):
                 raise ValueError("sweep fold must be true or false")
         elif self.kind == "revolve":
-            _only(self.params, "revolve", {"profile", "axis"}, {"angle", "sides"})
+            _only(self.params, "revolve", {"profile", "axis"}, {"angle", "sides", "crease_deg"})
             _axis(self.params, "revolve")
             profile = _point_list(self.params["profile"], "revolve profile", 2, 2)
             if any(p[0] < 0 for p in profile) or not any(p[0] > 0 for p in profile):
@@ -200,6 +210,10 @@ class ShapeRecord(BaseModel):
             if not (_number(angle) and 0 < angle <= 360):
                 raise ValueError("revolve angle must be degrees, above 0 and at most 360")
             _count(self.params, "revolve", "sides", 3)
+            if "crease_deg" in self.params:
+                crease = self.params["crease_deg"]
+                if not (_number(crease) and 0 <= crease <= 180):
+                    raise ValueError("revolve crease_deg must be degrees from 0 to 180")
         if self.kind in ("sphere", "capsule", "sweep", "revolve"):
             from greenware.draw.curved import triangles
 

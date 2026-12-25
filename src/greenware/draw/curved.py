@@ -116,13 +116,15 @@ def _carried(v: np.ndarray, a: np.ndarray, b: np.ndarray) -> np.ndarray:
     return _about(v, axis / s, math.atan2(s, float(np.dot(a, b))))
 
 
-def _frames(path: np.ndarray, closed: bool, *, kind: str = "sweep") -> tuple[np.ndarray, np.ndarray, np.ndarray, np.ndarray]:
+def _frames(path: np.ndarray, closed: bool, *, kind: str = "sweep",
+            up: list[float] | np.ndarray | None = None) -> tuple[np.ndarray, np.ndarray, np.ndarray, np.ndarray]:
     """For each path point: its direction T, and the outline's x (N) and y (B) directions, with N x B = T; and
     each point's share of the path's length, from 0 (the start) to 1 (the end, or back at the start).
 
-    The outline's y starts up (+Z), or +Y where the path starts straight up or down, as a loft's, and then turns
-    only as the path bends. On a closed path the carried frame need not come back to itself; the angle it is
-    short by is spread along the loop, so the ends meet."""
+    The outline's y starts up (+Z), or +Y where the path starts straight up or down, as a loft's (unless `up`
+    explicitly names the outline's starting y direction), and then turns only as the path bends. On a closed path
+    the carried frame need not come back to itself; the angle it is short by is spread along the loop, so the
+    ends meet."""
     s = len(path)
     steps = (np.roll(path, -1, axis=0) - path) if closed else np.diff(path, axis=0)
     lengths = np.linalg.norm(steps, axis=1)
@@ -135,9 +137,21 @@ def _frames(path: np.ndarray, closed: bool, *, kind: str = "sweep") -> tuple[np.
     if size.min() < 1e-9:
         raise ValueError(f"the {kind} path turns straight back on itself at point {int(size.argmin())}")
     t = t / size[:, None]
-    up = np.array([0.0, 0.0, 1.0]) if abs(t[0, 2]) < 0.999 else np.array([0.0, 1.0, 0.0])
-    b0 = up - np.dot(up, t[0]) * t[0]
-    b0 /= np.linalg.norm(b0)
+    if up is not None:
+        up_v = np.asarray(up, dtype=np.float64)
+        up_len = float(np.linalg.norm(up_v))
+        if up_len <= 1e-9:
+            raise ValueError(f"{kind} up must be a non-zero 3D direction")
+        up_v = up_v / up_len
+        b0 = up_v - np.dot(up_v, t[0]) * t[0]
+        b0_len = float(np.linalg.norm(b0))
+        if b0_len <= 1e-6:
+            raise ValueError(f"{kind} up points along the path's starting direction; give an up direction across it")
+        b0 /= b0_len
+    else:
+        up_v = np.array([0.0, 0.0, 1.0]) if abs(t[0, 2]) < 0.999 else np.array([0.0, 1.0, 0.0])
+        b0 = up_v - np.dot(up_v, t[0]) * t[0]
+        b0 /= np.linalg.norm(b0)
     n = np.empty_like(t)
     n[0] = np.cross(b0, t[0])
     for j in range(1, s):
@@ -293,7 +307,7 @@ def draw_sweep(params: dict, level: int = 0, *, probe: bool = False) -> Mesh | b
                         "so its ends cannot meet",
                         f"make {change} a multiple of {multiple:g} degrees for this outline")
     path, sizes, turn = _stepped(path, sizes, closed, cuts, angles)
-    t, n, b, share = _frames(path, closed)
+    t, n, b, share = _frames(path, closed, up=params.get("up"))
     angle = np.radians(twist) * share[:len(path)] if turn is None else np.radians(turn)
     n, b = (np.cos(angle)[:, None] * n + np.sin(angle)[:, None] * b,
             -np.sin(angle)[:, None] * n + np.cos(angle)[:, None] * b)
@@ -742,4 +756,16 @@ def draw_revolve(params: dict, level: int = 0) -> Mesh:
                 base += len(piece)
 
     mesh = Mesh(np.concatenate(pos), np.concatenate(nrm), np.concatenate(uv), np.concatenate(idx).astype(np.uint32))
+    crease = params.get("crease_deg")
+    if crease is not None:
+        from greenware.draw.freeform import compute_normals_with_map
+
+        # Weld coincident vertices (seam, caps, profile joints) for dihedral grouping, then preserve UV splits.
+        _, first_idx, topology = np.unique(np.round(mesh.positions, 11), axis=0, return_index=True, return_inverse=True)
+        welded_pos = mesh.positions[first_idx]
+        _, normals, faces, _ = compute_normals_with_map(welded_pos, topology[mesh.indices], crease_deg=float(crease))
+        corners = np.column_stack([mesh.indices.ravel(), faces.ravel()])
+        render, lookup = np.unique(corners, axis=0, return_inverse=True)
+        mesh = Mesh(mesh.positions[render[:, 0]], normals[render[:, 1]], mesh.uv0[render[:, 0]],
+                    lookup.reshape(mesh.indices.shape).astype(np.uint32))
     return _to_axis(mesh, params.get("axis", "+z"))

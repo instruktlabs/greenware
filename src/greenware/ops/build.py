@@ -152,6 +152,8 @@ class BuildResult(PictureResult):
                      else f"{'sheets':<10} not drawn, as asked. greenware picture --bundle {self.bundle} draws them")
         lines.extend(f"           {path}" for path in self.pictures)
         lines.append(f"{'bundle':<10} {self.bundle}/")
+        if self.bundle_generation:
+            lines.append(f"{'generation':<10} {self.bundle_generation}")
         lines += [f"{'note':<10} {note}" for note in self.measures.inside_not_checked]
         if self.timing_s:
             lines.append(f"{'time':<10} " + "   ".join(f"{k.replace('_', ' ')} {v:.2f} s" for k, v in self.timing_s.items()))
@@ -579,6 +581,63 @@ def check_drawn(levels) -> None:
                                          "keep mesh() colors finite and between 0 and 1")
 
 
+def _lost_parent_warnings(record, level_count: int) -> list[str]:
+    """Warn when a non-empty far level drops a kept or show_from group because an ancestor is left out."""
+    if record.levels is None or level_count < 2:
+        return []
+    from greenware.levels.rules import all_lost_with_parent
+
+    notes: list[str] = []
+    seen: set[tuple[str, str]] = set()
+    for k in range(1, level_count):
+        for child, ancestor in all_lost_with_parent(record, k):
+            if (child, ancestor) not in seen:
+                seen.add((child, ancestor))
+                notes.append(
+                    f"levels: {child} is not drawn at level {k} because it sits on {ancestor}, which is left out "
+                    f"there; keep {ancestor}, or put {child} on a part that stays"
+                )
+    return notes
+
+
+def _upright_frame_warnings(record) -> list[str]:
+    """Warn when a loft(path=...) or sweep(...) without explicit up= starts leaning near the 2.56-degree upright flip."""
+    import math
+    import numpy as np
+
+    near_upright = math.cos(math.radians(20.0))
+    notes: list[str] = []
+    seen_groups: set[str] = set()
+
+    def visit(shape, group: str) -> None:
+        if shape.kind in ("loft", "sweep") and "path" in shape.params and "up" not in shape.params:
+            path = np.asarray(shape.params["path"], dtype=np.float64)
+            closed = bool(shape.params.get("closed", False))
+            if len(path) >= 2:
+                steps = (np.roll(path, -1, axis=0) - path) if closed else np.diff(path, axis=0)
+                lengths = np.linalg.norm(steps, axis=1)
+                if lengths.min() > 1e-12:
+                    unit = steps / lengths[:, None]
+                    t0 = unit[0] + unit[-1] if closed else unit[0]
+                    t0_len = float(np.linalg.norm(t0))
+                    if t0_len > 1e-12:
+                        az = abs(float(t0[2]) / t0_len)
+                        if near_upright <= az < 1.0 - 1e-6 and group not in seen_groups:
+                            seen_groups.add(group)
+                            rule = "+Y (upright rule)" if az >= 0.999 else "+Z (non-upright rule)"
+                            deg = math.degrees(math.acos(min(1.0, az)))
+                            notes.append(
+                                f"{shape.kind} in {group} starts {deg:.1f} degrees from vertical and placed its "
+                                f"outline's y toward {rule}; pass up=(0, 1, 0) or up=(0, 0, 1) to fix its orientation"
+                            )
+        for child in shape.operands or ():
+            visit(child, group)
+
+    for p in record.parts:
+        visit(p.shape, p.group)
+    return notes
+
+
 @operation("build", pictures=True)
 def build(program: str, params: dict | None = None, out: str = "out", text: str | None = None,
           merge: Literal["material", "group"] = "material", trust: bool = False,
@@ -660,6 +719,8 @@ def build(program: str, params: dict | None = None, out: str = "out", text: str 
     shown_warnings, warnings_left = measures._record_warnings
     notes = build_warnings(measures, shown_warnings, warnings_left)
     notes += _reduction_notes(levels)
+    notes += _lost_parent_warnings(record, len(levels))
+    notes += _upright_frame_warnings(record)
     notes += far_level_notes(record, [lv.sizes for lv in levels], side, max(
         hi - lo for lo, hi in zip(measures.levels[0]["bounds_m"]["min"], measures.levels[0]["bounds_m"]["max"])))
     family = family_warnings(ran.parameters)

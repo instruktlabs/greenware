@@ -161,7 +161,7 @@ def _kind_entries() -> list[dict[str, Any]]:
                 "outlines": "list of (width, height) rectangles or CCW [[x, y], ...] polygons with equal corner counts",
                 "length": "First outline at 0 and last at length along axis, evenly spaced in between.",
                 "path": "One 3D point per outline, with sections carried along the path like a sweep. Use path "
-                        "in place of length and omit axis.",
+                        "in place of length and omit axis. Give up=(x, y, z) to fix the outline's starting +Y.",
                 "crease_deg": "Smooth neighbouring faces across edges within this angle, from 0 to 180. "
                               "Omit it for sharp outline edges.",
                 "alignment": "consecutive outlines automatically rotated for least twist",
@@ -217,7 +217,8 @@ def _kind_entries() -> list[dict[str, Any]]:
                 "outline": "(width, height) rectangle or CCW 2D polygon (use greenware.geom.profile_*), or a list of "
                            "polygons, one per path point, all with as many points. loft(outlines, path=...) takes "
                            "those too, with no mitre, twist, rounded end or crease",
-                "path": "3D points (2+ open, 3+ closed). Use geom.rounded_path for a stated bend radius.",
+                "path": "3D points (2+ open, 3+ closed). Use geom.rounded_path for a stated bend radius. "
+                        "Give up=(x, y, z) to fix the outline's starting +Y without jumping near upright.",
                 "twist": "A number spreads total degrees along the path. A list gives the absolute angle at "
                          "each point, with linear interpolation. A closed sweep must turn its outline onto itself. "
                          "The last angle holds on the closing segment unless the first point is repeated with a final angle.",
@@ -262,10 +263,12 @@ def _kind_entries() -> list[dict[str, Any]]:
                            "For a flat rim start and finish at the same height, as in "
                            "revolve([(.04,.01),(.04,0),(.05,0),(.05,.01)]). Unequal heights cap to the axis.",
                 "angle": "degrees in (0, 360]; < 360 emits capped angular end faces",
-                "topology": "closed manifold with smooth circumferential normals",
+                "crease_deg": "Smooth faces across edges within this angle (0 to 180). Omit for round circumferential "
+                              "shading; use 0 for flat faceted sides.",
+                "topology": "closed manifold with smooth circumferential normals by default",
             },
             limits=f"profile of 2 to {LIMITS['outline_points']:,} (r, z) points, r 0 or more and not all 0; angle above 0 "
-                   f"and at most 360 degrees; sides {_ROUND}; {_DRAWN}",
+                   f"and at most 360 degrees; sides {_ROUND}; crease_deg from 0 to 180; {_DRAWN}",
             example="revolve([(0, 0), (0.12, 0), (0.09, 0.15), (0.11, 0.25), (0, 0.25)])",
         ),
         _entry(

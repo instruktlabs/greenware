@@ -100,23 +100,38 @@ def present(record: PartsRecord, level: int) -> list[bool]:
     return keep
 
 
-def lost_with_parent(record: PartsRecord, level: int) -> tuple[str, str] | None:
-    """The first group its own rule would draw at this level but that hangs from one left out: both their names."""
+def all_lost_with_parent(record: PartsRecord, level: int) -> list[tuple[str, str]]:
+    """Every distinct (child_group, ancestor_group) pair whose own rule would draw at `level` but that hangs from
+    an ancestor left out at `level`, in part order."""
     def out(part) -> bool:
         r = rule(record, part.group)
         if isinstance(r, int):
             return level >= r
         return isinstance(r, ShowFromRecord) and not (level >= r.show_from and (r.until is None or level < r.until))
 
+    found: list[tuple[str, str]] = []
+    seen: set[tuple[str, str]] = set()
     for part in record.parts:
         if isinstance(rule(record, part.group), FoldRecord):
             continue  # it goes with the group it folds into, whatever it is on
+        if out(part):
+            continue
         above = part
-        while not out(part) and above.on is not None:
+        while above.on is not None:
             above = record.parts[above.on]
             if out(above):
-                return part.group, above.group
-    return None
+                pair = (part.group, above.group)
+                if pair not in seen:
+                    seen.add(pair)
+                    found.append(pair)
+                break
+    return found
+
+
+def lost_with_parent(record: PartsRecord, level: int) -> tuple[str, str] | None:
+    """The first group its own rule would draw at this level but that hangs from one left out: both their names."""
+    lost = all_lost_with_parent(record, level)
+    return lost[0] if lost else None
 
 
 def _fold_depth(record: PartsRecord, group: str) -> int:

@@ -218,7 +218,7 @@ def draw_loft(params: dict, level: int = 0) -> Mesh:
         lengths = np.linalg.norm(steps, axis=1)
         if lengths.min() <= 1e-9:
             raise ValueError("neighbouring loft path points are in the same place; move one of them")
-        tangent, normal, binormal, share = _frames(centers, False, kind="loft")
+        tangent, normal, binormal, share = _frames(centers, False, kind="loft", up=params.get("up"))
         frames = np.stack([normal, binormal, tangent], axis=1)
         rings = np.array([center + outline @ frame[:2] for center, outline, frame in zip(centers, outlines, frames)])
         advance = np.einsum("jki,ji->jk", np.diff(rings, axis=0), steps / lengths[:, None])
