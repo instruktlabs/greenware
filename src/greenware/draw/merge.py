@@ -7,7 +7,7 @@ import numpy as np
 
 from greenware.draw.kinds import draw_shape, faces_with_their_normals, has_mesh
 from greenware.draw.mesh import Mesh, place
-from greenware.record.schema import DropRecord, PartsRecord, SimplifyRecord
+from greenware.record.schema import DropRecord, PartsRecord, ShowFromRecord, SimplifyRecord
 
 
 @dataclass
@@ -34,6 +34,7 @@ class Level:
     card: bytes | None = None  # the two projected views, in one RGBA atlas
     reduction_m: float = 0.  # largest meshoptimizer error scaled to that part's longest side
     reduction_notes: list[tuple[int, str]] = field(default_factory=list)  # attempted level and transient diagnostic
+    group_faces: dict[str, np.ndarray] = field(default_factory=dict)  # world faces for groups paired via replaces()
 
     @property
     def triangles(self) -> int:
@@ -186,19 +187,33 @@ def draw_level(record: PartsRecord, level: int = 0, *, binary=None, group_slots:
         from greenware.levels.meshopt import reduce_with_reasons
 
         reduced = reduce_with_reasons(jobs, level)
+    tracked_groups = set()
+    if record.levels is not None:
+        for g, r in record.levels.rules.items():
+            if isinstance(r, ShowFromRecord) and r.replaces is not None:
+                tracked_groups.add(g)
+                tracked_groups.add(r.replaces)
+    group_faces_raw: dict[str, list[np.ndarray]] = {}
     for p, world, local, small_side in surfaces:
         if isinstance(rules.get(p.group), SimplifyRecord):
+            orig_tris = local.triangles
             local, error_m, reason = next(reduced)
             if level:
                 if reason:
-                    note = (f"At requested level {level}, simplify kept all {local.triangles} triangles "
-                            f"of part {p.id} ({p.group}). {reason}")
+                    if local.triangles < orig_tris:
+                        note = (f"At requested level {level}, simplify reduced part {p.id} ({p.group}) to "
+                                f"{local.triangles} triangles ({local.triangles / orig_tris:.0%}). {reason}")
+                    else:
+                        note = (f"At requested level {level}, simplify kept all {local.triangles} triangles "
+                                f"of part {p.id} ({p.group}). {reason}")
                     reduction_notes.append((level, note))
                 # A planar retriangulation can be exact. Keep a positive switch even then.
                 reduction_m = max(error_m, reduction_m, 1.e-5)
         if record.levels is not None:
             sizes[p.id] = (small_side, area(local.positions, local.indices))
         mesh = local.transformed(world)
+        if p.group in tracked_groups and len(mesh.indices):
+            group_faces_raw.setdefault(p.group, []).append(mesh.positions[mesh.indices.reshape(-1, 3)])
         if "weight_bones" in p.shape.params:
             # Source indices refer to the mesh's own table. A simplification
             # gathers whole vertex rows, including the two sides of a seam.
@@ -236,7 +251,7 @@ def draw_level(record: PartsRecord, level: int = 0, *, binary=None, group_slots:
                 # An explicitly retained, author-weighted mesh already carries its
                 # own rows. Reprojecting them could weld a coincident skin seam.
                 retained = ("weight_bones" in p.shape.params and mesh.joints is not None
-                            and (rule == "keep" or isinstance(rule, DropRecord)))
+                            and (rule == "keep" or isinstance(rule, (DropRecord, ShowFromRecord))))
                 if not retained and has_mesh(p.shape.model_dump()) and not isinstance(rule, SimplifyRecord):
                     from greenware.author.levels import rule_argument
 
@@ -297,8 +312,9 @@ def draw_level(record: PartsRecord, level: int = 0, *, binary=None, group_slots:
         rank = {None: -1, **{s.name: i for i, s in enumerate(record.slots)}}
         places = sorted(places, key=lambda k: rank[k[3]])
     prims = [Primitive(k[1], _concat(by_place[k]), k[0], k[2], *k[3:]) for k in places]
+    group_faces = {g: np.concatenate(parts) for g, parts in group_faces_raw.items()}
     return Level(level, prims, joints, points, sizes, notes, images if record.unwrap else [], feet, ribbon_uv,
-                 anchors, reduction_m=reduction_m, reduction_notes=reduction_notes)
+                 anchors, reduction_m=reduction_m, reduction_notes=reduction_notes, group_faces=group_faces)
 
 
 def part_mesh(record: PartsRecord, p, level: int, worlds, *, binary, proxies, bevelled) -> tuple[Mesh, float | None]:

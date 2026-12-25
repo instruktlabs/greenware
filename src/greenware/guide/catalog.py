@@ -810,8 +810,8 @@ def _api_entries() -> list[dict[str, Any]]:
             "Asset.levels",
             "Declare far levels (2 to 6) with grouped rules for keeping, thinning, folding, dropping and using stand-ins.",
             tags=("far-levels", "performance", "thin", "drop", "stand-in", "fold", "calibration"),
-            aliases=("drop", "thin", "far-levels", "stand-in", "show_from", "block", "fold", "calibrate",
-                     "card", "crossed cards", "simplify", "decimate"),
+            aliases=("drop", "thin", "far-levels", "stand-in", "show_from", "replaces", "block", "fold", "calibrate",
+                     "card", "crossed cards", "simplify", "decimate", "shared_images"),
             contract={
                 "fraction": "With simplify(.5) on a group, each level aims for half the previous triangles. "
                             "Seams and boundaries can stop it early. Set a triangle target for a hard budget.",
@@ -829,10 +829,11 @@ def _api_entries() -> list[dict[str, Any]]:
                         "Greenware switches a level in where what it leaves out draws 1.5 px; build warns when the "
                         f"asset is then under {SMALLEST_PX} px, with the step; only build gives that note, not measure.",
                 "show_from": "show_from(2) reveals an authored group from level 2 onward. It still follows "
-                             "its parent's visibility. A part with moves= cannot be shown only from a far level: "
-                             "build refuses it, so give a far stand-in on= a part that is there at every level and "
-                             "no moves= of its own. show_from(1, until=2) leaves again at level 2, for a stand-in "
-                             "that belongs to the middle distance only.",
+                             "its parent's visibility. On bones it needs mesh(..., weights=...). show_from(1, until=2) "
+                             "leaves at level 2. replaces('near', 1) pairs a stand-in with what it replaces so the "
+                             "switch distance uses surface difference instead of full width.",
+                "shared_images": "shared_images=True embeds textures in level 0 only; far levels keep material names "
+                                 "for importers to reuse level 0's maps.",
                 "block": "block(2) replaces a dense, static group by one box from level 2 onward if the closed "
                          "parts together occupy at least 85% of the box. The box follows the first part's axes. "
                          "For sparse or moving parts, author a stand-in with show_from(2).",
@@ -1864,7 +1865,8 @@ def _live_callables() -> dict[str, list[tuple[str, Any]]]:
     ]
     found["api:error"] = [("GreenwareError", GreenwareError.__init__)]
     found["api:moves"] = [("hinge", greenware.hinge), ("slide", greenware.slide)]
-    found["api:levels"].extend([("show_from", greenware.show_from), ("block", greenware.block),
+    found["api:levels"].extend([("show_from", greenware.show_from), ("replaces", greenware.replaces),
+                                ("block", greenware.block),
                                 ("fold", greenware.fold), ("card", greenware.card), ("simplify", greenware.simplify)])
     found["api:streams"] = [("streams", greenware.streams)]
     from greenware.declare import DECLARING
@@ -2352,7 +2354,8 @@ def capabilities_report() -> dict[str, Any]:
         "part_kinds": list(KINDS),
         "growing_kinds": list(GROWING),
         "geom_helpers": list(geom.__all__),
-        "level_rules": ["keep", "thin", "simplify()", "drop(from_level=n)", "show_from(n)", "show_from(n, until=m)", "block(n)",
+        "level_rules": ["keep", "thin", "simplify()", "drop(from_level=n)", "show_from(n)", "show_from(n, until=m)",
+                        "replaces(group, from_level=n)", "block(n)",
                         "last=card()"],
         "motion_kinds": ["slide", "hinge"],
         "collision_shapes": ["box", "capsule", "hull"],

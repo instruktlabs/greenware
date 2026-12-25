@@ -35,8 +35,26 @@ DETAIL_DIGITS = 6  # details are stored to the micrometre
 
 def rule(record: PartsRecord, group: str) -> str | int | BlockRecord | ShowFromRecord | FoldRecord | SimplifyRecord:
     """Return the group's rule, using an integer for the level it drops from."""
-    r = record.levels.rules.get(group, "keep") if record.levels is not None else "keep"
+    if record.levels is None:
+        return "keep"
+    r = record.levels.rules.get(group)
+    if r is None:
+        # If another group explicitly replaces `group` starting at level k, drop `group` at k automatically.
+        starts = [other.show_from for other in record.levels.rules.values()
+                  if isinstance(other, ShowFromRecord) and other.replaces == group]
+        return min(starts) if starts else "keep"
     return r.drop if isinstance(r, DropRecord) else r
+
+
+def replacement_pairs(record: PartsRecord, level: int) -> list[tuple[str, str]]:
+    """Every (replaced_group, standin_group) pair where `standin_group` replaces `replaced_group` starting at `level`."""
+    if record.levels is None or level < 1:
+        return []
+    return [
+        (r.replaces, group)
+        for group, r in record.levels.rules.items()
+        if isinstance(r, ShowFromRecord) and r.replaces is not None and r.show_from == level
+    ]
 
 
 def block_leads(record: PartsRecord, level: int) -> dict[str, int]:
@@ -289,22 +307,28 @@ def area(positions: np.ndarray, indices: np.ndarray) -> float:
     return float(np.linalg.norm(np.cross(tri[:, 1] - tri[:, 0], tri[:, 2] - tri[:, 0]), axis=1).sum() / 2.0)
 
 
-def details(record: PartsRecord, sizes: list[dict[int, tuple[float, float]]], reductions=None) -> list[float]:
+def details(record: PartsRecord, sizes: list[dict[int, tuple[float, float]]], reductions=None,
+            replacements=None) -> list[float]:
     """Each level's detail but the last's, in metres. `sizes[k]` gives each part level k draws as (width,
     area)."""
     out: list[float] = []
     before = 0.0
     for k in range(len(sizes) - 1):
         here, after = present(record, k), present(record, k + 1)
+        pairs = replacement_pairs(record, k + 1)
+        paired_old = {old for old, _ in pairs}
+        paired_new = {new for _, new in pairs}
         thinned = [(w, a) for pid, (w, a) in sizes[k].items() if rule(record, record.parts[pid].group) == "thin"]
         total = math.fsum(a for _, a in thinned)  # fsum: exact, so alike on every Python (sum() is not)
         leaves = math.fsum(w * a for w, a in thinned) / total if total > 0 else 0.0
         dropped = [sizes[k][p.id][0] for p in record.parts
-                   if here[p.id] and not after[p.id] and rule(record, p.group) != "thin"]
+                   if here[p.id] and not after[p.id] and rule(record, p.group) != "thin"
+                   and p.group not in paired_old]
         blocks = block_leads(record, k + 1)
         replaced = [w for pid, (w, _) in sizes[k].items()
                     if record.parts[pid].group in blocks and k < rule(record, record.parts[pid].group).block]
-        added = [w for pid, (w, _) in sizes[k + 1].items() if not here[pid] and after[pid]]
+        added = [w for pid, (w, _) in sizes[k + 1].items()
+                 if not here[pid] and after[pid] and record.parts[pid].group not in paired_new]
         curved = 0.
         if record.bones:
             # Chord deviation grows approximately as the inverse square of the number of sides.
@@ -313,9 +337,10 @@ def details(record: PartsRecord, sizes: list[dict[int, tuple[float, float]]], re
 
             curved = CHORD_M / FEWER ** (2 * (k + 1))
         reduction = reductions[k + 1] if reductions else 0.
-        d = max([leaves, *dropped, *replaced, *added, *bevel_strips(record, k), before / IN_ORDER, curved, reduction])
+        standin = replacements[k + 1] if replacements else 0.
+        d = max([leaves, *dropped, *replaced, *added, *bevel_strips(record, k), before / IN_ORDER, curved, reduction, standin])
         d = round(d, DETAIL_DIGITS)
-        if reduction and d <= before:
+        if (reduction or standin) and d <= before:
             d = round(before + 10 ** -DETAIL_DIGITS, DETAIL_DIGITS)
         out.append(d)
         before = d

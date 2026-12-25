@@ -57,23 +57,26 @@ def material_definition(name: str, two_sided: bool = False, authored=None, *,
     alpha_mode = _mat_attr(authored, "alpha_mode")
     alpha_cutoff = _mat_attr(authored, "alpha_cutoff")
 
+    has_base_map = base_tex is not None or _mat_attr(authored, "base_map") is not None
+    has_mr_map = mr_tex is not None or _mat_attr(authored, "mr_map") is not None
+
     if base_color is not None:
         factor = [float(c) for c in base_color]
-    elif base_tex is not None:
+    elif has_base_map:
         factor = [1.0, 1.0, 1.0, 1.0]
     else:
         factor = list(colour)
 
     if metallic is not None:
         m_val = float(metallic)
-    elif mr_tex is not None:
+    elif has_mr_map:
         m_val = 1.0
     else:
         m_val = metal
 
     if roughness is not None:
         r_val = float(roughness)
-    elif mr_tex is not None:
+    elif has_mr_map:
         r_val = 1.0
     else:
         r_val = rough
@@ -112,7 +115,7 @@ def material_definition(name: str, two_sided: bool = False, authored=None, *,
 
 
 def level_materials(prims: list["GlbPrimitive"], two_sided=frozenset(), authored_materials=None,
-                    binary=None, slot_roles=None) -> tuple[list[dict], list[bytes], list[int]]:
+                    binary=None, slot_roles=None, *, omit_images: bool = False) -> tuple[list[dict], list[bytes], list[int]]:
     """Deterministic glTF materials, deduplicated PNG images, and texture->image indices for one level."""
     materials: list[dict] = []
     images: list[bytes] = []
@@ -121,7 +124,7 @@ def level_materials(prims: list["GlbPrimitive"], two_sided=frozenset(), authored
     tex_by_img: dict[int, int] = {}
 
     def register_tex(tex_ref) -> int | None:
-        if tex_ref is None:
+        if tex_ref is None or omit_images:
             return None
         if isinstance(tex_ref, bytes):  # generated cutout, rebuilt from level 0
             sha = hashlib.sha256(tex_ref).hexdigest()
@@ -205,8 +208,18 @@ def doc_material_identities(doc: dict, prims: list) -> list[dict]:
         if p.material not in by_name:
             by_name[p.material] = tuple(getattr(p, key + "_image", None)
                                         for key in ("base", "mr", "normal", "occlusion"))
-    return [_material_with_tex_digests(mat, *by_name.get(mat.get("name", ""), (None,) * 4))
-            for mat in doc.get("materials", [])]
+    out = []
+    for mat in doc.get("materials", []):
+        pbr = mat.get("pbrMetallicRoughness", {})
+        base_img, mr_img, normal_img, occ_img = by_name.get(mat.get("name", ""), (None,) * 4)
+        out.append(_material_with_tex_digests(
+            mat,
+            base_img if "baseColorTexture" in pbr else None,
+            mr_img if "metallicRoughnessTexture" in pbr else None,
+            normal_img if "normalTexture" in mat else None,
+            occ_img if "occlusionTexture" in mat else None,
+        ))
+    return out
 
 
 @dataclass
@@ -323,7 +336,8 @@ def to_glb_primitive(material, positions, normals, uv0, values, value_layout, in
 
 
 def write_glb(name: str, prims: list[GlbPrimitive], extras: dict, two_sided=frozenset(),
-              nodes: list[GlbNode] = (), skin=None, authored_materials=None, binary=None, slot_roles=None) -> bytes:
+              nodes: list[GlbNode] = (), skin=None, authored_materials=None, binary=None, slot_roles=None,
+              *, omit_images: bool = False) -> bytes:
     """One level. Without moving parts or attachment points: one node and one mesh, named after the asset. With
     them, the root node holds the parts that stay, each moving part's node, a child of its parent's node, holds
     its own mesh, and each attachment point is an empty node, socket_<name>, in the node its part rides in.
@@ -333,6 +347,7 @@ def write_glb(name: str, prims: list[GlbPrimitive], extras: dict, two_sided=froz
     b = _Bin()
     materials, images_bytes, tex_sources = level_materials(
         prims, two_sided=two_sided, authored_materials=authored_materials, binary=binary, slot_roles=slot_roles,
+        omit_images=omit_images,
     )
     mat_index = {m["name"]: i for i, m in enumerate(materials)}
     gl_prims = []

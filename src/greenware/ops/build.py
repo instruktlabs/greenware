@@ -57,6 +57,9 @@ class BuildResult(PictureResult):
         default=None, exclude_if=lambda v: v is None,
         description="only when the report could not be kept inside its limit even with every list cut to its count: "
                     "`characters`, the length of this JSON answer, and `limit`, the characters it should fit in")
+    duplicate_image_bytes: int = Field(default=0, exclude_if=lambda v: not v,
+                                       description="bytes of embedded images repeated across far-level GLBs; "
+                                                   "set levels(..., shared_images=True) to embed maps in level 0 only")
     timing_s: dict[str, float] = Field(
         default_factory=dict,
         description="how long this build took, in seconds, by stage: program (running and reading it), functions "
@@ -154,6 +157,11 @@ class BuildResult(PictureResult):
         lines.append(f"{'bundle':<10} {self.bundle}/")
         if self.bundle_generation:
             lines.append(f"{'generation':<10} {self.bundle_generation}")
+        if self.duplicate_image_bytes:
+            kb = self.duplicate_image_bytes / 1024
+            size_str = f"{kb / 1024:.2f} MB" if kb >= 1024 else f"{kb:.1f} KB"
+            lines.append(f"{'images':<10} far levels duplicate {size_str} of embedded images; "
+                         "use levels(..., shared_images=True) to embed maps in level 0 only")
         lines += [f"{'note':<10} {note}" for note in self.measures.inside_not_checked]
         if self.timing_s:
             lines.append(f"{'time':<10} " + "   ".join(f"{k.replace('_', ' ')} {v:.2f} s" for k, v in self.timing_s.items()))
@@ -760,6 +768,11 @@ def build(program: str, params: dict | None = None, out: str = "out", text: str 
     except (OSError, GreenwareError) as e:  # it is marked failed, so nothing takes it for this bundle
         left = f"{shown(failed_dir)} could not be cleared: {getattr(e, 'message', None) or getattr(e, 'strerror', None) or e}"
     times["writing"] += perf_counter() - started
+    dup_image_bytes = 0
+    if len(levels) > 1 and not side.get("shared_images"):
+        for doc, _ in scene.levels[1:]:
+            bvs = doc.get("bufferViews", [])
+            dup_image_bytes += sum(bvs[idx]["byteLength"] for idx in {img["bufferView"] for img in doc.get("images", [])})
     result = BuildResult(
         device=info,
         pictures=[shown(out_dir / name) for name in drawn],
@@ -769,6 +782,7 @@ def build(program: str, params: dict | None = None, out: str = "out", text: str 
         recipe_id=bundle["recipe"]["id"],
         output_id=side["output_id"],
         bundle_generation=bundle["generation"],
+        duplicate_image_bytes=dup_image_bytes,
         levels=[LevelReport(
             level=lv.index, file=x["file"], triangles=x["triangles"], draw_calls=len(lv.primitives),
             draw_calls_added=(len(lv.primitives) - len({(p.node, p.swap_slot, p.material) for p in lv.primitives})

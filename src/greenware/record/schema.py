@@ -684,6 +684,7 @@ class ShowFromRecord(BaseModel):
     model_config = ConfigDict(extra="forbid")
     show_from: int = Field(ge=1, strict=True)
     until: int | None = Field(default=None, ge=2, strict=True)
+    replaces: str | None = Field(default=None, pattern=NamePattern)
 
     @model_validator(mode="after")
     def _ends_later(self) -> "ShowFromRecord":
@@ -725,6 +726,7 @@ class LevelsRecord(BaseModel):
     model_config = ConfigDict(extra="forbid")
     count: int = Field(ge=2, le=6)
     card: int | None = Field(default=None, ge=32, le=1024, strict=True)
+    shared_images: bool = False
     rules: dict[str, Literal["keep", "thin"] | DropRecord | ShowFromRecord | BlockRecord | FoldRecord | SimplifyRecord] = Field(
         default_factory=dict)
     calibrated: CalibratedRecord | None = None  # written only by a build whose program sets a cover target
@@ -1345,9 +1347,14 @@ class PartsRecord(BaseModel):
                 raise ValueError(f"part {p.id} ({p.group}) is on no bone: in an asset with bones, every part sits "
                                  f"on a bone, or on a part that does")
         later = "not built yet"
-        if self.levels is not None and any(isinstance(r, ShowFromRecord) for r in self.levels.rules.values()):
-            raise ValueError("levels: a part using show_from has no full-detail surface to copy bone weights from. "
-                             "Keep it from level zero or use drop.")
+        if self.levels is not None:
+            show_groups = {g for g, r in self.levels.rules.items() if isinstance(r, ShowFromRecord)}
+            for p in self.parts:
+                if p.group in show_groups and not (p.shape.kind == "mesh" and "weight_bones" in p.shape.params):
+                    raise ValueError(
+                        f"levels: part {p.id} ({p.group}) uses show_from on bones without authored weights. "
+                        "Give its mesh(..., weights=...), or keep it from level zero."
+                    )
         if any(p.moves is not None for p in self.parts):
             raise ValueError(f"moves: moving parts in an asset with bones are {later}")
         owners: dict[str, set[str | None]] = {}
@@ -1554,6 +1561,21 @@ class PartsRecord(BaseModel):
                 if (getattr(rule, "until", None) or 0) >= levels.count:
                     raise ValueError(f"levels: {group} uses until={rule.until}, past the last of {levels.count}. "
                                      "Leave until out to keep it to the last level")
+                if isinstance(rule, ShowFromRecord) and rule.replaces is not None:
+                    target = rule.replaces
+                    if target not in groups:
+                        raise ValueError(f"levels: {group} replaces {target!r}, which the asset does not have")
+                    if target == group:
+                        raise ValueError(f"levels: {group} cannot replace itself")
+                    other = levels.rules.get(target)
+                    if other is not None:
+                        ok = ((isinstance(other, DropRecord) and other.drop == rule.show_from)
+                              or (isinstance(other, ShowFromRecord) and other.until == rule.show_from))
+                        if not ok:
+                            raise ValueError(
+                                f"levels: {group} replaces {target} at level {rule.show_from}, but {target} has a "
+                                f"conflicting rule; omit {target}'s rule or drop it at level {rule.show_from}"
+                            )
         # Every level must draw something and every drop must be reachable.
         from greenware.levels.rules import level_count, lost_with_parent, present
 

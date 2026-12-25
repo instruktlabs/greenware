@@ -24,7 +24,7 @@ from . import declare
 _AUTHOR_EXPORTS = frozenset({
     "Asset", "AssetRef", "BoneRef", "Drop", "Moves", "PartRef", "Scene", "Shape", "Streams",
     "bevel", "block", "box", "capsule", "card", "cut", "cylinder", "drop", "ellipsoid", "fold", "hinge",
-    "intersect", "join", "loft", "mesh", "revolve", "ribbon", "show_from", "slide",
+    "intersect", "join", "loft", "mesh", "replaces", "revolve", "ribbon", "show_from", "slide",
     "simplify", "sphere", "stem", "streams", "sweep", "tube", "chamfer", "fillet",
 })
 
@@ -71,5 +71,5 @@ def __dir__() -> list[str]:
 
 __all__ = ["Asset", "AssetRef", "BoneRef", "Drop", "GreenwareError", "Moves", "PartRef", "Scene", "Shape", "Streams", "bevel", "block", "box", "capsule",
            "card", "cut", "cylinder", "draw", "drop", "ellipsoid", "fold", "geom", "hinge", "intersect", "join", "loft", "mesh", "read",
-           "revolve", "ribbon", "show_from", "simplify", "slide", "sphere", "stem", "streams", "sweep", "tube", "declare",
+           "replaces", "revolve", "ribbon", "show_from", "simplify", "slide", "sphere", "stem", "streams", "sweep", "tube", "declare",
            "chamfer", "fillet"]
