@@ -33,7 +33,7 @@ npm run typecheck
 ```
 
 For an interactive preview, stage the media first. The repository and Python package
-exclude generated site media (aside from the six curated root README stills under
+exclude generated site media (aside from the curated root README stills under
 `../docs/showcase/*.webp`, which are separate from `site/public/stills/`). The site needs
 the approved models, stills and Sprout artwork.
 Films are optional during development. To restore an approved local media snapshot,
