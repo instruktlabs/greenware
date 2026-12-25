@@ -116,6 +116,125 @@ def _part_key(level, mesh):
     return "/".join((str(level), mesh.node or "", mesh.swap_slot or "", mesh.material))
 
 
+def _flat_eligible(p: dict, keep_separate: set[str]) -> bool:
+    """Whether a primitive can merge into a flat vertex-colored MeshPart on its rigid island."""
+    if p.get("material") in keep_separate or p.get("role") in keep_separate:
+        return False
+    if p.get("neon") or p.get("base_map") or p.get("joints") is not None:
+        return False
+    if float(p.get("opacity", 1.0)) < 1.0 - 1e-6:
+        return False
+    return True
+
+
+def _merge_flat_bucket(level_idx: int, island_key: tuple, bucket_idx: int, items: list[dict]) -> dict:
+    """Merge a bucket of flat-color primitives on one rigid island into a single vertex-colored primitive."""
+    node, outfit, two_sided = island_key
+    positions, normals, uv0, indices, colors = [], [], [], [], []
+    value_names = sorted({k for p in items for k in (p.get("values") or {})})
+    merged_values: dict[str, list[float]] = {k: [] for k in value_names}
+    offset = 0
+    for p in items:
+        pos = p["positions_m"]
+        n = len(pos)
+        positions.extend(pos)
+        normals.extend(p["normals"])
+        uv0.extend(p["uv0"])
+        indices.extend(i + offset for i in p["indices"])
+        r, g, b = p.get("color", [1.0, 1.0, 1.0])
+        if p.get("colors") is not None:
+            for c in p["colors"]:
+                a = c[3] if len(c) > 3 else 1.0
+                colors.append([c[0] * r, c[1] * g, c[2] * b, a])
+        else:
+            rgba = [float(r), float(g), float(b), 1.0]
+            colors.extend([rgba] * n)
+        pvals = p.get("values") or {}
+        for k in value_names:
+            merged_values[k].extend(pvals[k] if k in pvals else [0.0] * n)
+        offset += n
+    suffix = f"_{bucket_idx}" if bucket_idx else ""
+    mat_name = f"flat_combined{suffix}"
+    out = {
+        "material": mat_name,
+        "positions_m": positions,
+        "normals": normals,
+        "uv0": uv0,
+        "indices": indices,
+        "color": [1.0, 1.0, 1.0],
+        "opacity": 1.0,
+        "two_sided": bool(two_sided),
+        "colors": colors,
+    }
+    if "key" in items[0]:
+        out.update(
+            key=f"{level_idx}/{node or ''}/{outfit or ''}/{mat_name}",
+            role=mat_name,
+            node=node,
+            outfit=outfit,
+            values=merged_values,
+        )
+    return out
+
+
+def combine_flat_level(level: dict, *, keep_separate: set[str] = frozenset()) -> tuple[int, int]:
+    """Combine eligible opaque flat-color primitives per rigid island into vertex-colored MeshParts.
+
+    Returns `(mesh_parts_before, mesh_parts_after)` and updates `level` in place.
+    """
+    prims = level["primitives"]
+    before = len(prims)
+    level_idx = int(level.get("level", 0))
+    grouped: dict[tuple, list[dict]] = {}
+    passthrough: list[dict] = []
+    for p in prims:
+        if _flat_eligible(p, keep_separate):
+            key = (p.get("node"), p.get("outfit"), bool(p.get("two_sided", False)))
+            grouped.setdefault(key, []).append(p)
+        else:
+            passthrough.append(p)
+
+    merged: list[dict] = []
+    for island_key, items in grouped.items():
+        if len(items) == 1:
+            merged.append(items[0])
+            continue
+        # Respect Roblox Studio's 60,000-vertex and 20,000-triangle per-MeshPart limits.
+        buckets: list[list[dict]] = []
+        cur: list[dict] = []
+        cur_v, cur_t = 0, 0
+        for p in items:
+            nv, nt = len(p["positions_m"]), len(p["indices"]) // 3
+            if cur and (cur_v + nv > 60_000 or cur_t + nt > 20_000):
+                buckets.append(cur)
+                cur, cur_v, cur_t = [], 0, 0
+            cur.append(p)
+            cur_v += nv
+            cur_t += nt
+        if cur:
+            buckets.append(cur)
+        for b_idx, bucket in enumerate(buckets):
+            if len(bucket) == 1:
+                merged.append(bucket[0])
+            else:
+                merged.append(_merge_flat_bucket(level_idx, island_key, b_idx, bucket))
+
+    merged.extend(passthrough)
+    level["primitives"] = merged
+    level["mesh_parts"] = len(merged)
+    return before, len(merged)
+
+
+def combine_flat_plan(plan: dict, *, keep_separate: set[str] = frozenset()) -> tuple[int, int]:
+    """Apply `combine_flat_level` across every level in a multi-level Studio plan."""
+    before_total = after_total = 0
+    for lv in plan["levels"]:
+        b, a = combine_flat_level(lv, keep_separate=keep_separate)
+        before_total += b
+        after_total += a
+    return before_total, after_total
+
+
 def asset_plan(bundle) -> dict:
     """Take everything needed for import while open_bundle still pins the revision."""
     return _asset_plan(bundle)

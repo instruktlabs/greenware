@@ -403,20 +403,24 @@ def matrix_report(bundle, work, out, roles, sheet):
                         files_sha256=digests, timing_s=round(time.monotonic()-start, 2)), picture
 
 
-def prepare(bundle, run):
+def prepare(bundle, run, *, combine_flat: bool = False, keep_separate: list[str] | None = None):
     """Publish each checked model together with its own native receipt, never over an earlier one."""
     from greenware.bundle.read import open_bundle
     from greenware.ops.paths import shown
     from greenware.ops.roblox import RobloxPreview, _write_script
-    from greenware.ops.roblox_asset import asset_plan
+    from greenware.ops.roblox_asset import asset_plan, combine_flat_plan
 
     with open_bundle(bundle, runtime=True) as current:
         plan = asset_plan(current)
+        before_parts = None
+        if combine_flat:
+            before_parts, _ = combine_flat_plan(plan, keep_separate=set(keep_separate or ()))
         levels = plan["levels"]
         path = _write_script(current.path, 0, importer(plan).encode("utf-8"))
         result = RobloxPreview(
             editable=True, asset=current.asset, bundle_generation=current.generation, level=0, levels=len(levels),
             mesh_parts=sum(v["mesh_parts"] for v in levels),
+            mesh_parts_before=before_parts,
             triangles=sum(len(p["indices"]) // 3 for v in levels for p in v["primitives"]),
             script=shown(path), skipped=plan["skipped"])
         if run:

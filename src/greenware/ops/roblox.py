@@ -35,14 +35,34 @@ class RobloxPreview(BaseModel):
     levels: int = 1
     model: str = ""
     rojo_sha256: str | None = Field(default=None, exclude_if=lambda v: v is None)
+    mesh_parts_before: int | None = Field(default=None, exclude_if=lambda v: v is None)
+    loader: str | None = Field(default=None, exclude_if=lambda v: v is None)
+    chunks: list[str] = Field(default_factory=list, exclude_if=lambda v: not v)
+    manifest: str | None = Field(default=None, exclude_if=lambda v: v is None)
+    missing_digests: list[str] = Field(default_factory=list, exclude_if=lambda v: not v)
 
     def text(self) -> str:
+        combined = (f" (combined from {self.mesh_parts_before} mesh parts)"
+                    if self.mesh_parts_before is not None else "")
+        if self.manifest:
+            head = (f"{self.asset}, hosted module {self.script}" if self.script != self.manifest
+                    else f"{self.asset}, mesh manifest {self.manifest}")
+            lines = [f"{head}: {self.mesh_parts} mesh parts{combined}, {self.triangles} triangles"]
+            if self.script != self.manifest:
+                lines.append(f"Manifest: {self.manifest}")
+                lines.append(f"Missing hosted IDs: {len(self.missing_digests)}"
+                             + (f" ({', '.join(d[:12] for d in self.missing_digests[:6])})"
+                                if self.missing_digests else " (all meshes mapped)"))
+            return "\n".join(lines)
         if self.rojo_sha256:
-            return (f"{self.asset}, local Rojo server module {self.script}\nSHA-256 {self.rojo_sha256}\n"
+            extra = f"\nShared loader: {self.loader}" if self.loader else ""
+            if self.chunks:
+                extra += f"\nChunks: {len(self.chunks)}"
+            return (f"{self.asset}, local Rojo server module {self.script}{combined}\nSHA-256 {self.rojo_sha256}{extra}\n"
                     f"Unpublished Play only. Omits {', '.join(self.skipped)}")
-        summary = f"{self.asset}, level {self.level}: {self.mesh_parts} mesh parts, {self.triangles} triangles"
+        summary = f"{self.asset}, level {self.level}: {self.mesh_parts} mesh parts{combined}, {self.triangles} triangles"
         if self.editable:
-            summary = f"{self.asset}, {self.levels} levels in all, {self.mesh_parts} mesh parts, {self.triangles} triangles"
+            summary = f"{self.asset}, {self.levels} levels in all, {self.mesh_parts} mesh parts{combined}, {self.triangles} triangles"
         text = f"{summary}\nStudio script: {self.script}\n{'Model' if self.editable else 'Preview'} omits: {', '.join(self.skipped)}"
         if self.native_receipt:
             text += f"\nStudio {self.studio_version}: {self.native_receipt}"
@@ -228,8 +248,10 @@ def _verify_receipt(plan: dict, receipt: dict) -> None:
 
 @operation("roblox", targets=("roblox",))
 def roblox(bundle: str, level: int = 0, run: bool = False, editable: bool = False,
-           rojo: bool = False) -> RobloxPreview:
-    """Make a local Studio preview or an editable model. Measure it with run.
+           rojo: bool = False, shared_loader: bool = False, combine_flat: bool = False,
+           keep_separate: list[str] | None = None, manifest: bool = False,
+           hosted: str | None = None) -> RobloxPreview:
+    """Make a Studio preview, editable model, local Play Rojo module, or hosted-mesh export.
 
     Args:
         bundle: the bundle folder returned by build.
@@ -237,29 +259,57 @@ def roblox(bundle: str, level: int = 0, run: bool = False, editable: bool = Fals
         run: measure in a fresh unpublished place, also save an editable model when requested.
         editable: include all levels and a saved-place restore and update helper.
         rojo: generate a server module for rigid props in unpublished local Play.
+        shared_loader: with rojo, emit a reusable greenware_loader.luau and chunk large props.
+        combine_flat: merge opaque flat materials per rigid island into vertex colors.
+        keep_separate: material names to keep apart when combine_flat is set.
+        manifest: write roblox/meshes.manifest.json and centered per-mesh GLBs for uploading.
+        hosted: path to a digest-to-asset-id JSON map to emit a published-game Luau module.
     """
     from greenware.bundle.read import open_bundle
 
+    if hosted is not None:
+        if level or run or editable or rojo or shared_loader or manifest:
+            raise GreenwareError("BAD_ARGUMENT", "hosted export builds a published-game module for every level",
+                                 "pass bundle, hosted, and optional combine_flat/keep_separate")
+        from greenware.ops.roblox_hosted import prepare_hosted
+
+        return prepare_hosted(bundle, hosted, combine_flat=combine_flat, keep_separate=keep_separate)
+    if manifest:
+        if level or run or editable or rojo or shared_loader:
+            raise GreenwareError("BAD_ARGUMENT", "manifest writes per-mesh upload GLBs for every level",
+                                 "pass bundle, manifest, and optional combine_flat/keep_separate")
+        from greenware.ops.roblox_hosted import prepare_manifest
+
+        return prepare_manifest(bundle, combine_flat=combine_flat, keep_separate=keep_separate)
+    if shared_loader and not rojo:
+        raise GreenwareError("BAD_ARGUMENT", "shared_loader applies to local Rojo modules",
+                             "pass rojo=True (--rojo) alongside shared_loader=True")
     if rojo:
         from greenware.ops.rojo import prepare as prepare_rojo
 
         if level or run or editable:
             raise GreenwareError("BAD_ARGUMENT", "local Rojo generates a server module for every level",
-                                 "pass only bundle and rojo")
-        return prepare_rojo(bundle)
+                                 "pass only bundle, rojo, and optional shared_loader/combine_flat/keep_separate")
+        return prepare_rojo(bundle, shared_loader=shared_loader, combine_flat=combine_flat,
+                            keep_separate=keep_separate)
     if editable:
         if level:
             raise GreenwareError("BAD_ARGUMENT", "editable Studio models include every level",
                                  "omit level, then use require(model.Greenware).level(model, " + str(max(0, level)) + ") for a level present in the model")
         from greenware.ops.roblox_native import prepare
 
-        return prepare(bundle, run)
+        return prepare(bundle, run, combine_flat=combine_flat, keep_separate=keep_separate)
     with open_bundle(bundle, runtime=True) as current:
         plan = _plan(current, level)
+        before_parts = None
+        if combine_flat:
+            from greenware.ops.roblox_asset import combine_flat_level
+
+            before_parts, _ = combine_flat_level(plan, keep_separate=set(keep_separate or ()))
         path = _write_script(current.path, level, _script(plan))
         triangles = sum(len(p["indices"]) // 3 for p in plan["primitives"])
         result = RobloxPreview(asset=current.asset, bundle_generation=current.generation, level=level,
-                               mesh_parts=plan["mesh_parts"], triangles=triangles,
+                               mesh_parts=plan["mesh_parts"], mesh_parts_before=before_parts, triangles=triangles,
                                script=shown(path), skipped=plan["skipped"])
     if run:
         from greenware.ops.roblox_studio import run_studio
