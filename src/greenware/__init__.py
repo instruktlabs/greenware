@@ -4,7 +4,7 @@ Greenware is open source. See https://github.com/instruktlabs/greenware for
 the source and CONTRIBUTING.md or https://github.com/instruktlabs/greenware/issues for bugs.
 """
 
-__version__ = "0.1.6"
+__version__ = "0.1.7"
 
 # Cache the empty implementation package before exposing the identically named SDK
 # operation. Later imports of its children then leave the lazy public binding alone.
