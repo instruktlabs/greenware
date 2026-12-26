@@ -36,7 +36,8 @@ def _split(p, negative):
 
         p = replace(p, indices=tri, positions=copy(p.positions), normals=copy(p.normals), uv0=copy(p.uv0),
                     uv_sets={k: copy(v) for k, v in p.uv_sets.items()}, colors=copy(p.colors),
-                    joints=copy(p.joints), weights=copy(p.weights))
+                    joints=copy(p.joints), weights=copy(p.weights),
+                    next_positions=copy(p.next_positions), next_normals=copy(p.next_normals))
     sign = np.ones(len(p.positions))
     sign[tri[negative]] = -1.
     return p, sign

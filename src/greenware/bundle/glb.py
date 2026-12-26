@@ -239,6 +239,8 @@ class GlbPrimitive:
     colors: np.ndarray | None = None  # linear RGBA, optional COLOR_0
     swap_slot: str | None = None  # the swap slot whose own skinned mesh and node hold it (M1-51)
     tangents: np.ndarray | None = None
+    next_positions: np.ndarray | None = None  # (n, 3) float32 in node glTF frame (_NEXT_POSITION)
+    next_normals: np.ndarray | None = None  # (n, 3) float32 in node glTF frame (_NEXT_NORMAL)
 
 
 @dataclass
@@ -313,7 +315,8 @@ class _Bin:
 
 
 def to_glb_primitive(material, positions, normals, uv0, values, value_layout, indices, node=None,
-                     joints=None, weights=None, colors=None, swap_slot=None) -> GlbPrimitive:
+                     joints=None, weights=None, colors=None, swap_slot=None,
+                     next_positions=None, next_normals=None) -> GlbPrimitive:
     n = len(positions)
     sets: dict[int, np.ndarray] = {}
     for name, where in value_layout.items():
@@ -332,6 +335,9 @@ def to_glb_primitive(material, positions, normals, uv0, values, value_layout, in
         None if weights is None else np.asarray(weights, dtype=np.float32),
         None if colors is None else np.asarray(colors, dtype=np.float32),
         swap_slot,
+        None,
+        None if next_positions is None else to_gltf(np.asarray(next_positions, dtype=np.float64)).astype(np.float32),
+        None if next_normals is None else to_gltf(np.asarray(next_normals, dtype=np.float64)).astype(np.float32),
     )
 
 
@@ -361,6 +367,10 @@ def write_glb(name: str, prims: list[GlbPrimitive], extras: dict, two_sided=froz
             attrs["TANGENT"] = b.add(p.tangents, "VEC4", 5126, 34962)
         if p.colors is not None:
             attrs["COLOR_0"] = b.add(p.colors, "VEC4", 5126, 34962)
+        if p.next_positions is not None:
+            attrs["_NEXT_POSITION"] = b.add(p.next_positions, "VEC3", 5126, 34962)
+        if p.next_normals is not None:
+            attrs["_NEXT_NORMAL"] = b.add(p.next_normals, "VEC3", 5126, 34962)
         for s in sorted(p.uv_sets):
             attrs[f"TEXCOORD_{s}"] = b.add(p.uv_sets[s], "VEC2", 5126, 34962)
         if skin is not None:

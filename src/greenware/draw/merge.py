@@ -30,6 +30,7 @@ class Level:
     images: list = field(default_factory=list)  # with unwrap(): each image's size and charts, in the record's order
     feet: dict = field(default_factory=dict)  # per-part basal corners when UV0 no longer encodes them
     ribbon_uv: dict = field(default_factory=dict)  # station and edge before texture packing, for a slide
+    blend_uv: dict = field(default_factory=dict)  # natural pre-unwrap UVs per part, for levels(..., blend=True)
     wind_anchors: list | None = None  # Z by part in author metres, null for a fixed part
     card: bytes | None = None  # the two projected views, in one RGBA atlas
     reduction_m: float = 0.  # largest meshoptimizer error scaled to that part's longest side
@@ -266,7 +267,8 @@ def draw_level(record: PartsRecord, level: int = 0, *, binary=None, group_slots:
                 if mesh.joints is None:
                     mesh.joints, mesh.weights = from_surface(skin_source[p.id], mesh.positions)
     anchors = _wind_anchors(record.parts, drawn, KIND_OF) if has_wind and level == 0 else None
-    feet, ribbon_uv = {}, {}
+    feet, ribbon_uv, blend_uv = {}, {}, {}
+    want_blend = bool(record.levels and record.levels.blend)
     if record.unwrap or any(mat.atlas for mat in (record.materials or {}).values()):
         from greenware.draw.mesh import foot_corners
 
@@ -282,6 +284,17 @@ def draw_level(record: PartsRecord, level: int = 0, *, binary=None, group_slots:
                     and any(b.name == "level_slide" for b in record.behaviours or ())):
                 original = {tuple(point): uv for point, uv in zip(old.positions, old.uv0)}
                 ribbon_uv[part.id] = np.array([original[tuple(point)] for point in laid[part.id].positions])
+            if part.id in laid and want_blend:
+                new_m = laid[part.id]
+                if len(new_m.positions) == len(old.positions) and np.array_equal(new_m.positions, old.positions):
+                    blend_uv[part.id] = old.uv0.copy()
+                else:
+                    by_pn = {(tuple(p_), tuple(n_)): u_ for p_, n_, u_ in zip(old.positions, old.normals, old.uv0)}
+                    by_p = {tuple(p_): u_ for p_, u_ in zip(old.positions, old.uv0)}
+                    blend_uv[part.id] = np.array([
+                        by_pn.get((tuple(p_), tuple(n_)), by_p[tuple(p_)])
+                        for p_, n_ in zip(new_m.positions, new_m.normals)
+                    ])
             if (part.id not in laid or part.shape.kind not in ("ribbon", "stem", "tube")
                     or (part.on is None and not has_wind)):
                 continue
@@ -314,7 +327,7 @@ def draw_level(record: PartsRecord, level: int = 0, *, binary=None, group_slots:
     prims = [Primitive(k[1], _concat(by_place[k]), k[0], k[2], *k[3:]) for k in places]
     group_faces = {g: np.concatenate(parts) for g, parts in group_faces_raw.items()}
     return Level(level, prims, joints, points, sizes, notes, images if record.unwrap else [], feet, ribbon_uv,
-                 anchors, reduction_m=reduction_m, reduction_notes=reduction_notes, group_faces=group_faces)
+                 blend_uv, anchors, reduction_m=reduction_m, reduction_notes=reduction_notes, group_faces=group_faces)
 
 
 def part_mesh(record: PartsRecord, p, level: int, worlds, *, binary, proxies, bevelled) -> tuple[Mesh, float | None]:
@@ -380,6 +393,15 @@ def _concat(meshes: list[Mesh]) -> Mesh:
                         for m in meshes])
         if has_colors else None
     )
+    has_next = any(m.next_positions is not None for m in meshes)
+    next_positions = (
+        np.concatenate([m.next_positions if m.next_positions is not None else m.positions for m in meshes])
+        if has_next else None
+    )
+    next_normals = (
+        np.concatenate([m.next_normals if m.next_normals is not None else m.normals for m in meshes])
+        if has_next else None
+    )
     return Mesh(
         np.concatenate([m.positions for m in meshes]),
         np.concatenate([m.normals for m in meshes]),
@@ -389,4 +411,6 @@ def _concat(meshes: list[Mesh]) -> Mesh:
         np.concatenate([m.joints for m in meshes]) if meshes[0].joints is not None else None,
         np.concatenate([m.weights for m in meshes]) if meshes[0].weights is not None else None,
         colors,
+        next_positions,
+        next_normals,
     )

@@ -37,6 +37,8 @@ class ReadPrimitive:
     normal_image: bytes | None = None
     occlusion_image: bytes | None = None
     tangents: np.ndarray | None = None  # (n, 4) float32. XYZ in the same frame as normals, W is handedness.
+    next_positions: np.ndarray | None = None  # (n, 3) float32, _NEXT_POSITION if present
+    next_normals: np.ndarray | None = None  # (n, 3) float32, _NEXT_NORMAL if present
 
 
 def parse_glb(data: bytes) -> tuple[dict, bytes]:
@@ -127,6 +129,8 @@ def decode_level(raw: bytes, *, skins: list | None = None, compressed: bool | No
             swap_slot,
             embedded(gl.get("normalTexture")), embedded(gl.get("occlusionTexture")),
             accessor(doc, binary, a["TANGENT"]) if "TANGENT" in a else None,
+            accessor(doc, binary, a["_NEXT_POSITION"]) if "_NEXT_POSITION" in a else None,
+            accessor(doc, binary, a["_NEXT_NORMAL"]) if "_NEXT_NORMAL" in a else None,
         ))
     if skins is not None:
         skins.append(doc_skin(doc, binary))
