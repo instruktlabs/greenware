@@ -6,6 +6,8 @@ which the gate sets (M1-53). tests/test_three_routes.py holds one `every_route` 
 from __future__ import annotations
 
 import asyncio
+import contextlib
+import io
 import json
 import os
 import subprocess
@@ -86,7 +88,7 @@ def cli_args(op: str, **kw) -> list[str]:
     return args
 
 
-def cli(op: str, **kw) -> dict:
+def cli_subprocess(op: str, **kw) -> dict:
     proc = subprocess.run(cli_args(op, **kw), capture_output=True, text=True, cwd=os.getcwd(), timeout=900)
     body = json.loads(proc.stdout.strip().splitlines()[-1])
     failed = "error" in body or body.get("ok") is False
@@ -94,12 +96,44 @@ def cli(op: str, **kw) -> dict:
     return _held(body, op, "CLI")
 
 
+def cli(op: str, **kw) -> dict:
+    if os.environ.get("GREENWARE_CLI_SUBPROCESS") == "1":
+        return cli_subprocess(op, **kw)
+    from greenware.ops import cli as gw_cli
+    from greenware.ops import trust as gw_trust
+
+    tokens = cli_args(op, **kw)[3:]
+    out, err = io.StringIO(), io.StringIO()
+    saved_built = set(gw_trust._built)
+    gw_trust._built.clear()
+    try:
+        with contextlib.redirect_stdout(out), contextlib.redirect_stderr(err):
+            try:
+                code = gw_cli.main(tokens)
+            except SystemExit as exc:
+                code = 0 if exc.code is None else exc.code if isinstance(exc.code, int) else 1
+    finally:
+        gw_trust._built.clear()
+        gw_trust._built.update(saved_built)
+    stdout = out.getvalue().strip()
+    body = json.loads(stdout.splitlines()[-1])
+    failed = "error" in body or body.get("ok") is False
+    assert code == (2 if failed else 0), (code, body, err.getvalue()[-2000:])
+    return _held(body, op, "CLI")
+
+
+_MCP_SERVER = None
+
+
 async def _mcp(op: str, kw: dict) -> tuple[dict, list]:
+    global _MCP_SERVER
     from fastmcp import Client
 
     from greenware.ops.mcp import server
 
-    async with Client(server()) as client:
+    if _MCP_SERVER is None:
+        _MCP_SERVER = server()
+    async with Client(_MCP_SERVER) as client:
         res = await client.call_tool(op, {k: v for k, v in kw.items() if v is not None}, raise_on_error=False)
     texts = [c.text for c in res.content if getattr(c, "type", None) == "text"]
     images = [c for c in res.content if getattr(c, "type", None) == "image"]

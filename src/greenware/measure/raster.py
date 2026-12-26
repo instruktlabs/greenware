@@ -49,11 +49,17 @@ def _row_counts_python(tri, x0, nx, hx, y0, ny, hy):
     first = np.maximum(np.ceil((ys.min(axis=1) - y0) / hy - 0.5), 0).astype(np.int64)
     last = np.minimum(np.floor((ys.max(axis=1) - y0) / hy - 0.5), ny - 1).astype(np.int64)
     rows_each = np.maximum(last - first + 1, 0)
-    keep = rows_each > 0
+    xs = tri[:, :, 0]
+    keep = (rows_each > 0) & (xs.max(axis=1) >= x0) & (xs.min(axis=1) <= x0 + nx * hx)
     tri, first, rows_each = tri[keep], first[keep], rows_each[keep]
     if not len(tri):
         return counts
-    edges = [(tri[:, i], tri[:, (i + 1) % 3]) for i in range(3)]
+    edges = []
+    for i in range(3):
+        p, q = tri[:, i], tri[:, (i + 1) % 3]
+        xa, ya = p[:, 0], p[:, 1]
+        xb, yb = q[:, 0], q[:, 1]
+        edges.append((xa, ya, xb - xa, yb - ya, np.minimum(ya, yb), np.maximum(ya, yb), ya != yb))
     ends = np.cumsum(rows_each)
     starts_out, ends_out, rows_out = [], [], []
     lo = 0
@@ -68,14 +74,14 @@ def _row_counts_python(tri, x0, nx, hx, y0, ny, hy):
         y = y0 + (row + 0.5) * hy
         left = np.full(len(which), np.inf)
         right = np.full(len(which), -np.inf)
-        for p, q in edges:
-            ya, yb = p[which, 1], q[which, 1]
-            xa, xb = p[which, 0], q[which, 0]
-            ok = (np.minimum(ya, yb) <= y) & (y <= np.maximum(ya, yb)) & (ya != yb)
-            with np.errstate(divide="ignore", invalid="ignore"):
-                x = xa + (y - ya) * (xb - xa) / (yb - ya)
-            left = np.where(ok, np.minimum(left, x), left)
-            right = np.where(ok, np.maximum(right, x), right)
+        for xa_all, ya_all, dx_all, dy_all, ylo_all, yhi_all, non_h_all in edges:
+            ok = non_h_all[which] & (ylo_all[which] <= y) & (y <= yhi_all[which])
+            if not ok.any():
+                continue
+            w = which[ok]
+            x = xa_all[w] + (y[ok] - ya_all[w]) * dx_all[w] / dy_all[w]
+            left[ok] = np.minimum(left[ok], x)
+            right[ok] = np.maximum(right[ok], x)
         good = left <= right
         i0 = np.maximum(np.ceil((left[good] - x0) / hx - 0.5), 0).astype(np.int64)
         i1 = np.minimum(np.floor((right[good] - x0) / hx - 0.5), nx - 1).astype(np.int64)
@@ -88,9 +94,10 @@ def _row_counts_python(tri, x0, nx, hx, y0, ny, hy):
     if not len(row):
         return counts
     # Join each row's runs: sorted by row then start, a run adds what reaches past every earlier run of its row.
-    order = np.lexsort((i0, row))
     span = nx + 2
-    s = i0[order] + row[order] * span
+    s_raw = row * span + i0
+    order = np.argsort(s_raw)
+    s = s_raw[order]
     e = i1[order] + row[order] * span
     reach = np.maximum.accumulate(e)
     before = np.concatenate(([-1], reach[:-1]))

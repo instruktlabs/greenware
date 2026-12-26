@@ -1,6 +1,7 @@
 """Build and test Greenware's stable ABI wheel on the current machine."""
 import argparse
 from base64 import b64decode
+from concurrent.futures import ThreadPoolExecutor
 from configparser import ConfigParser
 from email import policy
 from email.parser import BytesParser
@@ -535,18 +536,25 @@ def main():
         no_rust = {**clean_env, "PATH": str(work), "RUSTUP_TOOLCHAIN": "greenware-no-toolchain"}
         if any(shutil.which(tool, path=no_rust["PATH"]) for tool in ("cargo", "rustc")):
             raise RuntimeError("The source fallback check needs Rust removed from PATH")
-        for version in ("3.13", "3.12", "3.11"):
-            python = prepare_env(uv, work / f"venv-{version}", version)
+        versions = ("3.13", "3.12", "3.11")
+        pythons = {version: prepare_env(uv, work / f"venv-{version}", version) for version in versions}
+        per_version = max(2, (os.cpu_count() or 6) // len(versions))
+
+        def check_version(version: str) -> None:
+            python = pythons[version]
+            run_dir = work / f"run-{version}"
+            run_dir.mkdir()
             run(f"install native wheel for Python {version}",
                 [uv, "pip", "install", "--python", python, "--no-deps", native_wheel])
-            run("confirm installed wheel", [python, "-I", "-c",
+            run(f"confirm installed wheel (Python {version})", [python, "-I", "-c",
                 "from pathlib import Path; import sys, greenware; "
                 "assert Path(greenware.__file__).is_relative_to(sys.prefix); print(sys.version)"],
-                env=clean_env, cwd=work)
+                env=clean_env, cwd=run_dir)
             for mode in ("1", "0"):
                 env = {**clean_env, "GREENWARE_NATIVE": mode, "GREENWARE_REQUIRE_NATIVE": "1"}
                 run(f"Python {version}, GREENWARE_NATIVE={mode}",
-                    [python, "-I", "-m", "pytest", "-q", *tests], env=env, cwd=work)
+                    [python, "-I", "-m", "pytest", "-q", "-n", str(per_version), "--dist", "worksteal", *tests],
+                    env=env, cwd=run_dir)
             # A fresh URL for each source archive forces a local rebuild while an offline
             # builder can still use its cached uv_build backend.
             fresh_source = work / f"source-{version}" / source.name
@@ -557,14 +565,20 @@ def main():
                  "--no-binary", "greenware", fresh_source], env=no_rust)
             env = {**clean_env, "GREENWARE_NATIVE": "1"}
             env.pop("GREENWARE_REQUIRE_NATIVE", None)
-            run("confirm source installation uses the Python twin", [python, "-I", "-c",
+            run(f"confirm source installation uses the Python twin (Python {version})", [python, "-I", "-c",
                 "import greenware._native as native; "
                 "assert native.capabilities() == {'available': False, 'active': False, 'functions': []}"],
-                env=env, cwd=work)
+                env=env, cwd=run_dir)
             with_fallback = [f"{ROOT}/tests/test_native_twins.py::"
                              "test_discover_capabilities_matches_the_active_switch_on_every_route", *tests[1:]]
             run(f"Python {version}, missing native module",
-                [python, "-I", "-m", "pytest", "-q", *with_fallback], env=env, cwd=work)
+                [python, "-I", "-m", "pytest", "-q", "-n", str(per_version), "--dist", "worksteal", *with_fallback],
+                env=env, cwd=run_dir)
+
+        with ThreadPoolExecutor(max_workers=len(versions)) as pool:
+            futures = [pool.submit(check_version, version) for version in versions]
+            for fut in futures:
+                fut.result()
 
 
 def cli(argv=None):

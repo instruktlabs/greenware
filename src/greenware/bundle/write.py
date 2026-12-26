@@ -44,16 +44,43 @@ def level_file(name: str, i: int) -> str:
     return f"{name}.glb" if i == 0 else f"{name}.{i}.glb"
 
 
+def _surface_gap(faces_a: np.ndarray, faces_b: np.ndarray) -> float:
+    """Deterministic bidirectional surface-to-surface max distance (metres) between two triangle meshes."""
+    from greenware.measure.inside import Near
+
+    def _one_way(src: np.ndarray, dst: np.ndarray) -> float:
+        verts = np.unique(src.reshape(-1, 3), axis=0)
+        centers = src.mean(axis=1)
+        pts = np.vstack([verts, centers])
+        near = Near(dst)
+        tri_idx, w = near(pts)
+        hit = (
+            w[:, 0:1] * dst[tri_idx, 0]
+            + w[:, 1:2] * dst[tri_idx, 1]
+            + w[:, 2:3] * dst[tri_idx, 2]
+        )
+        return float(np.sqrt(np.max(np.sum((pts - hit) ** 2, axis=1))))
+
+    return max(_one_way(faces_a, faces_b), _one_way(faces_b, faces_a), 1e-5)
+
+
 def levels_table(record, levels) -> list[dict]:
     """Each level's file and triangles; with far levels, each but the last also gives the detail its switch is
     measured by (levels/rules.py), so one level shows until that detail would draw under 1.5 pixels."""
-    from greenware.levels.rules import details
+    from greenware.levels.rules import details, replacement_pairs
 
     out = [{"file": level_file(record.asset, lv.index), "triangles": lv.triangles} for lv in levels]
     card = levels[-1].card if levels else None
     real = levels[:-1] if card else levels
     reductions = [lv.reduction_m for lv in real]
-    if any(reductions):
+    replacements = [0.0] * len(real)
+    for k in range(len(real) - 1):
+        for old_group, new_group in replacement_pairs(record, k + 1):
+            fa = real[k].group_faces.get(old_group)
+            fb = real[k + 1].group_faces.get(new_group)
+            if fa is not None and fb is not None and len(fa) and len(fb):
+                replacements[k + 1] = max(replacements[k + 1], _surface_gap(fa, fb))
+    if any(reductions) or any(replacements):
         # Unity caps relative transition height at 1. Delay the switch on every
         # target until the whole longest side fits the 1080-line reference view.
         meshes = [p.mesh.positions for p in real[0].primitives]
@@ -61,7 +88,8 @@ def levels_table(record, levels) -> list[dict]:
         upper = np.max([v.max(axis=0) for v in meshes], axis=0)
         floor_m = float(np.ceil(float((upper - lower).max()) * 1.5e6 / 1080) / 1.e6)
         reductions = [max(r, floor_m) if r else 0. for r in reductions]
-    for entry, d in zip(out, details(record, [lv.sizes for lv in real], reductions)):
+        replacements = [max(r, floor_m) if r else 0. for r in replacements]
+    for entry, d in zip(out, details(record, [lv.sizes for lv in real], reductions, replacements)):
         entry["detail_m"] = d
     if card:
         from greenware.levels.card import SWITCH_PIXELS
@@ -338,12 +366,16 @@ def make_bundle(record: PartsRecord, levels: list[Level], program_text: str, *,
         sidecar["slots"] = slots_table(record, levels[0])
     if failed is not None:
         sidecar["failed"] = failed
+    shared_images = bool(record.levels and record.levels.shared_images and len(levels) > 1)
+    if shared_images:
+        sidecar["shared_images"] = True
     # As each GLB lists them: once each, in order of first use (a material can be in several nodes' meshes).
     materials_by_level = [
         material_identities(*level_materials(
             prims, two_sided=two_sided, authored_materials=authored_materials, binary=binary, slot_roles=slot_roles,
+            omit_images=(shared_images and i > 0 and not levels[i].card),
         ))
-        for prims in glb_levels
+        for i, prims in enumerate(glb_levels)
     ]
     sidecar["output_id"] = output_id(glb_levels, sidecar, materials_by_level, nodes=tree, skin=skin)
     sidecar["fingerprint"] = fingerprint(glb_levels, sidecar, nodes=tree, skin=skin)
@@ -355,6 +387,7 @@ def make_bundle(record: PartsRecord, levels: list[Level], program_text: str, *,
         level_file(name, i): write_glb(
             name, prims, extras, two_sided, tree if i == 0 else far_tree,
             skin, authored_materials=authored_materials, binary=binary, slot_roles=slot_roles,
+            omit_images=(shared_images and i > 0 and not levels[i].card),
         )
         for i, prims in enumerate(glb_levels)
     }

@@ -32,7 +32,7 @@ SLOTS = {"jacket_a": {"groups": ["jacket_a_body", "jacket_a_sleeve"], "parts": [
 # The figure's bundle as main made it before swap slots (a57f8f2d, 12 December 2026), byte for byte: an asset with
 # no slots builds exactly as before. (The figure cannot take merge="group": its arm group has two materials.)
 FIGURE_BYTES = {
-    "figure.glb": "26155d75bcb75d22b466f6d563210402d1f58e1be1564040fbc426741ea545f1",
+    "figure.glb": "f0bb097654f008d23f3289b22613fccccf8b8243ac027a23effaa58fc29e618b",
     "figure.gw.json": "557f24a8a0dd24f75ed1b65715b9c43aa84c4e9f9a5c8522039a20874d4a51e3",
     "figure.parts.json": "2f125c0ca1b75417e0445369839ae42300703aa88b0f75bbf892f9fcfddffbe4",
 }

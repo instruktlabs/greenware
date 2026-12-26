@@ -20,16 +20,20 @@ SMALLEST_PX = 13
 def _cause(record, sizes, k: int) -> tuple[float, str, str | None]:
     """What sets the hand-over from level k to k + 1 by itself, as (width in metres, kind, group): the widest part
     left out, a group's box, a stand-in added, a bevel's strip, or the thinned parts' mean width."""
-    from greenware.levels.rules import bevel_strips, block_leads, present, rule
+    from greenware.levels.rules import bevel_strips, block_leads, present, replacement_pairs, rule
 
     here, after = present(record, k), present(record, k + 1)
+    pairs = replacement_pairs(record, k + 1)
+    paired_old = {old for old, _ in pairs}
+    paired_new = {new for _, new in pairs}
     found: list[tuple[float, str, str | None]] = []
     thinned = [(w, a) for pid, (w, a) in sizes[k].items() if rule(record, record.parts[pid].group) == "thin"]
     total = math.fsum(a for _, a in thinned)
     if total > 0:
         found.append((math.fsum(w * a for w, a in thinned) / total, "thin", None))
     for p in record.parts:
-        if here[p.id] and not after[p.id] and rule(record, p.group) != "thin" and p.id in sizes[k]:
+        if (here[p.id] and not after[p.id] and rule(record, p.group) != "thin"
+                and p.id in sizes[k] and p.group not in paired_old):
             found.append((sizes[k][p.id][0], "drop", _dropped_group(record, p)))
     boxed = block_leads(record, k + 1)
     for pid, (w, _) in sizes[k].items():
@@ -38,7 +42,7 @@ def _cause(record, sizes, k: int) -> tuple[float, str, str | None]:
         if group in boxed and not isinstance(r, (str, int)) and k < r.block:
             found.append((w, "block", group))
     for pid, (w, _) in sizes[k + 1].items():
-        if not here[pid] and after[pid]:
+        if not here[pid] and after[pid] and record.parts[pid].group not in paired_new:
             found.append((w, "added", record.parts[pid].group))
     found += [(w, "bevel", None) for w in bevel_strips(record, k)]
     return max(found, key=lambda f: f[0], default=(0.0, "none", None))

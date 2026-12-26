@@ -90,6 +90,12 @@ def _descriptor(data):
         if not isinstance(row["targets"], list):
             raise _invalid("Expected a list of targets.")
         checked(row["targets"])
+    if "helpers" in row:
+        helpers = row["helpers"]
+        if (not isinstance(helpers, list)
+                or any(not isinstance(h, str) or not h or "\\" in h or h.startswith("/")
+                       or ".." in Path(h).parts for h in helpers)):
+            raise _invalid("Expected helpers to be a list of relative workspace folder paths.")
     if "setup" in row:
         setup = row["setup"]
         if (not isinstance(setup, dict) or setup.get("harness") not in (None, *HARNESSES)
@@ -98,6 +104,40 @@ def _descriptor(data):
                 or not all(isinstance(v, str) and len(v) == 64 for v in setup["files"].values())):
             raise _invalid("The workspace setup record is incomplete.")
     return row
+
+
+def workspace_helpers(program: Path) -> list[Path]:
+    """Resolved shared helper directories declared for `program`'s workspace (plus `<bundle>/_helpers` when present)."""
+    from greenware.ops.revisions import workspace_of
+
+    prog_dir = program.resolve().parent
+    out: list[Path] = []
+    seen: set[Path] = set()
+
+    def add(folder: Path) -> None:
+        try:
+            res = folder.resolve()
+        except OSError:
+            return
+        if res.is_dir() and res != prog_dir and res not in seen:
+            seen.add(res)
+            out.append(res)
+
+    bundled = prog_dir / "_helpers"
+    if bundled.is_dir():
+        add(bundled)
+    ws = workspace_of(program)
+    if ws is not None:
+        ws_root = ws.resolve()
+        try:
+            row = _descriptor(_read(ws_root / MARKER))
+        except GreenwareError:
+            return out
+        for rel in row.get("helpers", ()):
+            cand = (ws_root / rel).resolve()
+            if cand.is_relative_to(ws_root):
+                add(cand)
+    return out
 
 
 def _config(data, harness):

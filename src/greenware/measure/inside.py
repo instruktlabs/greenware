@@ -59,7 +59,7 @@ def _unit(v):
 
 
 def _dot(a, b):
-    return np.einsum("...i,...i->...", a, b)
+    return a[..., 0] * b[..., 0] + a[..., 1] * b[..., 1] + a[..., 2] * b[..., 2]
 
 
 def _curve_order(points) -> np.ndarray:
@@ -129,6 +129,10 @@ class Near:
         self.ends = np.append(self.starts[1:], len(faces))
         self.box_lo = np.minimum.reduceat(self.faces.min(axis=1), self.starts, axis=0)
         self.box_hi = np.maximum.reduceat(self.faces.max(axis=1), self.starts, axis=0)
+        self.s_starts = np.arange(0, len(self.starts), BLOCK)
+        self.s_ends = np.append(self.s_starts[1:], len(self.starts))
+        self.s_lo = np.minimum.reduceat(self.box_lo, self.s_starts, axis=0)
+        self.s_hi = np.maximum.reduceat(self.box_hi, self.s_starts, axis=0)
 
     def __call__(self, spots, within=np.inf):
         n = len(spots)
@@ -147,39 +151,78 @@ class Near:
             return d
 
         mine = np.arange(0, n, BLOCK)
-        rows = max(1, 1_000_000 // len(starts))
+        use_super = len(starts) > 64
+        rows = max(1, 1_000_000 // (len(self.s_starts) if use_super else len(starts)))
         for at in range(0, len(mine), rows):
             chunk = mine[at:at + rows]
             stop = np.minimum(chunk + BLOCK, n)
             here = slice(int(chunk[0]), int(stop[-1]))
             lo = np.minimum.reduceat(spots[here], chunk - chunk[0], axis=0)
             hi = np.maximum.reduceat(spots[here], chunk - chunk[0], axis=0)
-            gap = _box_gap(lo[:, None], hi[:, None], box_lo[None], box_hi[None])
-            if within == np.inf:
-                home = gap.argmin(axis=1)
-                which, s = _expand(chunk, stop)
-                pair, t = _expand(starts[home[which]], ends[home[which]])
-                middles(s[pair], t)
-            goal = np.maximum.reduceat(beat[here], chunk - chunk[0])
-            b, box = np.nonzero(gap <= (goal ** 2)[:, None])
+            if use_super:
+                s_gap = _box_gap(lo[:, None], hi[:, None], self.s_lo[None], self.s_hi[None])
+                if within == np.inf:
+                    sh = s_gap.argmin(axis=1)
+                    sp, leaf = _expand(self.s_starts[sh], self.s_ends[sh])
+                    lg = _box_gap(lo[sp], hi[sp], box_lo[leaf], box_hi[leaf])
+                    # Pick the closest leaf box within each spot-chunk's nearest super-box
+                    order_h = np.lexsort((lg, sp))
+                    first_h = order_h[np.append(True, sp[order_h][1:] != sp[order_h][:-1])]
+                    home = leaf[first_h]
+                    which, s = _expand(chunk, stop)
+                    pair, t = _expand(starts[home[which]], ends[home[which]])
+                    middles(s[pair], t)
+                goal_sq = np.maximum.reduceat(beat[here], chunk - chunk[0]) ** 2
+                sb, sbox = np.nonzero(s_gap <= goal_sq[:, None])
+                if not len(sb):
+                    continue
+                sp, box = _expand(self.s_starts[sbox], self.s_ends[sbox])
+                b = sb[sp]
+                l_gap = _box_gap(lo[b], hi[b], box_lo[box], box_hi[box])
+                keep_b = l_gap <= goal_sq[b]
+                if not keep_b.any():
+                    continue
+                b, box, l_gap = b[keep_b], box[keep_b], l_gap[keep_b]
+                by_gap = np.argsort(l_gap, kind="stable")
+                b, box = b[by_gap], box[by_gap]
+            else:
+                gap = _box_gap(lo[:, None], hi[:, None], box_lo[None], box_hi[None])
+                if within == np.inf:
+                    home = gap.argmin(axis=1)
+                    which, s = _expand(chunk, stop)
+                    pair, t = _expand(starts[home[which]], ends[home[which]])
+                    middles(s[pair], t)
+                goal = np.maximum.reduceat(beat[here], chunk - chunk[0])
+                b, box = np.nonzero(gap <= (goal ** 2)[:, None])
+                if not len(b):
+                    continue
+                by_gap = np.argsort(gap[b, box], kind="stable")
+                b, box = b[by_gap], box[by_gap]
             most = max(1, PAIRS // BLOCK ** 2)  # pairs of boxes at once
             for k in range(0, len(b), most):
                 pair, s = _expand(chunk[b[k:k + most]], stop[b[k:k + most]])
                 boxes = box[k:k + most][pair]
                 keep = _box_gap(spots[s], spots[s], box_lo[boxes], box_hi[boxes]) <= beat[s] ** 2
+                if not keep.any():
+                    continue
                 s, boxes = s[keep], boxes[keep]
                 pair, t = _expand(starts[boxes], ends[boxes])
                 s = s[pair]
                 d = middles(s, t)
                 keep = d - reach[t] <= beat[s]
+                if not keep.any():
+                    continue
                 s, t = s[keep], t[keep]
                 f = faces[t]
                 part = closest(spots[s], f[:, 0], f[:, 1], f[:, 2])
-                off = spots[s] - np.einsum("ki,kij->kj", part, f)
+                off = spots[s] - (part[:, 0:1] * f[:, 0] + part[:, 1:2] * f[:, 1] + part[:, 2:3] * f[:, 2])
                 d = _dot(off, off)
+                better = d < best[s]
+                if not better.any():
+                    continue
+                s, t, d, part = s[better], t[better], d[better], part[better]
                 first = np.lexsort((t, d, s))
-                first = first[np.append(True, s[first][1:] != s[first][:-1])] if len(s) else first
-                first = first[d[first] < best[s[first]]]
+                first = first[np.append(True, s[first][1:] != s[first][:-1])]
                 best[s[first]], tri[s[first]], weights[s[first]] = d[first], t[first], part[first]
                 beat[s[first]] = np.minimum(beat[s[first]], np.sqrt(d[first]))
         out_tri, out_weights = np.empty_like(tri), np.empty_like(weights)
@@ -232,8 +275,10 @@ class Body:
     opening: np.ndarray  # (t,) the triangles of a flat end that counts as an opening
 
     def __post_init__(self):
-        sides = np.sort(self.tris[:, [[1, 2], [2, 0], [0, 1]]], axis=2)
-        self.edges, ids, counts = np.unique(sides.reshape(-1, 2), axis=0, return_inverse=True, return_counts=True)
+        sides = np.sort(self.tris[:, [[1, 2], [2, 0], [0, 1]]], axis=2).reshape(-1, 2)
+        packed = (sides[:, 0].astype(np.int64) << 32) | sides[:, 1].astype(np.int64)
+        uniq, ids, counts = np.unique(packed, return_inverse=True, return_counts=True)
+        self.edges = np.column_stack((uniq >> 32, uniq & 0xFFFFFFFF))
         self.sides = ids.reshape(-1, 3)  # each triangle's edge opposite each corner
         self.rim_edge = counts == 1
         open_ = self.owner[self.rim_edge[self.sides].any(axis=1)]

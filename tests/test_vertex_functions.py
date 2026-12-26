@@ -168,11 +168,12 @@ KINDS = {
     "stem": "stem(.3, .02)",
     "tube": "tube(.3, .03, bend=40)",
     "ribbon": "ribbon(.2, .05, bend=30)",
+    "panel": "panel((.3, .2))",
 }
 
 KINDS_PROGRAM = '''import numpy as np
 
-from greenware import (Asset, bevel, box, capsule, cut, cylinder, intersect, join, loft, mesh, revolve, ribbon,
+from greenware import (Asset, bevel, box, capsule, cut, cylinder, intersect, join, loft, mesh, panel, revolve, ribbon,
                        sphere, stem, sweep, tube)
 
 

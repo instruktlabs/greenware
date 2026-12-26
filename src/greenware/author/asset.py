@@ -489,17 +489,21 @@ class Asset:
                     rec[key] = list(value)
         self._attachments.append(rec)
 
-    def levels(self, count: int = 4, **rules: Any) -> None:
+    def levels(self, count: int = 4, *, shared_images: bool = False, **rules: Any) -> None:
         """Far levels, beyond full detail, with a rule per group: leaf="thin", knob=drop(2), and "keep" for any group not named. "keep" draws the group at every level, coarser
         further out (the rule for any group not named); "thin" keeps about half its parts each level, widened
         to cover what the rest covered (with a cover target, set by measuring). stalk=fold("leaf") makes a group go
         where the leaves it carries go. drop(from_level=n) leaves a group out from level n on. show_from(from_level=n)
-        shows a group from that level onward, and block(from_level=n) replaces a dense group with a box.
+        shows a group from that level onward, replaces("near", from_level=n) pairs a stand-in with what it replaces,
+        and block(from_level=n) replaces a dense group with a box.
         Use last=card() for a pair of crossed views of the entire tree in the last level.
         Use simplify(.5) to halve a hard surface's triangles at each step where its seams allow.
+        Set shared_images=True to embed textures in level 0 only so far levels reuse level 0's maps by material name.
         At most `count` levels, level 0 included. They stop at the first unchanged transition."""
         if self._levels is not None:
             raise ValueError("levels() was already given for this asset")
+        if not isinstance(shared_images, bool):
+            raise ValueError("levels(shared_images=) must be True or False")
         if count == 1 and not isinstance(count, bool):
             raise ValueError("levels(count=1) asks for full detail only, which every asset already has: leave "
                              f"levels() out. With far levels, count= is {COUNT[0]} to {COUNT[1]}, level 0 included")
@@ -521,6 +525,8 @@ class Asset:
         self._levels = {"count": count, "rules": out}
         if bake is not None:
             self._levels["card"] = bake
+        if shared_images:
+            self._levels["shared_images"] = True
 
     def collider(
         self, shape: Shape, *, name: str, at: Any = None, turn: Any = None, on: PartRef | None = None,

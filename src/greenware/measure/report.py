@@ -821,10 +821,15 @@ def report(bundle, record, gap=None, level=0, detail="summary", frames=False, fi
             if first == second:
                 raise GreenwareError("BAD_ARGUMENT", f"pair {i + 1} ({request}) names one part twice",
                                      "give two different parts for each pair")
-            key = tuple(sorted((first, second)))
+            key = (first, second)
             if key not in cache:
-                cache[key] = part_gap(parts, surfaces, first, second)
-            rows.append(dict(level=level, parts=[first, second], metres=cache[key]))
+                from greenware.measure.surface import part_gap_points
+
+                metres, pa, pb = part_gap_points(parts, surfaces, first, second)
+                cache[key] = (metres, pa, pb)
+                cache[(second, first)] = (metres, pb, pa)
+            metres, pa, pb = cache[key]
+            rows.append(dict(level=level, parts=[first, second], metres=metres, point_a=pa, point_b=pb))
         result = MeasureResult(**identity, gaps=rows)
         if detail == "full":
             return result.sized()
@@ -859,8 +864,11 @@ def report(bundle, record, gap=None, level=0, detail="summary", frames=False, fi
         pair = [_part(name, parts, surfaces) for name in gap]
         if pair[0] == pair[1]:
             raise GreenwareError("BAD_ARGUMENT", "both names select the same part", "name two different parts")
+        from greenware.measure.surface import part_gap_points
+
+        metres, point_a, point_b = part_gap_points(parts, surfaces, *pair)
         return MeasureResult(
-            **identity, gap=dict(level=level, parts=pair, metres=part_gap(parts, surfaces, *pair))
+            **identity, gap=dict(level=level, parts=pair, metres=metres, point_a=point_a, point_b=point_b)
         )
     if level != 0:
         raise GreenwareError("BAD_ARGUMENT", "level selects the level of a gap query", "give a gap or omit level")

@@ -399,6 +399,16 @@ def _read_locked(path: Path, changed_levels: list[str] | None, older: bool, look
             raise bad_bundle(f"{filename} points to a different sidecar generation")
         levels.append((doc, prims))
         checked.add(filename)
+    if side.get("shared_images") and len(levels) > 1:
+        # Far levels omit duplicate embedded image buffers; reuse level 0's decoded images by material name.
+        base_imgs = {
+            p.material: (p.base_image, p.mr_image, p.normal_image, p.occlusion_image)
+            for p in levels[0][1]
+        }
+        for _, prims in levels[1:]:
+            for p in prims:
+                if p.material in base_imgs and p.base_image is None and p.mr_image is None and p.normal_image is None and p.occlusion_image is None:
+                    p.base_image, p.mr_image, p.normal_image, p.occlusion_image = base_imgs[p.material]
     if not levels:
         raise bad_bundle("the sidecar lists no levels")
     if "runtime" in side:

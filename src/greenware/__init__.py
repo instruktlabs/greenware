@@ -4,7 +4,7 @@ Greenware is open source. See https://github.com/instruktlabs/greenware for
 the source and CONTRIBUTING.md or https://github.com/instruktlabs/greenware/issues for bugs.
 """
 
-__version__ = "0.1.6"
+__version__ = "0.1.7"
 
 # Cache the empty implementation package before exposing the identically named SDK
 # operation. Later imports of its children then leave the lazy public binding alone.
@@ -24,7 +24,7 @@ from . import declare
 _AUTHOR_EXPORTS = frozenset({
     "Asset", "AssetRef", "BoneRef", "Drop", "Moves", "PartRef", "Scene", "Shape", "Streams",
     "bevel", "block", "box", "capsule", "card", "cut", "cylinder", "drop", "ellipsoid", "fold", "hinge",
-    "intersect", "join", "loft", "mesh", "revolve", "ribbon", "show_from", "slide",
+    "intersect", "join", "loft", "mesh", "panel", "replaces", "revolve", "ribbon", "show_from", "slide",
     "simplify", "sphere", "stem", "streams", "sweep", "tube", "chamfer", "fillet",
 })
 
@@ -70,6 +70,6 @@ def __dir__() -> list[str]:
 
 
 __all__ = ["Asset", "AssetRef", "BoneRef", "Drop", "GreenwareError", "Moves", "PartRef", "Scene", "Shape", "Streams", "bevel", "block", "box", "capsule",
-           "card", "cut", "cylinder", "draw", "drop", "ellipsoid", "fold", "geom", "hinge", "intersect", "join", "loft", "mesh", "read",
-           "revolve", "ribbon", "show_from", "simplify", "slide", "sphere", "stem", "streams", "sweep", "tube", "declare",
+           "card", "cut", "cylinder", "draw", "drop", "ellipsoid", "fold", "geom", "hinge", "intersect", "join", "loft", "mesh", "panel", "read",
+           "replaces", "revolve", "ribbon", "show_from", "simplify", "slide", "sphere", "stem", "streams", "sweep", "tube", "declare",
            "chamfer", "fillet"]

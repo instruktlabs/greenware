@@ -9,6 +9,112 @@ import numpy as np
 from greenware import _native
 
 
+def _matrix_to_turn_deg(r: np.ndarray) -> tuple[float, float, float]:
+    """Extract (rx, ry, rz) degrees such that greenware.draw.mesh.rotation(turn) == r."""
+    sy = float(np.clip(-r[2, 0], -1.0, 1.0))
+    ay = math.asin(sy)
+    cy = math.cos(ay)
+    if abs(cy) > 1e-9:
+        ax = math.atan2(float(r[2, 1]), float(r[2, 2]))
+        az = math.atan2(float(r[1, 0]), float(r[0, 0]))
+    else:
+        ax = math.atan2(float(-r[1, 2]), float(r[1, 1]))
+        az = 0.0
+    return (
+        round(math.degrees(ax), 6) + 0.0,
+        round(math.degrees(ay), 6) + 0.0,
+        round(math.degrees(az), 6) + 0.0,
+    )
+
+
+def fill(outline: Any, *, axis: str = "+z") -> tuple[np.ndarray, np.ndarray]:
+    """Triangulate a 2D outline (a (width, height) pair or CCW polygon) as a single one-sided 3D face.
+
+    Returns `(positions, indices)` with positions shape `(n, 3)` float64 facing `axis` and indices `(n-2, 3)` uint32.
+    """
+    from greenware.author.kinds import _axis, _outline as _validate_outline
+    from greenware.draw.kinds import _cap, _outline, axis_frame
+
+    pts2d = _outline(_validate_outline(outline, "fill"))
+    pos, _, _, idx = _cap(pts2d, 0.0, True, 0)
+    rot = axis_frame(_axis(axis))
+    return (pos @ rot.T).astype(np.float64), idx.astype(np.uint32)
+
+
+def surface(shape: Any, origin: Any, direction: Any, *, level: int = 0) -> dict[str, Any] | None:
+    """Cast a ray from `origin` along `direction` against a drawn Shape (or `(positions, indices)` tuple).
+
+    Returns `{'point': (x, y, z), 'normal': (nx, ny, nz), 'turn': (rx, ry, rz), 'distance': d}` for the
+    nearest hit along the ray, or `None` if the ray misses. `turn` is XYZ Euler degrees whose `+Z` aligns with
+    `normal` (suitable for placing an `axis='+z'` part on the surface).
+    """
+    orig = np.asarray(origin, dtype=np.float64).reshape(-1)
+    dir_v = np.asarray(direction, dtype=np.float64).reshape(-1)
+    if len(orig) != 3 or not np.all(np.isfinite(orig)):
+        raise ValueError("surface origin must be three finite numbers")
+    if len(dir_v) != 3 or not np.all(np.isfinite(dir_v)):
+        raise ValueError("surface direction must be three finite numbers")
+    dlen = float(np.linalg.norm(dir_v))
+    if dlen <= 1e-12:
+        raise ValueError("surface direction must be a non-zero 3D vector")
+    d = dir_v / dlen
+
+    if isinstance(shape, tuple) and len(shape) == 2:
+        pos = np.asarray(shape[0], dtype=np.float64)
+        idx = np.asarray(shape[1], dtype=np.int64).reshape(-1, 3)
+    else:
+        from greenware.readback import draw as _draw
+
+        drawn = _draw(shape, level=level)
+        pos = np.asarray(drawn.positions, dtype=np.float64)
+        idx = np.asarray(drawn.indices, dtype=np.int64).reshape(-1, 3)
+
+    if len(idx) == 0:
+        return None
+    tri = pos[idx]
+    a = tri[:, 0]
+    ab = tri[:, 1] - a
+    ac = tri[:, 2] - a
+    dx, dy, dz = float(d[0]), float(d[1]), float(d[2])
+    px = dy * ac[:, 2] - dz * ac[:, 1]
+    py = dz * ac[:, 0] - dx * ac[:, 2]
+    pz = dx * ac[:, 1] - dy * ac[:, 0]
+    det = ab[:, 0] * px + ab[:, 1] * py + ab[:, 2] * pz
+    usable = np.abs(det) > 1e-15
+    inv = np.divide(1.0, det, out=np.zeros_like(det), where=usable)
+    sx = float(orig[0]) - a[:, 0]
+    sy = float(orig[1]) - a[:, 1]
+    sz = float(orig[2]) - a[:, 2]
+    u = (sx * px + sy * py + sz * pz) * inv
+    qx = sy * ab[:, 2] - sz * ab[:, 1]
+    qy = sz * ab[:, 0] - sx * ab[:, 2]
+    qz = sx * ab[:, 1] - sy * ab[:, 0]
+    v = (qx * dx + qy * dy + qz * dz) * inv
+    dist = (ac[:, 0] * qx + ac[:, 1] * qy + ac[:, 2] * qz) * inv
+    eps = 1e-9
+    hit = usable & (u >= -eps) & (v >= -eps) & (u + v <= 1.0 + eps) & (dist >= -1e-9)
+    if not hit.any():
+        return None
+    cand = np.flatnonzero(hit)
+    best = int(cand[int(np.argmin(dist[cand]))])
+    t_hit = max(0.0, float(dist[best]))
+    pt = orig + t_hit * d
+    fn = np.cross(ab[best], ac[best])
+    fn_len = float(np.linalg.norm(fn))
+    n = fn / fn_len if fn_len > 1e-18 else -d
+    ref = np.array([0.0, 0.0, 1.0]) if abs(float(n[2])) < 0.999 else np.array([0.0, 1.0, 0.0])
+    x_axis = np.cross(ref, n)
+    x_axis /= float(np.linalg.norm(x_axis))
+    y_axis = np.cross(n, x_axis)
+    rot = np.column_stack([x_axis, y_axis, n])
+    return {
+        "point": tuple(round(float(c), 6) + 0.0 for c in pt),
+        "normal": tuple(round(float(c), 6) + 0.0 for c in n),
+        "turn": _matrix_to_turn_deg(rot),
+        "distance": round(t_hit, 6) + 0.0,
+    }
+
+
 def srgb_hex(hex_str: str) -> tuple[float, float, float, float]:
     """Convert an sRGB hex color ('#RRGGBB' or '#RRGGBBAA') into linear RGBA floats in [0, 1]."""
     if not isinstance(hex_str, str):

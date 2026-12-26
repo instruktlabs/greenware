@@ -102,11 +102,11 @@ def target_spec(*, cover_by_band=None, triangles=None, max_gap_m=None, closed=No
         groups = [closed] if isinstance(closed, str) else closed
         if (
             not isinstance(groups, (list, tuple))
-            or not groups
             or any(not isinstance(g, str) or not re.fullmatch(r"[A-Za-z][A-Za-z0-9_-]{0,63}", g) for g in groups)
         ):
             raise ValueError("closed takes the name of a group, or a list of group names")
-        spec["closed"] = list(dict.fromkeys(groups))
+        if groups:
+            spec["closed"] = list(dict.fromkeys(groups))
     if not spec:
         raise ValueError("targets() needs a triangle budget, cover tolerance, maximum gap, closed group, "
                          "palette or texels_per_metre band")

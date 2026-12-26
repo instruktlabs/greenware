@@ -150,6 +150,21 @@ def _kind_entries() -> list[dict[str, Any]]:
             example="cylinder(radius=0.015, length=0.5, axis='-y')",
         ),
         _entry(
+            "kind:panel",
+            "kind",
+            "panel",
+            "Single one-sided flat face filling a 2D outline (rectangle or CCW polygon), facing axis.",
+            tags=("made", "flat", "profile", "sign", "badge", "sheet"),
+            aliases=("polygon", "face", "sign", "badge", "stripe", "decal", "triangulate"),
+            contract={
+                "outline": "(width, height) rectangle or CCW [[x, y], ...] polygon",
+                "axis": "normal direction (+x, -x, +y, -y, +z, -z); default +z",
+                "topology": "open one-sided ear-clipped face (n corners -> n - 2 triangles)",
+            },
+            limits=f"{_OUTLINE}; axis in +x/-x/+y/-y/+z/-z",
+            example="panel(geom.profile_circle(0.2, sides=12), axis='-y')",
+        ),
+        _entry(
             "kind:loft",
             "kind",
             "loft",
@@ -161,7 +176,7 @@ def _kind_entries() -> list[dict[str, Any]]:
                 "outlines": "list of (width, height) rectangles or CCW [[x, y], ...] polygons with equal corner counts",
                 "length": "First outline at 0 and last at length along axis, evenly spaced in between.",
                 "path": "One 3D point per outline, with sections carried along the path like a sweep. Use path "
-                        "in place of length and omit axis.",
+                        "in place of length and omit axis. Give up=(x, y, z) to fix the outline's starting +Y.",
                 "crease_deg": "Smooth neighbouring faces across edges within this angle, from 0 to 180. "
                               "Omit it for sharp outline edges.",
                 "alignment": "consecutive outlines automatically rotated for least twist",
@@ -217,7 +232,8 @@ def _kind_entries() -> list[dict[str, Any]]:
                 "outline": "(width, height) rectangle or CCW 2D polygon (use greenware.geom.profile_*), or a list of "
                            "polygons, one per path point, all with as many points. loft(outlines, path=...) takes "
                            "those too, with no mitre, twist, rounded end or crease",
-                "path": "3D points (2+ open, 3+ closed). Use geom.rounded_path for a stated bend radius.",
+                "path": "3D points (2+ open, 3+ closed). Use geom.rounded_path for a stated bend radius. "
+                        "Give up=(x, y, z) to fix the outline's starting +Y without jumping near upright.",
                 "twist": "A number spreads total degrees along the path. A list gives the absolute angle at "
                          "each point, with linear interpolation. A closed sweep must turn its outline onto itself. "
                          "The last angle holds on the closing segment unless the first point is repeated with a final angle.",
@@ -262,10 +278,12 @@ def _kind_entries() -> list[dict[str, Any]]:
                            "For a flat rim start and finish at the same height, as in "
                            "revolve([(.04,.01),(.04,0),(.05,0),(.05,.01)]). Unequal heights cap to the axis.",
                 "angle": "degrees in (0, 360]; < 360 emits capped angular end faces",
-                "topology": "closed manifold with smooth circumferential normals",
+                "crease_deg": "Smooth faces across edges within this angle (0 to 180). Omit for round circumferential "
+                              "shading; use 0 for flat faceted sides.",
+                "topology": "closed manifold with smooth circumferential normals by default",
             },
             limits=f"profile of 2 to {LIMITS['outline_points']:,} (r, z) points, r 0 or more and not all 0; angle above 0 "
-                   f"and at most 360 degrees; sides {_ROUND}; {_DRAWN}",
+                   f"and at most 360 degrees; sides {_ROUND}; crease_deg from 0 to 180; {_DRAWN}",
             example="revolve([(0, 0), (0.12, 0), (0.09, 0.15), (0.11, 0.25), (0, 0.25)])",
         ),
         _entry(
@@ -807,8 +825,8 @@ def _api_entries() -> list[dict[str, Any]]:
             "Asset.levels",
             "Declare far levels (2 to 6) with grouped rules for keeping, thinning, folding, dropping and using stand-ins.",
             tags=("far-levels", "performance", "thin", "drop", "stand-in", "fold", "calibration"),
-            aliases=("drop", "thin", "far-levels", "stand-in", "show_from", "block", "fold", "calibrate",
-                     "card", "crossed cards", "simplify", "decimate"),
+            aliases=("drop", "thin", "far-levels", "stand-in", "show_from", "replaces", "block", "fold", "calibrate",
+                     "card", "crossed cards", "simplify", "decimate", "shared_images"),
             contract={
                 "fraction": "With simplify(.5) on a group, each level aims for half the previous triangles. "
                             "Seams and boundaries can stop it early. Set a triangle target for a hard budget.",
@@ -826,10 +844,11 @@ def _api_entries() -> list[dict[str, Any]]:
                         "Greenware switches a level in where what it leaves out draws 1.5 px; build warns when the "
                         f"asset is then under {SMALLEST_PX} px, with the step; only build gives that note, not measure.",
                 "show_from": "show_from(2) reveals an authored group from level 2 onward. It still follows "
-                             "its parent's visibility. A part with moves= cannot be shown only from a far level: "
-                             "build refuses it, so give a far stand-in on= a part that is there at every level and "
-                             "no moves= of its own. show_from(1, until=2) leaves again at level 2, for a stand-in "
-                             "that belongs to the middle distance only.",
+                             "its parent's visibility. On bones it needs mesh(..., weights=...). show_from(1, until=2) "
+                             "leaves at level 2. replaces('near', 1) pairs a stand-in with what it replaces so the "
+                             "switch distance uses surface difference instead of full width.",
+                "shared_images": "shared_images=True embeds textures in level 0 only; far levels keep material names "
+                                 "for importers to reuse level 0's maps.",
                 "block": "block(2) replaces a dense, static group by one box from level 2 onward if the closed "
                          "parts together occupy at least 85% of the box. The box follows the first part's axes. "
                          "For sparse or moving parts, author a stand-in with show_from(2).",
@@ -1374,9 +1393,9 @@ def _geom_entries() -> list[dict[str, Any]]:
             "geom:mesh-ops",
             "geom",
             "greenware.geom mesh & color ops",
-            "Pure-NumPy helpers for mesh() and material(): compute_normals, box_project_uv, mirror_mesh, merge_meshes, srgb_hex.",
-            tags=("geom", "numpy", "mesh", "mirror", "normals", "uv", "color"),
-            aliases=("compute_normals", "box_project_uv", "mirror_mesh", "merge_meshes", "srgb_hex"),
+            "Pure-NumPy helpers for mesh() and material(): compute_normals, box_project_uv, mirror_mesh, merge_meshes, srgb_hex, fill, surface.",
+            tags=("geom", "numpy", "mesh", "mirror", "normals", "uv", "color", "ray", "polygon"),
+            aliases=("compute_normals", "box_project_uv", "mirror_mesh", "merge_meshes", "srgb_hex", "fill", "surface"),
             contract={
                 "mirror_mesh": "mirrors coordinates, flips triangle winding (0, 2, 1) to keep positive volume, and reflects normals; "
                                "with bones, joints and weights it also returns them, each influence on its _L/_R pair",
@@ -1790,7 +1809,7 @@ SCENE_METHODS = ("asset", "place", "shared", "targets", "environment")
 GEOM_HELPERS = {
     "geom:curves": ("arc", "bezier", "catmull_rom", "rounded_path", "parallel_frames"),
     "geom:profiles": ("profile_rect", "profile_rounded_rect", "profile_circle"),
-    "geom:mesh-ops": ("compute_normals", "box_project_uv", "mirror_mesh", "merge_meshes", "srgb_hex"),
+    "geom:mesh-ops": ("compute_normals", "box_project_uv", "mirror_mesh", "merge_meshes", "srgb_hex", "fill", "surface"),
     "geom:transforms": ("transform_mesh",),
     "geom:strips": ("pack_strips", "StripPatch", "StripMesh", "StripRegion", "StripLayout"),
     "geom:fairing": ("smooth_mesh", "remesh"),
@@ -1861,7 +1880,8 @@ def _live_callables() -> dict[str, list[tuple[str, Any]]]:
     ]
     found["api:error"] = [("GreenwareError", GreenwareError.__init__)]
     found["api:moves"] = [("hinge", greenware.hinge), ("slide", greenware.slide)]
-    found["api:levels"].extend([("show_from", greenware.show_from), ("block", greenware.block),
+    found["api:levels"].extend([("show_from", greenware.show_from), ("replaces", greenware.replaces),
+                                ("block", greenware.block),
                                 ("fold", greenware.fold), ("card", greenware.card), ("simplify", greenware.simplify)])
     found["api:streams"] = [("streams", greenware.streams)]
     from greenware.declare import DECLARING
@@ -2349,7 +2369,8 @@ def capabilities_report() -> dict[str, Any]:
         "part_kinds": list(KINDS),
         "growing_kinds": list(GROWING),
         "geom_helpers": list(geom.__all__),
-        "level_rules": ["keep", "thin", "simplify()", "drop(from_level=n)", "show_from(n)", "show_from(n, until=m)", "block(n)",
+        "level_rules": ["keep", "thin", "simplify()", "drop(from_level=n)", "show_from(n)", "show_from(n, until=m)",
+                        "replaces(group, from_level=n)", "block(n)",
                         "last=card()"],
         "motion_kinds": ["slide", "hinge"],
         "collision_shapes": ["box", "capsule", "hull"],

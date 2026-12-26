@@ -3,7 +3,9 @@
 from __future__ import annotations
 
 from collections import defaultdict
+from concurrent.futures import ThreadPoolExecutor
 import math
+import os
 
 import numpy as np
 import shapely
@@ -115,6 +117,30 @@ def _union(projected, grid_size=None):
     return shapely.union_all(polygons, grid_size=grid_size)
 
 
+def _view_pieces(projected, width, height, strip, *, strip_only=False):
+    """Compute one view's band areas and strip pieces without mutating `strip` (safe for parallel threads)."""
+    if strip_only and strip is not None:
+        half = STRIP_WIDTH / (2 * width)
+        xs = projected[:, :, 0]
+        keep = (xs.max(axis=1) >= -half - 1e-6) & (xs.min(axis=1) <= half + 1e-6)
+        projected = projected[keep]
+        if not len(projected):
+            return [0.0] * BANDS, []
+    else:
+        edges = np.linspace(0, 1, BANDS + 1)
+        boxes = shapely.box(-1.0, edges[:-1], 1.0, edges[1:])
+    for grid_size in (None, SNAP):
+        try:
+            union = _union(projected, grid_size)
+            areas = ([0.0] * BANDS if strip_only
+                     else (shapely.area(shapely.intersection(union, boxes)) * width * height).tolist())
+            pieces = list(strip._pieces(union, width, height)) if strip is not None else []
+            return areas, pieces
+        except shapely.errors.GEOSException:
+            if grid_size is not None:
+                raise
+
+
 def _view(projected, width, height, strip):
     """One view's area in each height band, and its outline added to the strip cover when `strip` is given.
 
@@ -124,18 +150,14 @@ def _view(projected, width, height, strip):
     rounded to the SNAP grid as it joins, which does not fail that way. Sound assets never need it, so their
     numbers do not change. If that fails too, GEOSException is raised; nothing was added to the strip.
     """
-    edges = np.linspace(0, 1, BANDS + 1)
-    boxes = shapely.box(-1.0, edges[:-1], 1.0, edges[1:])
-    for grid_size in (None, SNAP):
-        try:
-            union = _union(projected, grid_size)
-            areas = (shapely.area(shapely.intersection(union, boxes)) * width * height).tolist()
-            if strip is not None:
-                strip.polygon(union, width, height)
-            return areas
-        except shapely.errors.GEOSException:
-            if grid_size is not None:
-                raise
+    areas, pieces = _view_pieces(projected, width, height, strip, strip_only=False)
+    if strip is not None:
+        for piece in pieces:
+            strip._add(*piece)
+    return areas
+
+
+_DEFAULT_VIEW = _view
 
 
 UNMEASURED = ("not measured: the triangles seen from this side could not be joined into one outline and measured, "
@@ -156,6 +178,9 @@ def views(levels, strip_only=False):
     strips = [Strip(float(low[2]), float(high[2] - low[2])) for _ in levels]
     reports = [[] for _ in levels]
     failed = [[] for _ in levels]
+    total_tris = sum(len(f) for f in levels)
+    use_fast = _view is _DEFAULT_VIEW
+    jobs = []
     for yaw in YAWS:
         c, s = (round(f(math.radians(yaw)), 15) for f in (math.cos, math.sin))
         xs = [f[:, :, 0] * c + f[:, :, 1] * s for f in local]
@@ -167,19 +192,54 @@ def views(levels, strip_only=False):
             height = top - bottom
             offset = centre[2] * cr + (-centre[0] * s + centre[1] * c) * sr
             band_edges = (np.linspace(bottom, top, BANDS + 1) + offset).tolist()
-            for x, y, report, strip, failures in zip(xs, ys, reports, strips, failed):
-                areas = [0.0] * BANDS
+            for idx, (x, y) in enumerate(zip(xs, ys)):
                 row = dict(yaw_deg=yaw, elevation_deg=elevation, height_edges_m=band_edges)
                 if width > 0 and height > 0:
                     projected = np.stack((x / width, (y - bottom) / height), axis=-1)
-                    try:
-                        areas = _view(projected, width, height, strip if elevation == 0 else None)
-                    except shapely.errors.GEOSException:
-                        # Even the rounded try failed: this view is not measured, and says so.
-                        areas = None
-                        row["note"] = UNMEASURED
-                        failures.append(dict(yaw_deg=yaw, elevation_deg=elevation))
-                report.append(dict(row, area_m2=areas))
+                    jobs.append((idx, yaw, elevation, row, projected, width, height))
+                else:
+                    jobs.append((idx, yaw, elevation, row, None, width, height))
+    if use_fast and total_tris >= 200 and len(jobs) > 1:
+        def _run_job(job):
+            idx, _, elevation, _, projected, width, height = job
+            if projected is None:
+                return [0.0] * BANDS, []
+            try:
+                return _view_pieces(projected, width, height, strips[idx] if elevation == 0 else None,
+                                    strip_only=strip_only)
+            except shapely.errors.GEOSException:
+                return None, None
+
+        workers = min(8, len(jobs), os.cpu_count() or 4)
+        with ThreadPoolExecutor(max_workers=workers) as pool:
+            outcomes = list(pool.map(_run_job, jobs))
+        for (idx, yaw, elevation, row, _, _, _), (areas, pieces) in zip(jobs, outcomes):
+            if areas is None:
+                row["note"] = UNMEASURED
+                failed[idx].append(dict(yaw_deg=yaw, elevation_deg=elevation))
+            elif pieces:
+                for piece in pieces:
+                    strips[idx]._add(*piece)
+            reports[idx].append(dict(row, area_m2=areas))
+    else:
+        for idx, yaw, elevation, row, projected, width, height in jobs:
+            areas = [0.0] * BANDS
+            if projected is not None:
+                strip = strips[idx] if elevation == 0 else None
+                try:
+                    if use_fast:
+                        areas, pieces = _view_pieces(projected, width, height, strip, strip_only=strip_only)
+                        if strip is not None:
+                            for piece in pieces:
+                                strip._add(*piece)
+                    else:
+                        areas = _view(projected, width, height, strip)
+                except shapely.errors.GEOSException:
+                    # Even the rounded try failed: this view is not measured, and says so.
+                    areas = None
+                    row["note"] = UNMEASURED
+                    failed[idx].append(dict(yaw_deg=yaw, elevation_deg=elevation))
+            reports[idx].append(dict(row, area_m2=areas))
     measured = [_level(report, strip, failures) for report, strip, failures in zip(reports, strips, failed)]
     return [(None, cover) for _, cover in measured] if strip_only else measured
 

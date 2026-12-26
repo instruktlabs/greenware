@@ -27,11 +27,13 @@ Checks:
 """
 from __future__ import annotations
 
+import contextlib
 import hashlib
+import io
 import json
+import os
 import re
 import shlex
-import subprocess
 import sys
 import tempfile
 from pathlib import Path
@@ -176,6 +178,30 @@ def refusal_shape(body: str) -> tuple[list[str], list[str], list[str]] | str:
         return f"cannot be read as commands ({exc})"
 
 
+def _run_cli(arguments: list[str], ws: Path) -> tuple[int, str, str]:
+    """Run one CLI command in `ws`, reusing the current Python interpreter and warm render worker."""
+    from greenware.ops import cli as gw_cli
+    from greenware.ops import trust as gw_trust
+
+    prev_cwd = os.getcwd()
+    saved_built = set(gw_trust._built)
+    gw_trust._built.clear()
+    out, err = io.StringIO(), io.StringIO()
+    os.environ.setdefault("GREENWARE_TEST_REUSE_CHILD", "1")
+    try:
+        os.chdir(ws)
+        with contextlib.redirect_stdout(out), contextlib.redirect_stderr(err):
+            try:
+                code = gw_cli.main(list(arguments))
+            except SystemExit as exc:
+                code = 0 if exc.code is None else exc.code if isinstance(exc.code, int) else 1
+    finally:
+        os.chdir(prev_cwd)
+        gw_trust._built.clear()
+        gw_trust._built.update(saved_built)
+    return int(code or 0), out.getvalue(), err.getvalue()
+
+
 def refusal_error(body: str, ws: Path) -> str | None:
     """Why a worked refusal does not hold when run in this folder, or None when it does: the refused command exits 2
     and prints exactly the lines shown, and the corrected command runs."""
@@ -184,19 +210,15 @@ def refusal_error(body: str, ws: Path) -> str | None:
         return shape
     refused, printed, corrected = shape
 
-    def run(arguments: list[str]):
-        return subprocess.run([sys.executable, "-m", "greenware", *arguments], cwd=ws, capture_output=True,
-                              text=True, encoding="utf-8", errors="replace")
-
-    done = run(refused)
-    if done.returncode != 2:
-        return f"`greenware {shlex.join(refused)}` is not refused (exit {done.returncode})"
-    if done.stderr.splitlines() != printed:
-        return (f"`greenware {shlex.join(refused)}` prints {done.stderr.strip()!r}, not the lines shown "
+    code, stdout, stderr = _run_cli(refused, ws)
+    if code != 2:
+        return f"`greenware {shlex.join(refused)}` is not refused (exit {code})"
+    if stderr.splitlines() != printed:
+        return (f"`greenware {shlex.join(refused)}` prints {stderr.strip()!r}, not the lines shown "
                 f"{chr(10).join(printed)!r}")
-    done = run([*corrected, "--json"])
-    if done.returncode != 0:
-        return f"the corrected `greenware {shlex.join(corrected)}` does not run: {done.stdout.strip()[-200:]}"
+    code, stdout, stderr = _run_cli([*corrected, "--json"], ws)
+    if code != 0:
+        return f"the corrected `greenware {shlex.join(corrected)}` does not run: {stdout.strip()[-200:]}"
     return None
 
 
@@ -216,13 +238,12 @@ def example_error(program: str, commands: list[str] = (), refusals: list[str] = 
     asset = file.removesuffix(".gw.py").removesuffix(".scene")
 
     def answer(arguments: list[str], ws: Path):
-        done = subprocess.run([sys.executable, "-m", "greenware", *arguments, "--json"], cwd=ws, capture_output=True,
-                              text=True, encoding="utf-8", errors="replace")
+        code, stdout, stderr = _run_cli([*arguments, "--json"], ws)
         try:
-            return json.loads(done.stdout.strip().splitlines()[-1])
+            return json.loads(stdout.strip().splitlines()[-1])
         except (json.JSONDecodeError, IndexError):
-            return {"error": {"code": f"exit {done.returncode}", "message": "it printed no result: "
-                                                                            + done.stderr.strip()[-200:]}}
+            return {"error": {"code": f"exit {code}", "message": "it printed no result: "
+                                                                 + stderr.strip()[-200:]}}
 
     # On Windows a command's render worker can outlive it for a moment, with this folder as its working folder.
     # The folder is then left for the system to clear: that is not a fault in a skill.

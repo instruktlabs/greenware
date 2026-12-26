@@ -199,6 +199,13 @@ def _least_twist(outlines: list[np.ndarray]) -> list[np.ndarray]:
     return out
 
 
+def draw_panel(params: dict, level: int = 0) -> Mesh:
+    """Single one-sided flat face filling a 2D outline, facing `axis`."""
+    pos, nrm, uv, idx = _cap(_outline(params["outline"]), 0.0, True, 0)
+    mesh = Mesh(pos, nrm, uv, idx.astype(np.uint32))
+    return _to_axis(mesh, params.get("axis", "+z"))
+
+
 def draw_loft(params: dict, level: int = 0) -> Mesh:
     outlines = _least_twist([_outline(o) for o in params["outlines"]])
     s = len(outlines)
@@ -218,7 +225,7 @@ def draw_loft(params: dict, level: int = 0) -> Mesh:
         lengths = np.linalg.norm(steps, axis=1)
         if lengths.min() <= 1e-9:
             raise ValueError("neighbouring loft path points are in the same place; move one of them")
-        tangent, normal, binormal, share = _frames(centers, False, kind="loft")
+        tangent, normal, binormal, share = _frames(centers, False, kind="loft", up=params.get("up"))
         frames = np.stack([normal, binormal, tangent], axis=1)
         rings = np.array([center + outline @ frame[:2] for center, outline, frame in zip(centers, outlines, frames)])
         advance = np.einsum("jki,ji->jk", np.diff(rings, axis=0), steps / lengths[:, None])
@@ -495,7 +502,7 @@ def _curved(name: str):
     return draw
 
 
-DRAWERS = {"box": draw_box, "cylinder": draw_cylinder, "loft": draw_loft,
+DRAWERS = {"box": draw_box, "cylinder": draw_cylinder, "loft": draw_loft, "panel": draw_panel,
            "ribbon": _growing("ribbon"), "stem": _growing("stem"), "tube": _growing("tube"),
            "sphere": _curved("sphere"), "capsule": _curved("capsule"), "sweep": _curved("sweep"),
            "revolve": _curved("revolve")}

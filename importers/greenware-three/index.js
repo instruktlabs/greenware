@@ -428,6 +428,7 @@ async function makeAsset(sidecar, load, roles, previous) {
   if (sidecar.joints?.length) root.userData.greenwarePose = {};
   root.userData.greenware = sidecar;
   let rig;
+  const level0Materials = new Map();
   root.userData.greenwareLoaded = []; // each GLB loaded: file, sha256, bytes (the matrix's receipt reports them)
   for (let i = 0; i < sidecar.levels.length; i++) {
     const { gltf, loaded } = await load(sidecar.levels[i].file);
@@ -438,6 +439,15 @@ async function makeAsset(sidecar, load, roles, previous) {
     level.traverse(o => {
       const g = o.geometry;
       if (!o.isMesh) return;
+      if (sidecar.shared_images) {
+        const mats = Array.isArray(o.material) ? o.material : [o.material];
+        if (i === 0) {
+          for (const m of mats) if (m?.name && !level0Materials.has(m.name)) level0Materials.set(m.name, m);
+        } else {
+          const swapped = mats.map(m => (m?.name && level0Materials.has(m.name)) ? level0Materials.get(m.name) : m);
+          o.material = Array.isArray(o.material) ? swapped : swapped[0];
+        }
+      }
       if (g.hasAttribute("texcoord_4")) {
         g.setAttribute("uv4", g.getAttribute("texcoord_4"));
         g.deleteAttribute("texcoord_4");

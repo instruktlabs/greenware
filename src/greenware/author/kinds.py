@@ -133,13 +133,30 @@ def _crease(kind: str, angle: float) -> float:
     return float(angle)
 
 
+def _up_vec(kind: str, up: Any) -> list[float]:
+    v = _vec(up)
+    assert v is not None
+    if v[0] * v[0] + v[1] * v[1] + v[2] * v[2] <= 1e-18:
+        raise ValueError(f"{kind} up must be a non-zero 3D direction")
+    return v
+
+
+def panel(outline: Any, *, axis: str = "+z", at: Any = None, turn: Any = None) -> Shape:
+    """A single one-sided flat face filling a 2D outline, facing `axis`.
+
+    `outline` is a (width, height) rectangle or counter-clockwise polygon, as in `loft`.
+    An n-corner outline draws n - 2 triangles with no back face or rim."""
+    return Shape("panel", {"outline": _outline(outline, "panel"), "axis": _axis(axis)}, _vec(at), _vec(turn))
+
+
 def loft(outlines: Any, length: float | None = None, *, axis: str = "+z", path: Any = None,
-         crease_deg: float | None = None, at: Any = None, turn: Any = None) -> Shape:
+         up: Any = None, crease_deg: float | None = None, at: Any = None, turn: Any = None) -> Shape:
     """A solid through cross-sections along a straight length or at specified 3D path points.
 
     Use `length` with `axis` for evenly spaced outlines; one outline makes a straight bar. Or use `path`
     with one point per outline: the section turns with the path, like a sweep. Where it starts level,
-    the outline's y is up (+Z); where it starts straight up or down, it is +Y.
+    the outline's y is up (+Z); where it starts straight up or down, it is +Y. Give `up` as a 3D direction
+    to set the outline's starting y explicitly without any jump near upright.
     Each outline is a centred (width, height) rectangle or a counter-clockwise polygon. All must have
     the same number of corners. `crease_deg` smooths faces joined at angles up to that threshold (0 to 180).
     Omitting it keeps the outline edges sharp."""
@@ -151,6 +168,8 @@ def loft(outlines: Any, length: float | None = None, *, axis: str = "+z", path: 
     if len({_corners(s) for s in shapes}) != 1:
         raise ValueError("every loft outline needs the same number of corners")
     if path is None:
+        if up is not None:
+            raise ValueError("loft with length uses axis; leave out up")
         _positive("loft", length=length)
         params = {"outlines": shapes if len(shapes) > 1 else shapes * 2, "length": float(length), "axis": _axis(axis)}
     else:
@@ -163,6 +182,8 @@ def loft(outlines: Any, length: float | None = None, *, axis: str = "+z", path: 
         if steps.min() <= 1e-9:
             raise ValueError(f"loft path points {int(steps.argmin())} and {int(steps.argmin()) + 1} are in the same place")
         params = {"outlines": shapes, "path": points}
+        if up is not None:
+            params["up"] = _up_vec("loft", up)
     if crease_deg is not None:
         params["crease_deg"] = _crease("loft", crease_deg)
     return Shape("loft", params, _vec(at), _vec(turn))
@@ -240,7 +261,7 @@ def capsule(radius: float, length: float, *, axis: str = "+z", sides: int | None
 
 
 def sweep(outline: Any, path: Any, *, twist: Any = 0.0, scale: Any = None, closed: bool = False,
-          crease_deg: float | None = None, round_ends: Any = 0.0, fold: bool = False, at: Any = None,
+          up: Any = None, crease_deg: float | None = None, round_ends: Any = 0.0, fold: bool = False, at: Any = None,
           turn: Any = None) -> Shape:
     """A solid made by carrying `outline` along `path`, a line through points in the part's own frame.
 
@@ -296,6 +317,8 @@ def sweep(outline: Any, path: Any, *, twist: Any = 0.0, scale: Any = None, close
         params["twist"] = float(angles)
     if crease_deg is not None:
         params["crease_deg"] = _crease("sweep", crease_deg)
+    if up is not None:
+        params["up"] = _up_vec("sweep", up)
     if scale is not None:
         s = scale.tolist() if hasattr(scale, "tolist") else scale
         if isinstance(s, (list, tuple)):
@@ -330,15 +353,17 @@ def sweep(outline: Any, path: Any, *, twist: Any = 0.0, scale: Any = None, close
     return _sized(Shape("sweep", params, _vec(at), _vec(turn)))
 
 
-def revolve(profile: Any, *, axis: str = "+z", angle: float = 360.0, sides: int | None = None, at: Any = None,
-            turn: Any = None) -> Shape:
+def revolve(profile: Any, *, axis: str = "+z", angle: float = 360.0, sides: int | None = None,
+            crease_deg: float | None = None, at: Any = None, turn: Any = None) -> Shape:
     """A solid made by turning a profile about `axis`, from its place. Each profile point is (r, z): r metres
     out from the axis, 0 or more, and z metres along it. Points on the axis close the solid there; a whole
     turn closes each end that is off the axis with a flat cap. A profile whose two ends lie off the axis at one
     height closes straight from its last point to its first, so it turns into a ring. A part turn runs `angle`
     degrees counter-clockwise about the axis, starting where a loft's outline x points (+X about Z), and is
     closed with flat faces at both sides. `sides` counts the sides of a whole turn; a part turn has its share,
-    rounded up. A profile that, closed through the axis, crosses itself is refused when the part is drawn."""
+    rounded up. `crease_deg` smooths faces joined at angles up to that threshold (0 to 180); omitting it keeps
+    round circumferential shading (and 45-degree profile smoothing). Use `crease_deg=0` for flat faceted sides.
+    A profile that, closed through the axis, crosses itself is refused when the part is drawn."""
     points = _points("revolve", "profile", profile, 2)
     if len(points) < 2 or any(p[0] < 0 for p in points):
         raise ValueError("a revolve profile needs 2 or more (r, z) points, each with r of 0 or more")
@@ -352,6 +377,8 @@ def revolve(profile: Any, *, axis: str = "+z", angle: float = 360.0, sides: int 
         params["angle"] = float(angle)
     if sides is not None:
         params["sides"] = _count("revolve", "sides", sides, 3)
+    if crease_deg is not None:
+        params["crease_deg"] = _crease("revolve", crease_deg)
     return _sized(Shape("revolve", params, _vec(at), _vec(turn)))
 
 

@@ -18,7 +18,7 @@ from greenware.record.limits import LIMITS
 Vec3 = tuple[float, float, float]
 NamePattern = r"^[A-Za-z][A-Za-z0-9_-]{0,63}$"
 
-KINDS = ("box", "cylinder", "loft", "cut", "join", "intersect", "ribbon", "stem", "tube", "mesh", "sphere", "capsule", "sweep", "revolve", "bevel")
+KINDS = ("box", "cylinder", "loft", "panel", "cut", "join", "intersect", "ribbon", "stem", "tube", "mesh", "sphere", "capsule", "sweep", "revolve", "bevel")
 BOOLEANS = ("cut", "join", "intersect")
 GROWING = ("ribbon", "stem", "tube")
 
@@ -121,10 +121,19 @@ class ShapeRecord(BaseModel):
                                  "the foot greater than 0")
             if self.params.get("sides") != "round":
                 _count(self.params, "stem", "sides", 3)
+        elif self.kind == "panel":
+            _only(self.params, "panel", {"outline", "axis"}, set())
+            _loft_corners(self.params["outline"], "panel")
+            _axis(self.params, "panel")
         elif self.kind == "loft":
             if "path" in self.params:
-                _only(self.params, "loft", {"outlines", "path"}, {"crease_deg"})
+                _only(self.params, "loft", {"outlines", "path"}, {"crease_deg", "up"})
                 path = _point_list(self.params["path"], "loft path", 3, 2)
+                if "up" in self.params:
+                    up = self.params["up"]
+                    if not (isinstance(up, list) and len(up) == 3 and all(_number(c) for c in up)
+                            and sum(c * c for c in up) > 1e-18):
+                        raise ValueError("loft up must be a non-zero 3D direction")
             else:
                 _only(self.params, "loft", {"outlines", "length", "axis"}, {"crease_deg"})
                 _positive(self.params, "loft", "length")
@@ -160,7 +169,12 @@ class ShapeRecord(BaseModel):
         elif self.kind == "sweep":
             several = "outlines" in self.params
             _only(self.params, "sweep", {"outlines" if several else "outline", "path"},
-                  {"twist", "closed", "crease_deg", "round_ends", "fold"} | (set() if several else {"scale"}))
+                  {"twist", "closed", "up", "crease_deg", "round_ends", "fold"} | (set() if several else {"scale"}))
+            if "up" in self.params:
+                up = self.params["up"]
+                if not (isinstance(up, list) and len(up) == 3 and all(_number(c) for c in up)
+                        and sum(c * c for c in up) > 1e-18):
+                    raise ValueError("sweep up must be a non-zero 3D direction")
             closed = self.params.get("closed", False)
             if not isinstance(closed, bool):
                 raise ValueError("sweep closed must be true or false")
@@ -191,7 +205,7 @@ class ShapeRecord(BaseModel):
             if not isinstance(self.params.get("fold", False), bool):
                 raise ValueError("sweep fold must be true or false")
         elif self.kind == "revolve":
-            _only(self.params, "revolve", {"profile", "axis"}, {"angle", "sides"})
+            _only(self.params, "revolve", {"profile", "axis"}, {"angle", "sides", "crease_deg"})
             _axis(self.params, "revolve")
             profile = _point_list(self.params["profile"], "revolve profile", 2, 2)
             if any(p[0] < 0 for p in profile) or not any(p[0] > 0 for p in profile):
@@ -200,6 +214,10 @@ class ShapeRecord(BaseModel):
             if not (_number(angle) and 0 < angle <= 360):
                 raise ValueError("revolve angle must be degrees, above 0 and at most 360")
             _count(self.params, "revolve", "sides", 3)
+            if "crease_deg" in self.params:
+                crease = self.params["crease_deg"]
+                if not (_number(crease) and 0 <= crease <= 180):
+                    raise ValueError("revolve crease_deg must be degrees from 0 to 180")
         if self.kind in ("sphere", "capsule", "sweep", "revolve"):
             from greenware.draw.curved import triangles
 
@@ -670,6 +688,7 @@ class ShowFromRecord(BaseModel):
     model_config = ConfigDict(extra="forbid")
     show_from: int = Field(ge=1, strict=True)
     until: int | None = Field(default=None, ge=2, strict=True)
+    replaces: str | None = Field(default=None, pattern=NamePattern)
 
     @model_validator(mode="after")
     def _ends_later(self) -> "ShowFromRecord":
@@ -711,6 +730,7 @@ class LevelsRecord(BaseModel):
     model_config = ConfigDict(extra="forbid")
     count: int = Field(ge=2, le=6)
     card: int | None = Field(default=None, ge=32, le=1024, strict=True)
+    shared_images: bool | None = None
     rules: dict[str, Literal["keep", "thin"] | DropRecord | ShowFromRecord | BlockRecord | FoldRecord | SimplifyRecord] = Field(
         default_factory=dict)
     calibrated: CalibratedRecord | None = None  # written only by a build whose program sets a cover target
@@ -1331,9 +1351,14 @@ class PartsRecord(BaseModel):
                 raise ValueError(f"part {p.id} ({p.group}) is on no bone: in an asset with bones, every part sits "
                                  f"on a bone, or on a part that does")
         later = "not built yet"
-        if self.levels is not None and any(isinstance(r, ShowFromRecord) for r in self.levels.rules.values()):
-            raise ValueError("levels: a part using show_from has no full-detail surface to copy bone weights from. "
-                             "Keep it from level zero or use drop.")
+        if self.levels is not None:
+            show_groups = {g for g, r in self.levels.rules.items() if isinstance(r, ShowFromRecord)}
+            for p in self.parts:
+                if p.group in show_groups and not (p.shape.kind == "mesh" and "weight_bones" in p.shape.params):
+                    raise ValueError(
+                        f"levels: part {p.id} ({p.group}) uses show_from and has no full-detail surface to copy bone "
+                        "weights from. Give its mesh(..., weights=...), or keep it from level zero."
+                    )
         if any(p.moves is not None for p in self.parts):
             raise ValueError(f"moves: moving parts in an asset with bones are {later}")
         owners: dict[str, set[str | None]] = {}
@@ -1540,6 +1565,21 @@ class PartsRecord(BaseModel):
                 if (getattr(rule, "until", None) or 0) >= levels.count:
                     raise ValueError(f"levels: {group} uses until={rule.until}, past the last of {levels.count}. "
                                      "Leave until out to keep it to the last level")
+                if isinstance(rule, ShowFromRecord) and rule.replaces is not None:
+                    target = rule.replaces
+                    if target not in groups:
+                        raise ValueError(f"levels: {group} replaces {target!r}, which the asset does not have")
+                    if target == group:
+                        raise ValueError(f"levels: {group} cannot replace itself")
+                    other = levels.rules.get(target)
+                    if other is not None:
+                        ok = ((isinstance(other, DropRecord) and other.drop == rule.show_from)
+                              or (isinstance(other, ShowFromRecord) and other.until == rule.show_from))
+                        if not ok:
+                            raise ValueError(
+                                f"levels: {group} replaces {target} at level {rule.show_from}, but {target} has a "
+                                f"conflicting rule; omit {target}'s rule or drop it at level {rule.show_from}"
+                            )
         # Every level must draw something and every drop must be reachable.
         from greenware.levels.rules import level_count, lost_with_parent, present
 

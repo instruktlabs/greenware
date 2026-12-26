@@ -19,10 +19,12 @@ from greenware.geom.mirror import mirror_bones
 from greenware.geom.ops import (
     box_project_uv,
     compute_normals,
+    fill,
     merge_meshes,
     mirror_mesh,
     place_copies,
     srgb_hex,
+    surface,
     transform_mesh,
 )
 from greenware.geom.profiles import profile_circle, profile_rect, profile_rounded_rect
@@ -41,6 +43,7 @@ __all__ = [
     "catmull_rom",
     "circle_frames",
     "compute_normals",
+    "fill",
     "merge_meshes",
     "mirror_bones",
     "mirror_mesh",
@@ -54,5 +57,6 @@ __all__ = [
     "rounded_path",
     "smooth_mesh",
     "srgb_hex",
+    "surface",
     "transform_mesh",
 ]

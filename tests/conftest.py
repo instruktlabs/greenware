@@ -16,6 +16,7 @@ PROGRAMS = ROOT / "tests" / "programs"
 def pytest_configure(config):
     """Keep the suite's builds off the user's own list of what they have built (greenware.ops.trust)."""
     os.environ.setdefault("GREENWARE_BUILT_LIST", str(Path(tempfile.mkdtemp(prefix="gw-built-")) / "built.txt"))
+    os.environ.setdefault("GREENWARE_TEST_REUSE_CHILD", "1")
     config.addinivalue_line("markers", "cold_editors: start every editor cold, also in the engine stage that keeps "
                                        "warm editors (src/greenware/matrix/warm.py)")
 

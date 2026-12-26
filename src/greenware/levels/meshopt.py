@@ -302,11 +302,30 @@ def _combine(source, reply):
     return ids, faces, error
 
 
+def _fallback_fractions(requested: float, triangles: int) -> list[float]:
+    """Candidate keep fractions around `requested`: milder first, interleaved with tighter neighbors."""
+    deltas = (0.05, 0.10, -0.05, 0.15, -0.10, 0.20, -0.15, 0.25, -0.20, 0.35, -0.25, 0.45)
+    seen_targets = {max(1, round(triangles * requested))}
+    out = []
+    for d in deltas:
+        f = round(requested + d, 4)
+        if not (0.05 <= f <= 0.95):
+            continue
+        target = max(1, round(triangles * f))
+        if target >= triangles or target in seen_targets:
+            continue
+        seen_targets.add(target)
+        out.append(f)
+    return out
+
+
 def reduce_with_reasons(jobs, level):
-    """Retry local orientation faults in batches. Check the entire rejoined mesh each time."""
+    """Retry local orientation faults in batches, then search neighboring fractions if a part still fails."""
     sources = [_Patch(mesh, rule.simplify ** level) for mesh, rule in jobs]
-    pending = {i: _job(mesh, rule, level) for i, (mesh, rule) in enumerate(jobs)}
+    base_jobs = {i: _job(mesh, rule, level) for i, (mesh, rule) in enumerate(jobs)}
+    pending = dict(base_jobs)
     results = [None] * len(jobs)
+    facing_fallback: set[int] = set()
     for attempt in range(3):
         if not pending:
             break
@@ -325,12 +344,51 @@ def reduce_with_reasons(jobs, level):
                     if reason == "topology" and not np.isin(rows, original).any():
                         reason = "missing"
                     results[i] = mesh, 0., f"The {len(indices)}-triangle candidate {_REASONS[reason]}."
-                    # An entirely inverted candidate has no valid region to salvage.
-                    if reason == "facing" and len(rows) < original.size and attempt < 2 and _protect(source, rows):
-                        patch = _open_patch(source, job)
-                        if patch is not None:
-                            retry[i] = patch
+                    if reason == "facing" and len(rows) < original.size:
+                        facing_fallback.add(i)
+                        if attempt < 2 and _protect(source, rows):
+                            patch = _open_patch(source, job)
+                            if patch is not None:
+                                retry[i] = patch
+                    else:
+                        facing_fallback.discard(i)
                     continue
+            facing_fallback.discard(i)
             results[i] = _gather(mesh, ids, indices), error, None
         pending = retry
+
+    # Issue #51: when a partial face-orientation fault still fails after local pinning,
+    # probe neighboring keep fractions in one batched meshoptimizer call before giving up.
+    fallback_batch: list[tuple[int, float, dict]] = []
+    for i in sorted(facing_fallback):
+        res = results[i]
+        if res is not None and res[2] is not None and res[0].triangles == sources[i].mesh.triangles:
+            mesh = sources[i].mesh
+            base = base_jobs[i]
+            if "points" not in base:
+                continue
+            for frac in _fallback_fractions(sources[i].simplify, mesh.triangles):
+                target = max(1, round(mesh.triangles * frac)) * 3
+                fallback_batch.append((i, frac, {**base, "target": target}))
+    if fallback_batch:
+        replies = invoke([job for _, _, job in fallback_batch])
+        if len(replies) == len(fallback_batch):
+            solved: set[int] = set()
+            for (i, frac, _), reply in zip(fallback_batch, replies, strict=True):
+                if i in solved:
+                    continue
+                mesh = sources[i].mesh
+                ids, indices, error = _candidate(mesh, reply)
+                if len(indices) >= mesh.triangles:
+                    continue
+                reason, _ = _issue(mesh, ids[indices])
+                if reason is None:
+                    orig_note = results[i][2]
+                    results[i] = (
+                        _gather(mesh, ids, indices),
+                        error,
+                        f"Used {frac:.0%} fallback instead of {sources[i].simplify:.0%} ({orig_note})",
+                    )
+                    solved.add(i)
+
     yield from results

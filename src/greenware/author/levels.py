@@ -42,13 +42,19 @@ def drop(from_level: int) -> Drop:
 
 @dataclass(frozen=True)
 class ShowFrom:
-    """Draw this group from the given far level onward, or until another."""
+    """Draw this group from the given far level onward, or until another; optionally replacing another group."""
 
     from_level: int
     until: int | None = None
+    replaces: str | None = None
 
-    def to_record(self) -> dict[str, int]:
-        return {"show_from": self.from_level} | ({} if self.until is None else {"until": self.until})
+    def to_record(self) -> dict[str, int | str]:
+        out: dict[str, int | str] = {"show_from": self.from_level}
+        if self.until is not None:
+            out["until"] = self.until
+        if self.replaces is not None:
+            out["replaces"] = self.replaces
+        return out
 
 
 @dataclass(frozen=True)
@@ -86,13 +92,28 @@ def _far_level(name: str, from_level: int) -> int:
     return from_level
 
 
-def show_from(from_level: int, *, until: int | None = None) -> ShowFrom:
+def show_from(from_level: int, *, until: int | None = None, replaces: str | None = None) -> ShowFrom:
     """Draw the group only from this far level on. Use it for a stand-in you author. With `until`, it leaves again
-    at that level: show_from(1, until=2) draws it at level 1 alone."""
+    at that level: show_from(1, until=2) draws it at level 1 alone. Give `replaces` (or use replaces()) to pair
+    the stand-in with the group it replaces so the switch distance comes from their surface difference."""
     start = _far_level("show_from", from_level)
     if until is not None and (isinstance(until, bool) or not isinstance(until, int) or until <= start):
         raise ValueError(f"show_from({start}, until=) takes a whole number above {start}: the level the group leaves at")
-    return ShowFrom(start, until)
+    if replaces is not None and (not isinstance(replaces, str) or not replaces):
+        raise ValueError("show_from(replaces=) takes the name of the group this stand-in replaces")
+    return ShowFrom(start, until, replaces)
+
+
+def replaces(group: str, from_level: int = 1, *, until: int | None = None) -> ShowFrom:
+    """Draw this stand-in group from `from_level` onward in place of `group`, measuring the switch distance from
+    how far the two surfaces lie apart instead of their full width. Automatically drops `group` at `from_level`
+    unless another compatible rule is already set on it."""
+    if not isinstance(group, str) or not group:
+        raise ValueError("replaces(group, from_level=1) takes the name of the group this stand-in replaces")
+    start = _far_level("replaces", from_level)
+    if until is not None and (isinstance(until, bool) or not isinstance(until, int) or until <= start):
+        raise ValueError(f"replaces({group!r}, {start}, until=) takes a whole number above {start}")
+    return ShowFrom(start, until, replaces=group)
 
 
 def block(from_level: int) -> Block:
