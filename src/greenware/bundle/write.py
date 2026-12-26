@@ -136,6 +136,19 @@ def _in_node(p, worlds: dict) -> tuple:
     return pos, normals
 
 
+def _in_node_next(p, worlds: dict) -> tuple[np.ndarray | None, np.ndarray | None]:
+    """A primitive's blend target positions and normals in its node's frame, or (None, None)."""
+    if p.mesh.next_positions is None:
+        return None, None
+    if p.node is None:
+        return p.mesh.next_positions, p.mesh.next_normals
+    inv = np.linalg.inv(worlds[p.node])
+    pos = np.asarray(p.mesh.next_positions, dtype=np.float64) @ inv[:3, :3].T + inv[:3, 3]
+    normals = np.asarray(p.mesh.next_normals, dtype=np.float64) @ inv[:3, :3].T
+    normals[np.abs(normals) < 1e-15] = 0.0
+    return pos, normals
+
+
 def attachments_table(record: PartsRecord, sockets) -> list[dict]:
     """The sidecar's attachment points: each one's node, its part's number and key, role (its name), the node it
     rides in, and its place in the asset at rest, to the micrometre."""
@@ -180,9 +193,11 @@ def make_bundle(record: PartsRecord, levels: list[Level], program_text: str, *,
     only for a build that missed its targets (MS-14): each target missed, as {"target", "message"}. It goes in the
     sidecar, which every GLB pins by its hash and the fingerprint covers, so no copy of the folder passes for good.
     `parameters` is what declared PARAMS list (MS-16)."""
+    from greenware.levels.blend import prepare as prepare_blend
     from greenware.levels.slide import prepare
 
     prepare(record, levels)
+    blended_levels = prepare_blend(record, levels)
     name = record.asset
     names = set()
     for lv in levels:
@@ -200,7 +215,8 @@ def make_bundle(record: PartsRecord, levels: list[Level], program_text: str, *,
     for lv in levels:
         prims = [
             to_glb_primitive(p.slot or p.material, *_in_node(p, worlds), p.mesh.uv0, p.mesh.values, vlayout,
-                             p.mesh.indices, p.node, p.mesh.joints, p.mesh.weights, p.mesh.colors, p.swap_slot)
+                             p.mesh.indices, p.node, p.mesh.joints, p.mesh.weights, p.mesh.colors, p.swap_slot,
+                             *_in_node_next(p, worlds))
             for p in lv.primitives
         ]
         # Every batch of a coloured glTF mesh needs the same colour stream. Otherwise
@@ -369,6 +385,12 @@ def make_bundle(record: PartsRecord, levels: list[Level], program_text: str, *,
     shared_images = bool(record.levels and record.levels.shared_images and len(levels) > 1)
     if shared_images:
         sidecar["shared_images"] = True
+    if blended_levels:
+        sidecar["blend"] = {
+            "attributes": {"position": "_NEXT_POSITION", "normal": "_NEXT_NORMAL"},
+            "frame": "node",
+            "levels": blended_levels,
+        }
     # As each GLB lists them: once each, in order of first use (a material can be in several nodes' meshes).
     materials_by_level = [
         material_identities(*level_materials(

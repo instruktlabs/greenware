@@ -830,7 +830,7 @@ def _api_entries() -> list[dict[str, Any]]:
             "Declare far levels (2 to 6) with grouped rules for keeping, thinning, folding, dropping and using stand-ins.",
             tags=("far-levels", "performance", "thin", "drop", "stand-in", "fold", "calibration"),
             aliases=("drop", "thin", "far-levels", "stand-in", "show_from", "replaces", "block", "fold", "calibrate",
-                     "card", "crossed cards", "simplify", "decimate", "shared_images"),
+                     "card", "crossed cards", "simplify", "decimate", "shared_images", "blend", "geomorph"),
             contract={
                 "fraction": "With simplify(.5) on a group, each level aims for half the previous triangles. "
                             "Seams and boundaries can stop it early. Set a triangle target for a hard budget.",
@@ -853,6 +853,9 @@ def _api_entries() -> list[dict[str, Any]]:
                              "switch distance uses surface difference instead of full width.",
                 "shared_images": "shared_images=True embeds textures in level 0 only; far levels keep material names "
                                  "for importers to reuse level 0's maps.",
+                "blend": "blend=True writes custom glTF attributes _NEXT_POSITION and _NEXT_NORMAL (in each node's "
+                         "frame) on every level before the last (stopping before a crossed card), plus sidecar.blend, "
+                         "so engines can smoothly morph vertices into the next level before swapping.",
                 "block": "block(2) replaces a dense, static group by one box from level 2 onward if the closed "
                          "parts together occupy at least 85% of the box. The box follows the first part's axes. "
                          "For sparse or moving parts, author a stand-in with show_from(2).",

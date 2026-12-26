@@ -43,6 +43,10 @@ def level_arrays(prims) -> list[tuple[str, str, np.ndarray]]:
             out.append((p.material, "tangent", rounded(p.tangents, Q_OTHER)))
         if getattr(p, "colors", None) is not None:
             out.append((p.material, "color0", rounded(p.colors, Q_OTHER)))
+        if getattr(p, "next_positions", None) is not None:
+            out.append((p.material, "next_position", rounded(p.next_positions, Q_POSITION)))
+        if getattr(p, "next_normals", None) is not None:
+            out.append((p.material, "next_normal", rounded(p.next_normals, Q_OTHER)))
         for s in sorted(p.uv_sets):
             out.append((p.material, f"uv{s}", rounded(p.uv_sets[s], Q_OTHER)))
         out.append((p.material, "index", np.asarray(p.indices, dtype="<u4")))

@@ -25,6 +25,8 @@ class Mesh:
     joints: np.ndarray | None = None  # (n, 4) uint8: each vertex's bones, by index (M0-20)
     weights: np.ndarray | None = None  # (n, 4) float32: their weights, whole 255ths
     colors: np.ndarray | None = None  # (n, 4) float32: optional per-vertex RGBA (COLOR_0)
+    next_positions: np.ndarray | None = None  # (n, 3) float64: target position at next far level (blend=True)
+    next_normals: np.ndarray | None = None  # (n, 3) float64: target unit normal at next far level (blend=True)
 
     @property
     def triangles(self) -> int:
@@ -43,10 +45,18 @@ class Mesh:
             n[np.abs(n) <= np.abs(self.normals) @ scale] = 0.0
         p = p + m[:3, 3]
         n /= np.linalg.norm(n, axis=1, keepdims=True)
+        np_pos = None
+        if self.next_positions is not None:
+            np_pos = self.next_positions @ axes + m[:3, 3]
+        np_nrm = None
+        if self.next_normals is not None:
+            np_nrm = self.next_normals @ axes
+            np_nrm /= np.linalg.norm(np_nrm, axis=1, keepdims=True)
         return Mesh(p, n, self.uv0.copy(), self.indices.copy(), {k: v.copy() for k, v in self.values.items()},
                     None if self.joints is None else self.joints.copy(),
                     None if self.weights is None else self.weights.copy(),
-                    None if self.colors is None else self.colors.copy())
+                    None if self.colors is None else self.colors.copy(),
+                    np_pos, np_nrm)
 
 
 def rotation(turn) -> np.ndarray:
