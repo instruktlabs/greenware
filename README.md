@@ -20,7 +20,7 @@ Change one line in [Aurelian](examples/aurelian/aurelian.gw.py) and a 1,873-metr
   <a href="docs/showcase/dove-wash.webp"><img width="32%" alt="Joshua trees, eroded rock and a concrete road culvert across Dove Wash" src="docs/showcase/dove-wash.webp"></a>
 </p>
 
-[Ski Sim](https://skisim.app/) uses Greenware for the skier, gear, trees and chairlifts. In **Mongu World**, now in development, the creatures can climb the title. The two O’s use the same clay-and-thatch model at different sizes, each with room for a mongu.
+[Ski Sim](https://skisim.app/) uses Greenware for its skier, gear, trees and chairlifts. **Mongu World** is in development on the Terrakotta Engine, with Greenware models for its villages and climbable title.
 
 [Get started](#start-locally) · [Try the ship](examples/aurelian/README.md) · [Explore the scenes](#choose-a-starting-point) · [Choose an engine](#bring-it-into-a-game) · [Use an agent](#work-with-an-agent) · [Contribute](#contribute)
 
