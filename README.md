@@ -13,14 +13,16 @@ Change one line in [Aurelian](examples/aurelian/aurelian.gw.py) and a 1,873-metr
 
 <p>
   <a href="docs/showcase/aurelian-bow.webp"><img width="32%" alt="The open arches of Aurelian above the sunlit edge of a planet" src="docs/showcase/aurelian-bow.webp"></a>
-  <a href="docs/showcase/meridian-anchorage.webp"><img width="32%" alt="Aurelian docked inside Meridian Anchorage above an ocean planet" src="docs/showcase/meridian-anchorage.webp"></a>
-  <a href="docs/showcase/tides-floor.webp"><img width="32%" alt="Carved lions flank the brass tide clock beneath the painted vault of Gallery of Tides" src="docs/showcase/tides-floor.webp"></a><br>
-  <a href="docs/showcase/vault-causeway.webp"><img width="32%" alt="Bane stands with arms outstretched in the Pump Vault (fan art)" src="docs/showcase/vault-causeway.webp"></a>
+  <a href="docs/showcase/ski-sim.webp"><img width="32%" alt="A skier in purple and teal crosses both skis in an Iron Cross above the trees and chairlift in Ski Sim" src="docs/showcase/ski-sim.webp"></a>
+  <a href="docs/showcase/mongu-world.webp"><img width="32%" alt="Orange mongus perch on the clay and thatch letters of the Mongu World title" src="docs/showcase/mongu-world.webp"></a><br>
+  <a href="docs/showcase/tides-floor.webp"><img width="32%" alt="Carved lions flank the brass tide clock beneath the painted vault of Gallery of Tides" src="docs/showcase/tides-floor.webp"></a>
   <a href="docs/showcase/saltline-harbour.webp"><img width="32%" alt="Redline and Afterglow face off on the terraced high street of Saltline above the harbour" src="docs/showcase/saltline-harbour.webp"></a>
   <a href="docs/showcase/dove-wash.webp"><img width="32%" alt="Joshua trees, eroded rock and a concrete road culvert across Dove Wash" src="docs/showcase/dove-wash.webp"></a>
 </p>
 
-[Get started](#start-locally) · [Try the ship](examples/aurelian/README.md) · [Bane fan art](#the-pump-vault) · [Explore the scenes](#choose-a-starting-point) · [Choose an engine](#bring-it-into-a-game) · [Use an agent](#work-with-an-agent) · [Contribute](#contribute)
+[Ski Sim](https://skisim.app/) uses Greenware for the skier, gear, trees and chairlifts. In **Mongu World**, now in development, the creatures can climb the title. The two O’s use the same clay-and-thatch model at different sizes, each with room for a mongu.
+
+[Get started](#start-locally) · [Try the ship](examples/aurelian/README.md) · [Explore the scenes](#choose-a-starting-point) · [Choose an engine](#bring-it-into-a-game) · [Use an agent](#work-with-an-agent) · [Contribute](#contribute)
 
 Greenware builds a model, a sheet of views and a report from a Python program. Keep the source in Git. Deliver a GLB and the material, joint, collision and attachment data your game needs.
 
@@ -112,7 +114,7 @@ To keep this version under the same name, [save a reviewed revision](docs/collec
 
 ### Finished scenes
 
-Run `greenware examples --tag showcase` to find the nine editable starting points behind these scenes. The pictures here are frames from cinematic renders. The [interactive gallery](site/README.md) loads optimized GLBs in Three.js and shows live renderer counts. Greenware builds the models and layouts. Lighting, water and atmosphere belong to the presentation.
+Run `greenware examples --tag showcase` to find nine editable examples. Four of the images above are cinematic renders of those examples. Ski Sim and Mongu World are separate games. The [interactive gallery](site/README.md) loads optimized GLBs in Three.js and shows live renderer counts. Greenware builds the models and layouts. Lighting, water and atmosphere belong to the presentation.
 
 **[Aurelian](examples/aurelian/README.md) and [Meridian Anchorage](examples/berth/README.md)**
 
@@ -137,13 +139,9 @@ A limestone town above a working harbour, with two clothed, rigged characters ([
 
 An eroded desert wash with Joshua trees, flowering scrub, a concrete culvert, a steel trestle and the [Kestrel 450](examples/dove/kestrel.gw.py) street motorcycle. Pass `--params '{"runoff":1}'` to flood the wash with runoff water.
 
-### The Pump Vault
+**[The Pump Vault](examples/pumpvault/README.md)**
 
-[Explore the vault program](examples/pumpvault/README.md)
-
-Seven brick bays share a [survey](examples/pumpvault/survey.py). The same measurements place the service walks, bridges and lamps and guide the [camera and navigation checks](examples/pumpvault/navigation.py). The vault is editable.
-
-**Bane is fan art.** He is [an example of his own](examples/bane/README.md) and depicts a third-party character. The character’s owner has no affiliation with this project and does not endorse it. Greenware’s software licenses and CC0 dedication exclude the character. For a smaller clothed, animated character, start with the [Surveyor](examples/surveyor/README.md).
+Seven brick bays share a [survey](examples/pumpvault/survey.py). The same measurements place the service walks, bridges and lamps and guide the [camera and navigation checks](examples/pumpvault/navigation.py).
 
 ### Focused studies and reusable parts
 
@@ -253,6 +251,6 @@ Read [CONTRIBUTING.md](CONTRIBUTING.md) for local setup, focused checks and how 
 
 ## License
 
-Greenware’s core and Python examples, except [`examples/bane/`](examples/bane/README.md), use [Apache 2.0](LICENSE). The optional [Blender add-on](LICENSING.md#blender-add-on) uses GPL-3.0-or-later. The original [showcase assets](LICENSING.md#showcase-art) are [CC0](CC0-1.0.txt). You can use them in a commercial game without credit. The Pump Vault character is fan art of a third-party character, not affiliated with or endorsed by its owner, and is excluded from these grants. Supplied references and brand marks are excluded too. See [licensing and third-party notices](LICENSING.md) before redistributing a bundle.
+Greenware’s core and Python examples, except [`examples/bane/`](examples/bane/README.md), use [Apache 2.0](LICENSE). The optional [Blender add-on](LICENSING.md#blender-add-on) uses GPL-3.0-or-later. The [listed showcase assets](LICENSING.md#showcase-art) are [CC0](CC0-1.0.txt). You can use them in a commercial game without credit. The CC0 dedication does not cover the Ski Sim or Mongu World screenshots or game assets. The Pump Vault character is fan art of a third-party character, not affiliated with or endorsed by its owner, and is excluded from these grants. Supplied references and brand marks are excluded too. See [licensing and third-party notices](LICENSING.md) before redistributing a bundle.
 
 Made by [Instrukt Labs](https://github.com/instruktlabs).
