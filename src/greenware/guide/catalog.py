@@ -1164,6 +1164,55 @@ def _api_entries() -> list[dict[str, Any]]:
             limitations=("Over MCP, call picture with no cameras: it draws the same sheet.",),
         ),
         _entry(
+            "api:qa_run",
+            "api",
+            "qa_run",
+            "Inspect engine capture manifests or draw standalone GLBs with matched cameras and primitive IDs.",
+            tags=("workflow", "render", "visual", "inspect", "opencv", "qa", "capture"),
+            aliases=("qa run", "visual QA", "holdout", "AOV", "object ID", "trace_feature", "feature guides"),
+            contract={
+                "inputs": "Install greenware[vision]. Use greenware.capture/1 JSON with asset, scene and views. Each view names the camera, light, pose, split, before and after. See docs/qa.md.",
+                "studio": "Instead of a manifest give asset='model.glb' and optionally reference='approved.glb'. "
+                          "Choose scene='product', 'architecture' or 'portrait' or reuse cameras from picture. "
+                          "A single file compares clay and paint. Portrait supports verified neutral bind, no animation. "
+                          "For a local crop set studio={'focus':'housing','height':0.4}. See docs/studio.md.",
+                "picking": "Request studio={'peaks':3,'picks':{'front':[[80,100]]}} for source GLB material, face and UV candidates. See docs/surface-hits.md.",
+                "features": "In each view add features={'seam':{'guide':[[8,20],[10,20],[12,20]],'feature':'valley'}}. Check support, signed shift, shape and ID at peaks. Copy example:visual_qa/rotor for qa_capture.py. See docs/qa.md.",
+                "sparkles": "Pass sparkles=40 to inspect isolated bright pixels and thin streaks. Compare matched controls and adjacent frames. See docs/sparkles.md.",
+                "passes": "Optional dense_flow, flip_ppd and recording switches. Use tools/geometry_capture.py for independent static GLB triangle and UV inspection.",
+                "optional": "Add masks, regions, IDs, labels, normals, linear depth and fixed-rate replay samples. Provide telemetry separately from inspection time.",
+                "review": "Inspect index.html and qa.json. Watch for duplicate holdout pixels and lost detail. Compare synchronized engine playback before accepting changes.",
+            },
+            example="qa_run('captures.json', 'inspection')",
+        ),
+        _entry(
+            "api:compare_views",
+            "api",
+            "compare_views",
+            "Compare matched render pairs with OpenCV. Find silhouette, colour and coverage changes in assets, "
+            "scenes, texture maps, animation frames or engine captures.",
+            tags=("workflow", "render", "visual", "inspect", "opencv"),
+            aliases=("image diff", "heatmap", "regression", "image comparison", "mask", "silhouette comparison"),
+            contract={
+                "setup": "Install greenware[vision]. discover(capabilities=True) reports packages_available.cv2.",
+                "inputs": "before and after are local raster files. Or pass pairs={'front': {'before': 'a.png', "
+                          "'after': 'b.png'}, ...}. Use identical camera, dimensions, lighting and animation time. "
+                          "Replay picture cameras with follow=False.",
+                "options": "Full frame by default. To measure silhouettes choose frame=False for alpha, background "
+                           "as an RGB triplet, or masks as two image paths. Set threshold in byte values, gain for "
+                           "heat display, tolerance and speckle for keying, regions as named [x,y,width,height] boxes. "
+                           "Use matte as RGB to composite transparency before measuring colour. Settings on each pair override options.",
+                "reprojection": "To detect screen-space noise freeze the scene. In frame mode shift the sensor "
+                                "origin by integer pixels and set sensor_shift=[dx,dy]. Reference (x,y) maps to "
+                                "after (x-dx,y-dy). Read residual.rms and changed_channels in the overlap or "
+                                "a named region. No registration is fitted. See docs/vision.md.",
+                "output": "The overview, views.json and numbered folders of masks, heatmaps and crops go in a new "
+                          "out directory. Pink means lost coverage, cyan means gained. Each crop shows both inputs "
+                          "and the change. Inspect changes before judging quality.",
+            },
+            example="compare_views('reviews/door', before='closed.png', after='open.png')",
+        ),
+        _entry(
             "api:picture",
             "api",
             "picture",
@@ -1362,15 +1411,17 @@ def _geom_entries() -> list[dict[str, Any]]:
             "geom:curves",
             "geom",
             "greenware.geom curves",
-            "Pure-NumPy curve and frame generators: arc, bezier, catmull_rom, rounded_path, and parallel_frames.",
+            "Generate paths and frames with NumPy, or turn Blender guides into UV ribbons for hair, leaves and trim.",
             tags=("geom", "numpy", "curve", "spline", "sweep", "frames"),
-            aliases=("arc", "bezier", "catmull_rom", "parallel_frames", "rounded_path"),
+            aliases=("arc", "bezier", "catmull_rom", "parallel_frames", "rounded_path", "resample_guide", "ribbon_guide", "hair cards", "foliage guides", "Blender guides"),
             contract={
                 "pure": "pure NumPy arrays, never mutates Asset",
                 "samples": "arc, bezier and catmull_rom take samples= for the number of path points",
                 "rounded_path": "Replaces corners of a 2D or 3D polyline with tangent arcs of the given radius. "
                                 "Choose steps per bend. With closed=True omit the repeated first point. "
                                 "If bends overlap, reduce the radius or lengthen the segment.",
+                "guides": "Use tools/blender_guides.py to edit paths, then greenware.geom.guides.read_guides(file, samples=32). See docs/guides.md.",
+                "ribbon": "pos, idx, uv = geom.ribbon_guide(geom.resample_guide(path, 32), (0, -1, 0), half_width=.01). Use mesh(pos, idx, uv0=uv, two_sided=True).",
                 "frames": "parallel_frames returns (T, N, B) with N x B == T and zero-seam holonomy distribution when closed=True",
             },
             limits="samples 2 or more; rounded_path radius above 0 and steps 2 or more; catmull_rom alpha from 0 to 1",
@@ -1510,6 +1561,97 @@ def _technique_entries() -> list[dict[str, Any]]:
     from greenware.guide.texture_examples import examples
 
     return [
+        _entry(
+            "technique:targeted-refinement",
+            "technique",
+            "Search for a bounded asset edit with holdout checks",
+            "Localize defects using part IDs and compare rendered edits to a reference and the incumbent.",
+            tags=("technique", "refine", "optimization", "opencv", "review"),
+            aliases=("hill climbing", "targeted improvement", "parameter search", "refine_rotor"),
+            contract={
+                "plan": "Use greenware.measure.refine.refine with controls, stable part IDs and trusted render callbacks. See docs/refine.md.",
+                "try": "With greenware[vision], run python programs/visual_qa/refine_rotor.py out/fan after copying. Read candidate.json for the GLB, its hash and a moving pixel traced to a part, triangle and UV.",
+                "search": "Only controls associated with changed pixels enter the bounded search. Freeze before independent views, lights and replays.",
+                "verify": "Inspect change and residual captures via qa_run. Preserve rejected trials. Require human review before applying.",
+            },
+            example="greenware examples --copy example:visual_qa/rotor --out programs",
+        ),
+        _entry(
+            "technique:external-modeling",
+            "technique",
+            "Bring external static meshes into an asset program",
+            "Model solids with Sculta or Blender Geometry Nodes, verify a binary glTF and rebuild in Greenware.",
+            tags=("technique", "modeling", "geometry", "glb", "meshoptimizer"),
+            aliases=("Sculta", "Geometry Nodes", "glTF Transform", "static GLB import", "glb_bridge"),
+            contract={
+                "source": "Keep the licensed editable source. Export one self-contained triangle scene in metres.",
+                "import": "Use tools/glb_bridge.mjs with a trusted local tool directory. See docs/external-modeling.md.",
+                "receipt": "In a checkout use node tools/glb_bridge.mjs TOOL_ROOT FILE.glb --receipt and compare revisions with --compare BASE.json. Works on animated GLBs too. See docs/glb-receipts.md.",
+                "verify": "Compare scale and silhouette in two views, then inspect the delivery copy with the target decoder.",
+            },
+            example="node tools/glb_bridge.mjs out/external-tools array.glb out/panels panels",
+        ),
+        _entry(
+            "technique:instanced-animation",
+            "technique",
+            "Instanced animation, crowds and level transitions",
+            "Distribute appearances, choose projected detail levels and bake animation textures for repeated props or crowds.",
+            tags=("technique", "animation", "instancing", "crowd", "vat", "lod"),
+            aliases=("crowds", "vertex animation texture", "three-vat", "crowd LOD"),
+            contract={
+                "placement": "Use greenware.crowd.assign for appearance distribution and portrait_uv for registered atlas coordinates.",
+                "bake": "tools/bake_instances.py invokes a local optional three-vat CLI on a self-contained animated GLB. See docs/instancing.md.",
+                "verify": "Measure visible IDs, draw calls, bytes and frame percentiles. Check handoffs in both directions.",
+            },
+            example="levels = select_lods([120, 80, 30], [100, 45], previous=[0, 1, 2])",
+        ),
+        _entry(
+            "technique:texture-transfer",
+            "technique",
+            "Sparse texture transfer to bind UVs",
+            "Register approved detail using two thin plate splines, then remap only supported texels with OpenCV.",
+            tags=("technique", "registration", "texture", "uv", "opencv", "tps"),
+            aliases=("texture transfer", "thin plate spline", "bind UVs", "de-lighting", "diffuse albedo", "fit_irradiance", "fuse_diffuse"),
+            contract={
+                "source": "Use greenware.measure.transfer.fit_tps twice, from UV to rendered pixels and rendered pixels to measured source pixels.",
+                "mask": "One visible chart at a time. Supply UV and source masks, check residuals and foldovers, then composite with confidence. See docs/transfer.md.",
+                "lighting": "With calibrated lights and aligned linear frames, estimate diffuse albedo using greenware.measure.delight.fuse_diffuse. Reserve another lamp and camera to check sharpness and relighting.",
+                "patches": "For known matte patches and measured normals use greenware.measure.irradiance.fit_irradiance. Check rank before extrapolating. See irradiance_tin.py in example:visual_qa/seat.",
+            },
+            example="result = transfer_texture(rgb, (512, 512), uv_to_screen, screen_to_source, uv_mask=chart)",
+        ),
+        _entry(
+            "technique:deformation-correctives",
+            "technique",
+            "Fit and verify deformation correctives",
+            "Limit accidental folds and unstable normals on a moving mesh while preserving its vertex order and attachment points.",
+            tags=("technique", "deformation", "pose", "skin", "morph", "cloth", "mechanical", "animation", "humanoid"),
+            aliases=("fold limits", "pose correctives", "condition_slivers", "fit_fold_limits", "stabilize_offsets", "thin triangles", "fit_guide_bend", "guide bend"),
+            contract={
+                "rest": "Run greenware.measure.slivers.condition_slivers on a smooth patch with a pinned boundary. Review signed heights in the quantized output.",
+                "motion": "Test greenware.motion.stability.stabilize_offsets for a single displacement field. For shared controls use greenware.motion.folds.fit_fold_limits with greenware[runner].",
+                "curves": "Reconstruct guide depth with greenware.motion.guides.fit_guide_bend. Bake its two additive fields with a separate mid-arc weight.",
+                "pins": "Keep intended hinges, contacts and attachment vertices fixed. Fit local poses after removing rigid motion.",
+                "review": "Inspect withheld angles and clips after packing, including seam gaps and intersections. See docs/pose-correctives.md.",
+            },
+            example="fit = fit_fold_limits(poses, triangles, weights, movable, angle_deg=40, distance=0.0003)",
+        ),
+        _entry(
+            "technique:landmark-registration",
+            "technique",
+            "Landmarks and Multi-view Registration",
+            "Align a texture to matched anchors, or fit shared 3D geometry to 2D measurements across cameras. Manual observations work without a model.",
+            tags=("technique", "landmarks", "registration", "reference", "camera", "texture", "prop", "humanoid"),
+            aliases=("landmarks", "texture registration", "GLR", "multi-view fit", "silhouette fit", "contour fitting", "surface handles", "local sculpt", "surface picking", "edit_surface"),
+            contract={
+                "inputs": "Numeric NPZ with template, xy, sigma, vertex, yaw and optional basis and visible. Use greenware[runner]. See docs/landmarks.md.",
+                "align": "greenware.measure.landmarks.similarity(source, target).warp(image, (width, height)) uses greenware[vision].",
+                "silhouette": "Use greenware.measure.silhouette.fit_silhouette with calibrated camera matrices, selected outline directions and bounded 3D displacement fields. Split concave patches, then verify from another angle.",
+                "surface": "Trace an image to the posed triangles with greenware.measure.picking.pick_surface. Apply sparse rest-space changes with greenware.measure.sculpt.edit_surface using greenware[skin,runner]. Copy example:visual_qa/seat for fit_seat.py with the vision extra. See docs/sculpt-example.md.",
+                "verify": "Exclude hidden points, review residuals on held-out anchors and compare fixed-camera views before and after alignment.",
+            },
+            example="python -m greenware.measure.multiview measurements.npz fit.npz",
+        ),
         _entry(
             "technique:cavities-and-clearances",
             "technique",
@@ -1807,7 +1949,7 @@ SCENE_METHODS = ("asset", "place", "shared", "targets", "environment")
 
 # The greenware.geom functions each helper entry describes. Every public helper is in exactly one entry.
 GEOM_HELPERS = {
-    "geom:curves": ("arc", "bezier", "catmull_rom", "rounded_path", "parallel_frames"),
+    "geom:curves": ("arc", "bezier", "catmull_rom", "rounded_path", "parallel_frames", "resample_guide", "ribbon_guide"),
     "geom:profiles": ("profile_rect", "profile_rounded_rect", "profile_circle"),
     "geom:mesh-ops": ("compute_normals", "box_project_uv", "mirror_mesh", "merge_meshes", "srgb_hex", "fill", "surface"),
     "geom:transforms": ("transform_mesh",),
@@ -2338,7 +2480,7 @@ def capabilities_report() -> dict[str, Any]:
 
     operations = load_all(collection=True)
     pkgs = {}
-    for mod in ("numpy", "scipy", "shapely", "manifold3d", "wgpu", "PIL", "pydantic", "fastmcp"):
+    for mod in ("numpy", "scipy", "shapely", "manifold3d", "wgpu", "PIL", "pydantic", "fastmcp", "cv2", "ai_edge_litert"):
         pkgs[mod] = importlib.util.find_spec(mod) is not None
     # Which engines matrix can reach here. Only whether each is found: a path is the machine's own business.
     from greenware.errors import GreenwareError

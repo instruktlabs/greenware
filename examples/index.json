@@ -283,6 +283,17 @@
     "trailstop": [
       "README.md",
       "bench.gw.py"
+    ],
+    "visual_qa": [
+      "README.md",
+      "delight_tin.py",
+      "fit_seat.py",
+      "irradiance_tin.py",
+      "qa_capture.py",
+      "qa_sparkles.py",
+      "refine_rotor.py",
+      "rotor.gw.py",
+      "seat.gw.py"
     ]
   },
   "examples": [
@@ -1216,6 +1227,24 @@
       "tags": ["asset", "component", "architecture", "distant", "city", "coast", "backdrop", "skyscraper", "tower"],
       "description": "Waterfront blocks and hill towers across the strait.",
       "edit": "Change spread and spire height."
+    },
+    {
+      "id": "example:visual_qa/rotor",
+      "title": "Visual hill climbing on a rotating fan",
+      "entry": "visual_qa/rotor.gw.py",
+      "tags": ["asset", "technique", "refinement", "animation", "opencv", "qa", "rig", "holdout", "motion", "defect", "recovery"],
+      "description": "Trace a short blade to its mesh and material, compare bounded parameter edits and check a separate camera, light and animation. Includes a dial with moving edge and stripe guides and a separate sparkle test.",
+      "edit": "Read README.md and run refine_rotor.py in the copied workshop. Adapt the blade limits and part IDs to your own design.",
+      "requires": ["vision"]
+    },
+    {
+      "id": "example:visual_qa/seat",
+      "title": "Surface sculpt and calibrated paint",
+      "entry": "visual_qa/seat.gw.py",
+      "tags": ["asset", "technique", "furniture", "seat", "sculpt", "surface", "landmarks", "calibration", "albedo", "irradiance"],
+      "description": "Fit a local upholstery dent to two cameras with a pinned boundary. The same workshop includes a separate known-paint lighting study on a cylindrical label.",
+      "edit": "Read README.md and run fit_seat.py for the geometry case or irradiance_tin.py for the diffuse lighting case.",
+      "requires": ["runner", "skin", "vision"]
     },
     {
       "id": "example:bane",

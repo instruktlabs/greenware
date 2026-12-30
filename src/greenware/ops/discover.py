@@ -119,6 +119,7 @@ class DiscoverResult(BaseModel):
                 f"kinds      {', '.join(c['part_kinds'])}",
                 f"geom       {', '.join(c['geom_helpers'])}",
                 f"native     {native_status}",
+                "vision     " + ("cv2 found" if c["packages_available"].get("cv2") else "install greenware[vision]"),
                 f"roles      {', '.join(c['builtin_material_roles'])}",
                 f"skills     {', '.join(s['name'] for s in c['skills'])} "
                 + ("(in .agents/skills/)" if ws.get("root") and (Path(ws["root"]) / ".agents" / "skills").is_dir()

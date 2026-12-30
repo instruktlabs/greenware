@@ -147,3 +147,12 @@ greenware matrix --bundle game/orchard --engines three godot blender
 
 If Greenware itself fails, record the shortest reproducing command and what happened
 in `.greenware/notes.md` and tell the user which parts of the delivery are affected.
+
+With the vision extra, use `compare_views` on matched baseline and candidate
+pictures before delivery. Inspect changes in the surrounding scene as well as the
+intended replacement. Compare existing pictures without executing received programs.
+For a level, lock camera transforms, lighting, exposure and simulation seeds across
+revisions. Keep unseen viewpoints and at least one independent camera path for final
+review. With OpenCV, discover `qa_run` for a capture manifest, owner maps and
+per-region diagnostics. Inspect where a replacement hides a sign, changes a reflection
+or flickers as the camera moves. Verify traversal separately in the target engine.

@@ -121,3 +121,33 @@ greenware picture --bundle out/ribbon --clay
   layers and changes survived save, reopen and replacement. A test sweep alone proves no authored
   action. Use `greenware-check-asset` for the delivery checks. Give the user a full-body clip and
   close views of the hardest-moving regions, plus any limits.
+
+For a two-hand carry or an externally generated human take, see the greenware-humanoid
+motion reference. Check both the authored sockets and the path of the free joints between
+keys. Import a known asymmetric turn before accepting a source coordinate conversion.
+
+Use `compare_views` with the vision extra on synchronized poses, including the
+frame before and after contact. Replay the camera exactly, then compare another angle.
+A heatmap can locate a change. Check actual joint paths and anchor drift independently.
+
+For held-out replay clips export a `greenware.capture/1` set, run `qa_run` and
+compare duplicate frames and regional motion against the baseline. Check world-space
+contact and gameplay timing in the source traces. See `docs/qa.md`.
+
+For a fixed-clock handoff, use `greenware.motion.interchange.bind_rig`,
+`performance`, `animated_glb` and `read_performance` on an exported copy.
+Record the actual rest pose, semantic roles, source revision, contacts and events.
+Pass absolute glTF local transforms here. In an author program, `asset.clip` takes
+program-frame deltas. Validate a full playback in the target client, including the
+first and last samples. For selecting and blending compatible takes, see
+`greenware.motion.transitions` and `docs/portable-motion.md`.
+For relative shape changes on that clock, declare matching controls,
+append named deltas with `greenware.motion.morphs.morphed_glb`, then
+verify the real weights with `read_performance` and a second player.
+Check `docs/morph-targets.md` for order, units and compression.
+
+For a twisting face on a narrow triangle, check the raw angle alongside
+the area-weighted tail. Try `greenware.motion.stability.stabilize_offsets`
+on relative offsets in the moving frame before normal generation. Check
+the displacement budget, pins and all mixed weights in the decoded asset.
+See `docs/pose-correctives.md` for limits.

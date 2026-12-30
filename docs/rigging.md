@@ -140,3 +140,32 @@ high-detail mesh and repeat the hard bends after [surface reduction](retopology.
 pose preview and the diagnostic sweep are separate from an authored game clip.
 
 For an engine-by-engine regression with named actions, see [Check an imported bend](playback.md).
+
+## Imported movement and pose corrections
+
+For a standard T-pose SOMA source install the runner extra. The
+[human motion reference](../src/greenware/guide/skills/greenware-humanoid/references/motion.md)
+covers both readers, the coordinate conversion, rest assumptions and grip review.
+Use [the synthetic import test](../tests/test_soma.py) to follow a rotated reference
+from a numeric archive through an axis change into a built clip and back out.
+
+For a dense bend, select a patch of triangles and retain its bind positions. Pass
+the same vertex order at each pose to greenware.motion.correctives.area_change.
+Use square metres for the minimum rest area. Degenerate rest faces return NaN.
+Report how many faces were excluded. Inspect low percentiles and outliers on
+the mesh, since folding cloth can compress on purpose. Use separate tests
+for winding, intersections and lighting.
+
+To prototype a local correction, express each example and the current upper-arm
+direction in chest coordinates. Use a consistent feature scale. Add a twist
+descriptor if directions alone make distinct poses coincide. Store an artist's
+vertex displacements in that same frame. Include a neutral key with zero
+displacement. Evaluate corrective_weights(direction, examples, radius=1.0)
+and sum the weighted displacements over examples. Exact keys reproduce
+their examples. Outside all supports the residual vanishes. Between keys it
+also blends with the uncorrected surface. Compare held-out poses before
+baking. Recompute normals or transform their tangent planes. Check sleeves
+and seams separately. This is an offline helper. A client needs its own
+playback implementation for live pose-dependent deformation.
+
+For background casts see [crowd placement and portrait UVs](../src/greenware/guide/skills/greenware-humanoid/references/crowd.md).

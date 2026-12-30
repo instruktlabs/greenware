@@ -41,3 +41,45 @@ results in `.greenware/notes.md`, tell the user and try another route if possibl
 5. Follow [Cloth, soft tissue and muscle](references/secondary-motion.md) when the character needs movement on top of its skeleton in a real-time player.
 
 For focused Greenware examples of binding and gait, open `example:surveyor`. Use `greenware-rig-animate` for explicit skinning and motion checks and `greenware-retopologize` for topology and reduction. In the Saltline workshop, `marks.py` defines the joint landmarks, `figure.py` builds the shared rig, and `redline.gw.py` and `afterglow.gw.py` are the individual character entry points.
+
+## Identity, expression and deformation
+
+Use the same neutral identity across roles. Fit shape in several matched views, then reserve
+a different view to catch errors. Inspect the eyelid wrapping the eye, iris occlusion, nasal
+sill, cheek pad, lip seal and chin profile in matte and shaded renders. Separate a posed smile
+from base pigment. Check that cheek, lower lid and mouth corners move together. Judge small
+lighting and texture changes in motion. Keep fitted source data and terms with the recipe.
+
+Sweep the arms from carry through front reach, side reach, across the chest and overhead.
+Show both armpit folds, clavicle and shoulder cap in clay. Inspect the garment and normals
+after applying the same motion. Compare the packed mesh with and without correctives.
+Watch for a crease turning into a shelf between two individually clean poses. Exercise
+the fallback client. See references/motion.md for the offline SOMA conversion workflow.
+
+## Check against reference views
+
+With permitted references, use matched landmarks across neutral front, three-quarter and profile views. See `docs/landmarks.md` or discover `landmarks`. Mark visible points explicitly and verify the vertex mapping to the template. Use manual measurements or `greenware.measure.landmarks.local_glr` with trusted local files. Keep model files and identifiable inputs out of shared assets. Fit one shape with `python -m greenware.measure.multiview measurements.npz fit.npz` and the runner extra. Check unused anchors, eyelids, nose, ears and jaw under a new camera and expression. A small fit error alone cannot verify anatomy or likeness.
+
+With a registered profile, fit bounded displacement fields to a small silhouette patch using `greenware.measure.silhouette.fit_silhouette`. Check the front and oblique views, return inside the nostrils, and nearby lid or lip motion. Do not let the outer contour drive hidden geometry.
+
+For a local facial or joint defect, record visible surfaces in the exact pose. Trace review pixels with `greenware.measure.picking.pick_surface`, then use `greenware.measure.sculpt.edit_surface` on the same indexed rest mesh with the surrounding loops pinned. Check thickness and collisions at full blink, smile or reach. Preserve the original and compare an unused camera. See `docs/surface-hits.md`.
+
+For repeatable OpenCV checks with the vision extra, use `compare_views` on matched
+images or `qa_run` on a `greenware.capture/1` manifest. Include an unlit owner map
+to distinguish eyelid from hair or cloth from skin. Inspect crops at native resolution.
+Reserve unseen cameras, light and motion for final review. Match camera, frame and
+exposure within each pair. A heatmap can reveal a change without proving improvement.
+
+## Hair cards
+
+Block the part, silhouette and face-framing locks with separate open Bézier guides.
+Follow the root-to-tip order and preserve the scalp origin when exporting from Blender.
+Discover `Blender guides` for the editable workflow. Use `geom.ribbon_guide` with a
+scalp-facing outward normal, positive tapered widths and restrained twist in radians.
+Inspect the hairline, coverage behind the ears, intersections, backlighting and card
+edges through head turns. Confirm the engine handles two-sided shading and alpha.
+
+## Background groups
+
+Use the [crowd workflow](references/crowd.md) to register portrait sheets, place repeatable
+instances and verify spacing, appearance and animation at the intended viewing distances.

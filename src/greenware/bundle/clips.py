@@ -90,7 +90,7 @@ def emit(clip, joints, binary):
     return {"name": clip.name, "samplers": samplers, "channels": channels}
 
 
-def read_clips(doc, binary, joints):
+def read_clips(doc, binary, joints, *, skip_sweep=True, controls=None):
     """Read only the supported Greenware format. A bad track must never silently become a rest key."""
     from greenware.bundle.read import accessor
 
@@ -123,7 +123,7 @@ def read_clips(doc, binary, joints):
     out = []
     existing = set()
     try:
-        for anim in doc.get("animations", [])[1:]:
+        for anim in doc.get("animations", [])[1 if skip_sweep else 0:]:
             name = anim["name"]
             check_name(name, existing)
             existing.add(name.casefold())
@@ -138,6 +138,30 @@ def read_clips(doc, binary, joints):
                 target = ch["target"]
                 sampler = index(ch["sampler"], samplers)
                 path, node = target["path"], target["node"]
+                if path == "weights" and controls is not None:
+                    # A portable performance can mirror declared scalar
+                    # controls into standard glTF morph weights. Require
+                    # exact agreement at file precision on the same clock.
+                    owner = index(node, doc["nodes"])
+                    mesh = index(owner["mesh"], doc["meshes"])
+                    names = mesh["extras"]["targetNames"]
+                    if ((node, path) in used or not isinstance(names, list) or not names
+                            or any(not isinstance(k, str) or k not in controls for k in names)
+                            or len(set(names)) != len(names) or not mesh["primitives"]
+                            or any(len(p["targets"]) != len(names) for p in mesh["primitives"])):
+                        raise ValueError("invalid morph names, node or undeclared control")
+                    if (sampler.get("interpolation", "LINEAR") != "LINEAR"
+                            or type(sampler["input"]) is not int or sampler["input"] != clock):
+                        raise ValueError("morph controls must share the performance clock")
+                    weights = samples(sampler["output"], "SCALAR").reshape(-1)
+                    if len(weights) != len(times)*len(names) or not np.isfinite(weights).all():
+                        raise ValueError("invalid morph weight count or value")
+                    for j, name_key in enumerate(names):
+                        values = np.asarray(controls[name_key], dtype="<f4")
+                        if not np.array_equal(values, weights[j::len(names)]):
+                            raise ValueError("morph weights disagree with declared controls")
+                    used.add((node, path))
+                    continue
                 if (path not in ("rotation", "translation") or type(node) is not int
                         or node not in joint_by_node or (node, path) in used):
                     raise ValueError("expected distinct rotation or translation tracks on bones")

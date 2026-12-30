@@ -6,6 +6,30 @@ Explore a finished scene, study one component or follow the [optional revision t
 
 ## Choose the next task
 
+For GLB rig mapping, fixed-rate contact and event playback, motion matching and joins see [portable motion](portable-motion.md).
+
+For named shape keys and standard glTF weight tracks on exported meshes see [morph targets](morph-targets.md).
+
+For moving a local surface between two meshes while keeping the receiver's connectivity see [surface patches](surface-patches.md).
+
+For targeted edits with independent camera, lighting and replay checks see [bounded refinement](refine.md).
+
+For standalone GLB pictures and paired material, geometry or neutral bind studies see [studio capture](studio.md).
+
+For Sculta, Geometry Nodes and static GLB import see [external modeling](external-modeling.md).
+
+For repeatable casts and baked clips see [instanced animation](instancing.md).
+
+For editable Blender curves, hair cards, foliage and trim see [root-to-tip guides](guides.md).
+
+For matched anchors, texture alignment and camera fitting see [landmark registration](landmarks.md).
+
+For registered surface details on an existing UV chart see [sparse texture transfer](transfer.md).
+
+Review held-out views, replays and geometry passes with [capture QA](qa.md).
+
+Use [OpenCV render comparisons](vision.md) for matched images, silhouettes, localized changes and multi-angle checks across assets, scenes and clients.
+
 For environment checks, compact output and preview commands, see [Check a Greenware client](client-checks.md).
 For curved seams, thickness and backing surfaces, see [Fit a trim piece](fitted-openings.md).
 

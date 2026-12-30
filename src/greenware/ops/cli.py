@@ -660,6 +660,13 @@ def plain_examples(tokens: list[str]) -> list[str]:
     return ["examples", *([] if loose in (["list"], ["ls"]) else ["--query", " ".join(loose)]), *rest]
 
 
+def command_tokens(tokens: list[str]) -> list[str]:
+    """Expand the same command aliases for the CLI and runnable documentation."""
+    if tokens[:2] == ["qa", "run"]:
+        return ["qa_run", *tokens[2:]]
+    return plain_examples(tokens)
+
+
 def main(argv: list[str] | None = None) -> int:
     from cyclopts import CycloptsError
 
@@ -667,7 +674,7 @@ def main(argv: list[str] | None = None) -> int:
         # Piped output is read by agents and tools, as UTF-8. Windows would otherwise write its own code page.
         if not os.environ.get("PYTHONIOENCODING") and hasattr(stream, "reconfigure") and not stream.isatty():
             stream.reconfigure(encoding="utf-8", errors=stream.errors)
-    tokens = plain_examples(list(argv if argv is not None else sys.argv[1:]))
+    tokens = command_tokens(list(argv if argv is not None else sys.argv[1:]))
     try:
         # Cyclopts would print its own boxed text and exit: a command line it cannot read is refused here as every
         # other mistake is, with a code, a message and a next step, and as JSON when --json was asked for.

@@ -36,3 +36,50 @@ A short list of moves for one player often comes out better as key poses written
 - Check guard and block poses against the dressed figure from both sides. A hand that rests inside the chest or jaw is a fault in the pose, so correct the keys first. Then add a runtime step that measures the clothed trunk and the head once and moves forearms and hands out of them, for blends and hits that no key covers.
 - A turn on the spot needs steps. A stop needs a last step, and no travel once both feet are down.
 - When a figure is struck, move the head and chest first, away from the blow, then the feet. Scale the push by the strength of the strike.
+
+## Convert an external take with Python
+
+Install the optional runner extra in the authoring environment for SciPy. Keep model inference
+in a separate process. Use original or cleared inputs. Record the source hash, provider, model
+revision, rest convention and permissions alongside the take. An example motion may have
+different terms from a generator. Keep test-only material out of distributed examples.
+
+~~~python
+from greenware.motion import Skeleton
+from greenware.motion.soma import kimodo, motionbricks
+
+# target is a pelvis-rooted Skeleton in the same T pose. Pass the full
+# target-to-source map for delivery. This fragment tests the upper body.
+take = kimodo("carry.bvh")
+roles = {"hips": "Hips", "chest": "Chest", "left_arm": "LeftArm"}
+keys = take.channels(target, roles)
+a.clip("carry", **keys)
+~~~
+
+The names on the left must exist in the target rig. Unmapped joints inherit their parents.
+The importer composes skipped source ancestors before calculating target parent-relative
+turns. Target pivots are in metres above a ground plane through zero. If the author uses
+Z up, pass basis=[[1,0,0],[0,0,-1],[0,1,0]] to channels. This maps source +Z to target −Y.
+For a non-T pose, align the bind first. The adapter does not infer a rest shape from frame one.
+
+Use motionbricks("carry.npz") instead for a numeric archive containing joint_names
+(Unicode), parent_indices (signed, root −1), reference_local_transforms (J by 7),
+model_to_runtime (7), poses (F by J by 7) and sample_rate in Hz. Transforms are
+xyz metres then xyzw rotation. Trim to valid frames before saving. Optional foot_contacts
+must have four values per frame. The reader keeps them on take.contacts for review.
+Contacts do not automatically pin feet. Use visible sole and palm offsets on the target
+and test the exported clip with the intended footwear and prop.
+
+## Review a weighted carry
+
+Inspect a step on either side of heel contact. Track knee flexion and forward speed,
+pelvis height, rib pitch and toe release. A still heel and an accurate grip can coexist
+with a frozen knee or a wide elbow flare. Compare a filmed carry at the same speed
+and view. Watch normal speed before slow motion. Separate timing changes from pose changes.
+
+Put sockets on one rigid object. Animate its path, then solve the arms. In the chest
+frame with Y up and +Z forward, a pole proportional to (0, −reach.z, reach.y) rotates
+from below a forward reach to in front of an overhead reach. Blend in a signed outward
+component, keep a stable fallback for a lateral reach and check pole continuity.
+Measure elbow span, wrist angle and shoulder elevation on the way up and down. Inspect
+the side view for face clearance and test random seeks as well as continuous playback.

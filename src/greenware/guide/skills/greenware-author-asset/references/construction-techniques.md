@@ -131,6 +131,26 @@ def build(p):
     return a
 ```
 
+## External solids and repeated parts
+
+Retain the source design, dimensions, rights and tool versions. In a source checkout,
+use `tools/vent.sculta` and `tools/blender_array.py` as a deterministic example for
+perforated panels, facade bays or equipment. Run `tools/glb_bridge.mjs` on a trusted,
+embedded, static GLB to create a Greenware program with declared local inputs.
+See `docs/external-modeling.md` for the supported
+PBR subset and commands. Confirm dimensions, compare fixed camera views and check
+the optimized copy with its decoder. Keep rigged assets on the animation path.
+
+## Open guides for leaves, hair and trim
+
+For a thin surface, resample a named root-to-tip guide and build a strip. Use
+`path = geom.resample_guide(points, 32)` and
+`pos, faces, uv = geom.ribbon_guide(path, (0, -1, 0), half_width=.012)`, then
+`mesh(pos, faces, uv0=uv, two_sided=True)`. The root normal must have a component
+across the first tangent. Use positive half widths in metres and twist in radians,
+each constant or per station. Check for folds at tight bends. Discover `Blender guides`
+for the editable Bézier workflow in `docs/guides.md` and the plant example.
+
 ## Soft Forms
 
 - Drive adjoining surfaces from the same profile. For a curved opening, use its rim points

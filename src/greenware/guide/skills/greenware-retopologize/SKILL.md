@@ -135,3 +135,8 @@ Keep the report and source private. Check the licence and give any required cred
 - Set `--max-bytes` for a hard transfer limit. A miss gives the byte count and leaves the
   destination untouched. Rebuild just the costly maps or choose another complete level.
   Never replace a working build with a viewer GLB.
+
+Compare original and reduced versions with `compare_views` when the vision extra
+is available. Supply matched alpha renders or object masks at several angles. Check
+outline drift at thin edges, holes and joints, then inspect a textured seam crop.
+See `discover(ids=['api:compare_views'])`.

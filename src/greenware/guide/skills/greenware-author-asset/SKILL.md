@@ -37,8 +37,8 @@ to do it, not a quality bar. Borrow an idea, or copy a program with its helpers 
 
 ## Building and looking
 
-From the workspace root, use `import greenware as gw` and `result = gw.build(program=path, params=values, out=folder)`.
-Use `result.bounds`, not dictionary indexing. See `gw.picture.result_fields()` before previewing.
+In the workspace, `import greenware as gw` and call `result = gw.build(program=path, params=values, out=folder)`.
+Read `result.bounds`. See `gw.picture.result_fields()` before previewing.
 Use `result.model_dump(mode="json")` for a dictionary. CLI JSON flags accept files like `--views '@views.json'`.
 
 Use Python, NumPy, Pillow, `greenware.geom` and local modules.
@@ -50,8 +50,8 @@ The default merges by material. Use `merge="group"` for a slot per group with on
   `picture(bundle="out/<asset>", clay=True)` for the silhouette. Check spacing from above, the side and below.
   Close unintended sightlines behind openings. Clay hides transparency. Check glass and recessed
   lights in color from a low angle so trim cannot hide them.
-- **Pictures.** Open the new `sheet.png` after each build. Use `kind="orbit"` for all angles or
-  `views` for details. Match `bundle_generation` before delivery.
+- **Pictures.** Open each `sheet.png`. Use `kind="orbit"` or detail `views`. Check `bundle_generation`.
+  With the vision extra, discover `compare_views` for matched pictures or `qa_run` for scenes and clips.
 - **Textures.** A material's `base_map` lies on a part by its UVs. `asset.unwrap(groups, texels_per_metre=...)`
   lays those groups flat into one image at that density, seams at the creases (the unwrap extra, xatlas); `measure`
   reports the density each group gets under `uvs`.

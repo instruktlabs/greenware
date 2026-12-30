@@ -21,7 +21,13 @@ def _codec(jobs, encode):
 
     try:
         modules = ("encoder", "decoder") if encode else ("decoder",)
-        result = _native.call("meshopt_run", *_runtime(jobs, modules))
+        # The packaged Python driver knows glTF attribute filters. Older compiled
+        # wheels embed a driver that silently omits the filter argument.
+        if any(job.get("filter") for job in jobs):
+            from greenware._native_loops import meshopt_run
+            result = meshopt_run(*_runtime(jobs, modules))
+        else:
+            result = _native.call("meshopt_run", *_runtime(jobs, modules))
         rows = json.loads(result.tobytes())
         if not isinstance(rows, list) or len(rows) != len(jobs):
             raise ValueError

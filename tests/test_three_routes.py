@@ -35,6 +35,36 @@ def _check(_):
     assert _good(tw.every_route("check", bundle=_bundle()))["ok"] is True
 
 
+def _qa_run(_):
+    import json
+
+    from PIL import Image
+
+    pytest.importorskip("cv2")
+    Image.new("RGB", (32, 32), "blue").save("panel.png")
+    sample = dict(name="left", camera="left", light="studio", pose="closed", split="holdout",
+                  before="panel.png", after="panel.png")
+    Path("capture.json").write_text(json.dumps(dict(schema="greenware.capture/1", asset="panel",
+                                                  scene="bench", views=[sample])))
+    answer = _good(tw.every_route("qa_run", before=lambda: shutil.rmtree("inspection", ignore_errors=True),
+                                  manifest="capture.json", out="inspection"))
+    assert len(answer["pictures"]) == len(tw.LAST_IMAGES) == 1
+    assert answer["splits"]["holdout"]["changed_px"] == 0
+    assert Path(answer["review"]).is_file()
+
+
+def _compare_views(_):
+    pytest.importorskip("cv2")
+    # Opaque Greenware pictures can go straight into comparison without an object mask.
+    draw = _good(tw.sdk("picture", bundle=_bundle(), views=[{"eye": [1.2, -2, 0.8], "target": [0, 0, 0.2]}]))
+    image = draw["pictures"][0]
+    answer = _good(tw.every_route("compare_views", before=lambda: shutil.rmtree("review", ignore_errors=True),
+                                  out="review", pairs={"box": {"before": image, "after": image}}))
+    assert len(answer["pictures"]) == len(tw.LAST_IMAGES) == 1
+    assert answer["views"]["box"]["changed_px"] == 0
+    assert Path(answer["report"]).is_file()
+
+
 def _discover(_):
     assert _good(tw.every_route("discover", query="loft"))["matches"]
 

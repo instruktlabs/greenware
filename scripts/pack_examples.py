@@ -12,6 +12,12 @@ ROOT = Path(__file__).resolve().parents[1]
 ARCHIVE = ROOT / "src/greenware/examples/workshops.zip"
 MEMBER = re.compile(r"README\.md|[a-z][a-z0-9_]*(?:\.scene\.gw|\.gw)?\.py")
 FOLDER = re.compile(r"[a-z][a-z0-9_]*")
+# Share these exact programs between the checkout and the installed workshop.
+# This allowlist never expands to arbitrary files from the tools directory.
+VISUAL_TOOLS = frozenset({
+    "delight_tin.py", "fit_seat.py", "irradiance_tin.py", "qa_capture.py", "qa_sparkles.py",
+    "refine_rotor.py", "rotor.gw.py", "seat.gw.py",
+})
 
 
 def text_file(path: Path) -> bytes:
@@ -46,7 +52,12 @@ def members(root: Path = ROOT) -> dict[str, bytes]:
             if not MEMBER.fullmatch(name):
                 raise ValueError(f"Unexpected example source name: {name}")
             relative = f"{folder}/{name}"
-            content = text_file(directory / name)
+            parent = directory
+            if folder == "visual_qa" and name in VISUAL_TOOLS:
+                parent = root / "tools"
+                if parent.is_symlink() or parent.resolve() != root.resolve() / "tools":
+                    raise ValueError("Refusing a linked workshop tools directory")
+            content = text_file(parent / name)
             payload[relative] = content
             files.append(relative)
             digest.update(relative.encode() + b"\0" + content + b"\0")
@@ -70,7 +81,7 @@ def members(root: Path = ROOT) -> dict[str, bytes]:
         if (not fields <= set(row) <= fields | {"note", "requires"}
                 or not isinstance(tags, list) or not tags or tags[0] != model or len(tags) != len(set(tags))
                 or not all(isinstance(w, str) and w.strip() for w in [*words, *tags])
-                or not set(row.get("requires", [])) <= {"node", "skin", "solids", "unwrap", "runner"}):
+                or not set(row.get("requires", [])) <= {"node", "skin", "solids", "unwrap", "runner", "vision"}):
             raise ValueError(f"Review the classification, dependencies and editing notes for {eid}")
         ids.add(eid)
         pending.remove(entry)

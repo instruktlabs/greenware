@@ -45,7 +45,7 @@ for (const item of request.jobs) {
             if (Buffer.compare(bytes, decoded)) throw Error('changed accessor');
             results.push({mode: chosen, bytes: pack(encoded)});
         } else {
-            decoder.decodeGltfBuffer(decoded, count, stride, bytes, mode);
+            decoder.decodeGltfBuffer(decoded, count, stride, bytes, mode, item.filter);
             results.push({bytes: pack(decoded)});
         }
         continue;

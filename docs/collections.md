@@ -146,6 +146,24 @@ folder to `source`. This reads the program and its settings together, even after
 rename. A runtime copy has no program. Fetch the saved author revision for inspection.
 Use the working program file in `programs/` when you edit.
 
+### Refresh a development build after editing Greenware
+
+An editable checkout can change while a notebook, MCP server, file watcher or
+test worker keeps an older copy in memory. Greenware computes its implementation
+digest once per process from the package's Python and WGSL sources. Even a
+comment-only edit to a tool can change the next process's recipe and bundle
+generation while the author source and geometry fingerprint stay identical.
+
+When the **Greenware package** changes, restart long-running build and review
+processes before checking the same program through multiple routes. For a watch
+loop, restart its Python worker when the installed package changes. Ordinary
+edits to asset programs and their declared local inputs follow the existing
+source tracking path. Keep a stable toolchain while making paired captures.
+If two routes disagree, compare the recipe's `toolchain.implementation` and
+package versions before attributing a difference to the asset. Rebuild in a
+separate output and keep both receipts. Clearing the digest alone can mislabel
+code already loaded in memory.
+
 ### Recover a handoff by rebuilding
 
 With a saved revision, [checkout](#continue-under-the-original-name) restores the edit base

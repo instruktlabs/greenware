@@ -39,6 +39,24 @@ def _joined(meshes):
     return np.concatenate(parts_v), np.concatenate(parts_f)
 
 
+def _primitive_ids(gpu, meshes, view, lens, size):
+    """One unfiltered, opaque ID per placed primitive. Mirror look-1 back-face rejection."""
+    from greenware.view.scene import batch
+
+    groups = []
+    eye = np.asarray(view["eye"], dtype=float)
+    for i, mesh in enumerate(meshes, 1):
+        vertices, faces = mesh.vertices, mesh.indices.reshape(-1, 3)
+        if not vertices[0, 15]:  # single sided
+            a, b, c = (vertices[faces[:, k], :3] for k in range(3))
+            toward = eye - a if view.get("ortho_height") is None else eye - view["target"]
+            faces = faces[(np.cross(b - a, c - a) * toward).sum(axis=1) > 0]
+        if len(faces):
+            color = ((i & 255)/255, (i >> 8)/255, 0, 1)
+            groups.append(gpu.upload(batch(vertices[:, :3], vertices[:, 3:6], faces, colour=color)))
+    return gpu.ids(groups, lens, size)
+
+
 def _draw_views_in_process(bundle, *, level=0, device="auto", views, cell=None):
     from greenware.errors import GreenwareError
     from greenware.view.camera import axes, box_corners, clip_matrix, depth_step, nearest_depth, planes
@@ -52,6 +70,10 @@ def _draw_views_in_process(bundle, *, level=0, device="auto", views, cell=None):
         roots = wind_roots(bundle)
         whole = level_mesh(bundle, 0, None, roots)
         low, high = bounds(whole)
+        # Standalone comparisons supply one common fit for the paired
+        # shadow and clipping volumes. Ordinary picture calls use the asset.
+        if views and "capture_bounds" in views[0]:
+            low, high = np.asarray(views[0]["capture_bounds"], dtype=float)
         centre = (high + low) * 0.5
         radius = max(float(np.linalg.norm(high - low) * 0.57), 0.0001)
         ground = float(bundle.bounds()[0][2]) - radius * 0.0002
@@ -107,6 +129,9 @@ def _draw_views_in_process(bundle, *, level=0, device="auto", views, cell=None):
                 picture = picture.convert("RGB")  # a custom clear colour includes an alpha channel
             entry = {"size": [width, height], "rgb": picture.tobytes(), "device": dict(gpu.info), "near": near,
                      "far": far, "nearest": nearest}
+            if view.get("primitive_ids"):
+                owners = _primitive_ids(gpu, whole, view, lens, (width, height))
+                entry["owners"] = (owners + 1).astype("<u2").tobytes()
             if view.get("ortho_height") is None:
                 # How finely the depth buffer tells surfaces apart at the far side of the asset.
                 deepest = min(far, max(float(-(np.asarray(c) - eye) @ axes(eye, view["target"], view["up"])[2])

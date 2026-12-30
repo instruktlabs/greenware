@@ -1,0 +1,52 @@
+# /// script
+# [tool.greenware]
+# inputs = ["parts.json", "arrays.bin"]
+# ///
+"""Static triangle source. Keep the external design and attribution with this program."""
+import json
+from pathlib import Path
+
+import numpy as np
+from greenware import Asset, mesh
+
+PARAMS = {}
+
+
+def build(p):
+    doc = json.loads(Path(__file__).with_name("parts.json").read_text(encoding="utf8"))
+    data = Path(__file__).with_name("arrays.bin").read_bytes()
+
+    def array(key):
+        offset, count, size, dtype = streams[key]
+        return np.frombuffer(data, dtype=dtype, offset=offset, count=count*size).reshape(count, size)
+
+    asset = Asset(doc["asset"])
+    for name, settings in doc["materials"].items():
+        values = dict(settings)
+        for key in ("base_map", "mr_map", "normal_map", "occlusion_map"):
+            if key in settings and isinstance(settings[key], dict):
+                start, size = settings[key]["image"]
+                values[key] = data[start:start+size]
+        asset.material(name, **values)
+    # glTF (right, up, toward viewer) to Greenware (right, away, up).
+    basis = np.array([[1., 0., 0.], [0., 0., -1.], [0., 1., 0.]])
+    for part in doc["parts"]:
+        streams = part["streams"]
+        transform = np.array(part["world"]).reshape(4, 4).T
+        frame = basis @ transform[:3, :3]
+        if np.linalg.matrix_rank(frame) != 3:
+            raise ValueError("Collapse or remove singular placement transforms in the source")
+        pos = array("POSITION") @ frame.T + basis @ transform[:3, 3]
+        idx = array("indices")
+        if np.linalg.det(frame) < 0:
+            idx = idx[:, [0, 2, 1]]
+        options = {}
+        if "NORMAL" in streams:
+            n = array("NORMAL") @ np.linalg.inv(frame)
+            options["normals"] = n/np.linalg.norm(n, axis=1, keepdims=True)
+        if "TEXCOORD_0" in streams:
+            options["uv0"] = array("TEXCOORD_0")
+        if "COLOR_0" in streams:
+            options["colors"] = array("COLOR_0")
+        asset.part(mesh(pos, idx, **options), group=part["group"], material=part["material"])
+    return asset

@@ -36,6 +36,29 @@ and output. Check the bundle with `source(program="out/model", history=True)` be
 the layout from its new base. Keep trials in separate outputs. Read text as UTF-8.
 For CLI objects or lists use a local UTF-8 JSON file, e.g. `--replacements '@changes.json'`.
 
+## Match a reference
+
+For misaligned decals, fit a 2D similarity to visible anchors with
+`greenware.measure.landmarks.Landmarks` and `.warp(image, (width, height))` (vision).
+Keep the raw pair. For several cameras fit a shared template with
+`python -m greenware.measure.multiview measurements.npz fit.npz` (runner).
+For convex outlines use `greenware.measure.silhouette.fit_silhouette` with
+calibrated cameras and bounded edits. Check unused anchors, angles and
+clearances. Discover `landmarks` or read `docs/landmarks.md`.
+
+Discover `surface pick` for GLB owners and triangles. Check depth and another
+view for occlusion. Trace pixels with `greenware.measure.picking.pick_surface`.
+Use `greenware.measure.sculpt.edit_surface` on covered samples with a radius
+in mesh units and a pinned boundary. See `docs/sculpt-example.md`.
+
+Discover `texture transfer` for local warps. Fit UV and source coordinates
+with `greenware.measure.transfer.fit_tps`. In `greenware.measure.projection_support`
+check `camera_support`, `projection_weights` and `pin_projection`. Check seams,
+foldovers and unsupported paint. Use known light or fit a gain from known matte
+swatches and normals with `greenware.measure.irradiance.fit_irradiance`. Check
+rank. Use `greenware.measure.delight.fuse_diffuse` on aligned linear RGB and
+calibrated responses. Verify under new lights. See `docs/delight.md`.
+
 ## Many copies in one scene
 
 Work in this order. Add far levels with `asset.levels()`. Then use fewer materials, for example one material
@@ -196,3 +219,27 @@ unless the brief includes changing the placement's binding.
 - Dimensions derived from shared constants stay consistent when one changes; nudged literals drift apart.
 - Placed scenes bind to moving-part `key=` and group node names, `socket_<name>` attachments and material slots, so
   renaming any of them breaks a placed copy unless the scene is updated with it.
+
+## Bounded changes from reference views
+
+For a numeric correction, discover `technique:targeted-refinement`. Use the optional
+vision extra with `greenware.measure.refine.refine` and trusted render callbacks.
+Map controls to stable nonzero IDs, limit their range and reserve independent
+cameras, lighting and motion before searching. With `greenware[vision]` use
+`greenware examples --copy example:visual_qa/rotor --out programs` then
+`python programs/visual_qa/refine_rotor.py out/fan`. Read `candidate.json` for
+the retained GLB, hash and posed surface trace. The workshop README covers
+`fit_seat.py` for local sculpting and `irradiance_tin.py` for calibration.
+Review `comparison.png`, `change/index.html`, `residual/index.html` and rejected
+trials. A proposal requires visual approval. Keep the incumbent if a holdout fails.
+Reserve fresh evidence before tuning again.
+
+Trace a groove, stripe or edge with per-view `features` in `greenware.capture/1`.
+Freeze guides before comparing. In `qa_run` read support and signed shift beside
+centered shape error. A moving highlight can mimic a seam. Verify ID, lighting
+and another camera. See the copied `qa_capture.py` dial or `docs/qa.md`.
+
+If the vision extra is installed, compare original and revised renders with
+`compare_views` using fixed cameras, including the reverse side. Name a region around
+the edited part and another on a neighbour that should stay unchanged. Inspect the
+heatmap and both crops. See `discover(ids=['api:compare_views'])`.

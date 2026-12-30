@@ -190,3 +190,54 @@ greenware matrix --bundle out/<asset> --engines blender three
 `matrix` needs each engine's path set on this machine. `ENGINE_NOT_FOUND` names, in its `next:` line, the variable
 to set; without an engine, `check` and `measure` still run. Windows PowerShell 5.1 strips the quotes inside JSON,
 so there each is written `\"`.
+
+For a character, export a short normal-speed comparison plus the worst frames from a pose
+sweep. Include the client fallback. Measure contact drift and elbow or knee continuity
+separately. For crowds, include the closest repeated face and actual visible draw count.
+
+## Compare saved renders
+
+When cv2 is available, use `compare_views` for assets, scenes and engine captures.
+To diagnose crawling screen-space effects, freeze time and shift only the
+sensor origin by a known integer pixel offset. Set `sensor_shift=[dx,dy]` on
+the pair. Check `residual.rms` and inspect an interior region crop in frame
+mode. Compare against a repeated unshifted frame. See `docs/vision.md`.
+For transparent PNGs set `matte` to the actual solid backdrop's RGB bytes in
+`options` or on each capture view. Verify against a same-frame screenshot. Keep
+geometry masks separate. `background` selects keying by colour after compositing.
+Record camera, lights, pose, time and resolution. Save the baseline before editing.
+Replay its cameras with `follow=False`. Use a new review folder.
+
+~~~sh
+greenware compare_views --before reviews/a.png --after reviews/b.png --out reviews/diff
+~~~
+
+For multiple angles pass `pairs` keyed by view name with before and after image paths.
+Read `discover(ids=['api:compare_views'])` for the vision extra and settings. Use
+`options={"frame": False}` on transparent renders, two object masks for outlines, or
+the default whole frame on opaque scenes. Check masks before comparing IoU or outline
+distance. Review the largest changed crops and named regions, even on a small overall
+difference. Confirm geometry, motion and draw counts independently.
+
+## Review a standalone GLB or engine captures
+
+Install the vision extra. Use `greenware qa run --asset model.glb --out study` with
+`--reference prior.glb` for paired views. Choose product, architecture, portrait or
+saved cameras. Check bind pose, clay and paint, coverage and omitted materials.
+Set `studio={"peaks":3}` for triangle and UV candidates in `surface_hits`.
+See `greenware.measure.studio_hits.pick_studio` and `docs/studio.md`.
+
+For `greenware.capture/1` use `greenware qa run --manifest captures.json --out inspection`
+or SDK/MCP `qa_run`. Discover `api:qa_run`. Keep sources local. Match poses, cameras
+and lights. Reserve views and clips before tuning. Record IDs, linear depth, normals,
+landmarks and frame numbers. Inspect holdouts, crops and replays in `index.html`.
+Look for duplicates, lost detail and landmark drift. Check contact, identity and
+timing in the running client. Measure performance separately.
+
+For a seam or edge add per-view `features` in the manifest. Check supported
+sites, signed shift, shape and candidate IDs. Scrub the overlay. See `docs/qa.md`.
+
+Try `--sparkles 40` on lossless frames with matched controls. Check adjacent
+frames for deliberate glints or lights. See `docs/sparkles.md`. For static GLBs
+trace `tools/geometry_capture.py` triangle IDs to `owners.json` with Mitsuba and
+trimesh. See `docs/qa.md` for `dense_flow`, `flip_ppd` and Rerun `recording`.
