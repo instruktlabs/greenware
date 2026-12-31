@@ -129,3 +129,41 @@ def test_doctor_does_not_blame_playwright_when_importers_are_missing(tmp_path, m
     )
     assert "Readers    blender, three (optional)" in legacy.text()
     assert "Note" not in legacy.text()
+
+
+def _package(site, name, *files):
+    """A package as an installer leaves it: its files, and a record of them."""
+    info = site / f"{name.replace('-', '_')}-5.0.0.dist-info"
+    info.mkdir(parents=True)
+    (info / "METADATA").write_text(f"Metadata-Version: 2.1\nName: {name}\nVersion: 5.0.0\n", encoding="utf-8")
+    (info / "RECORD").write_text("".join(f"{file},,\n" for file in files), encoding="utf-8")
+
+
+@pytest.mark.parametrize("others, named", [
+    (["opencv-python"], "opencv-python and opencv-python-headless are installed together"),
+    (["opencv-contrib-python", "opencv-python"], "opencv-contrib-python and opencv-python and opencv-python-headless"),
+])
+def test_two_packages_sharing_cv2_are_an_issue_with_a_remedy(tmp_path, monkeypatch, others, named):
+    from importlib import metadata
+
+    from greenware.ops import doctor
+
+    for name in ("opencv-python-headless", *others):
+        _package(tmp_path, name, "cv2/__init__.py", "cv2/cv2.pyd")
+    _package(tmp_path, "opencv-notes", "opencv_notes/__init__.py")  # its own module: no clash
+    _package(tmp_path, "opencv")  # an entry with no files of its own, as conda adds
+    found = list(metadata.distributions(path=[str(tmp_path)]))
+    monkeypatch.setattr(metadata, "distributions", lambda **_: found)
+    problem = doctor._opencv_problem()
+    assert problem.startswith(named) and "opencv-notes" not in problem
+    assert "Uninstall" in problem and "install opencv-python-headless" in problem
+    assert problem in doctor.doctor().issues
+
+
+def test_a_cv2_that_does_not_load_is_an_issue_and_a_sound_one_is_not(monkeypatch):
+    from greenware.ops import doctor
+
+    assert doctor._opencv_problem() is None
+    monkeypatch.setitem(sys.modules, "cv2", None)
+    problem = doctor._opencv_problem()
+    assert "OpenCV" in problem and "Uninstall opencv-python-headless, then install opencv-python-headless" in problem
