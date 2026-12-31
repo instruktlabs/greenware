@@ -102,7 +102,10 @@ def mesh_view(path: str, out: str | None = None) -> MeshView:
                 notes.append("A boundary is allowed for an open sheet. A Boolean operand must be closed.")
         check = self_crossings(Surface(faces, np.empty((0, 2))))
         if check and check["checked"]:
-            findings.append({"kind": "crossing", "rows": check["triangles"], "count": check["pairs"]})
+            findings += [{"kind": "crossing", "rows": spot["triangles"], "count": spot["pairs"]}
+                         for spot in check["places"]]
+            if more := check["place_count"] - len(check["places"]):
+                notes.append(f"It crosses itself in {more:,} more separate places.")
         elif check:
             notes.append("Too many candidate overlaps. Crossings remain unverified.")
     result = MeshView(findings=findings, notes=notes)

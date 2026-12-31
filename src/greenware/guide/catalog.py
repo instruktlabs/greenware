@@ -1132,7 +1132,8 @@ def _api_entries() -> list[dict[str, Any]]:
                                "node (socket_<name>) and right",
                 "self_crossing": "mesh() parts whose surface passes through itself, first: pairs of crossing triangles, the "
                                  "first pair as triangles (rows of indices, from 0), near_m in the asset's frame and "
-                                 "near_part_m in the part's own; then parts too large to check, as checked: false with "
+                                 "near_part_m in the part's own; place_count and places, the same for each of the "
+                                 "first 8, when it crosses itself in separate places; then parts too large to check, as checked: false with "
                                  "triangle_count and a note (not a fault); omitted when none. A crossing is named when "
                                  "it is deeper than 1e-5 of the part's size and than 1 micrometre (for points given "
                                  "about the mesh's own origin; where the part is placed does not matter). A part "
@@ -1817,6 +1818,15 @@ GEOM_HELPERS = {
     "geom:bones": ("bone_world_frame", "bone_toward", "mirror_bones"),
 }
 
+# The other names `from greenware import ...` gives, each with the entry that describes it.
+EXPORTED_NAMES = {
+    "declare": "api:params", "simplify": "api:levels", "drop": "api:levels", "Drop": "api:levels",
+    "show_from": "api:levels", "block": "api:levels", "card": "api:levels", "replaces": "api:levels",
+    "fold": "api:levels", "hinge": "api:moves", "slide": "api:moves", "ellipsoid": "kind:sphere",
+    "chamfer": "kind:bevel", "fillet": "kind:bevel", "AssetRef": "api:scene", "BoneRef": "api:bone",
+    "PartRef": "api:part", "Shape": "api:part", "geom": "geom:mesh-ops",
+}
+
 # What a signature cannot say by itself: the values an argument takes.
 SIGNATURE_NOTES = {
     "api:levels": "rule: 'keep' | 'thin' | simplify(.5) | drop(n) | show_from(n) | block(n), last=card() for a whole tree",
@@ -2254,8 +2264,14 @@ def _nearest(wanted: str, limit: int = 3) -> list[str]:
 
 
 def resolve_ids(ids: list[str]) -> tuple[list[dict[str, Any]], list[dict[str, Any]], list[str]]:
-    """Strict detail lookup by canonical ID or unambiguous name. Never silently typo-corrects, and caps unknown echoes."""
+    """Strict detail lookup by canonical ID, unambiguous name, or the exact name of a function an entry describes
+    (`geom:remesh`, `remesh`, `declare`). Such an entry says which names opened it, in `opened_for`. Never silently
+    typo-corrects, and caps unknown echoes."""
     by_id = entries_by_id()
+    described = {**EXPORTED_NAMES, **{f"api:{name}": card for name, card in EXPORTED_NAMES.items()}}
+    for card, names in GEOM_HELPERS.items():
+        described.update({key: card for name in names for key in (name, f"geom:{name}")})
+    opened: dict[str, list[str]] = {}
     projects = {}
     if any(raw.strip().startswith("example:") for raw in ids):
         from greenware.examples import search as examples
@@ -2279,6 +2295,9 @@ def resolve_ids(ids: list[str]) -> tuple[list[dict[str, Any]], list[dict[str, An
             matches = by_name.get(key.lower(), [])
             if len(matches) == 1:
                 entry = matches[0]
+        if entry is None and key in described:
+            entry = by_id[described[key]]
+            opened.setdefault(entry["id"], []).append(key)
         if entry is None:
             if key.startswith("example:"):
                 from difflib import get_close_matches
@@ -2297,6 +2316,7 @@ def resolve_ids(ids: list[str]) -> tuple[list[dict[str, Any]], list[dict[str, An
             continue
         found.append(entry)
         used_chars += est
+    found = [{**e, "opened_for": opened[e["id"]]} if e["id"] in opened else e for e in found]
     return found, unknown, omitted
 
 

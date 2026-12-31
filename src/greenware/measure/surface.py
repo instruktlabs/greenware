@@ -477,7 +477,11 @@ def self_crossings(surface: Surface) -> dict | None:
     many pairs to compare is not checked, and the answer says so with `checked: False`.
 
     A mesh() part read with its own triangles (`surface.own`) is checked in its own frame, and `near` is in that
-    frame. Otherwise the drawn triangles are checked, and `near` is where they are."""
+    frame. Otherwise the drawn triangles are checked, and `near` is where they are.
+
+    `places` has one row for each separate place, the one with the lowest rows first: the crossing triangles there
+    are joined to each other by a crossing or a shared corner, and to those of no other place. Each has its own
+    `pairs`, `triangles` and `near`. At most CROSSING_PLACES are listed, and `place_count` counts them all."""
     faces = surface.faces if surface.own is None else surface.own[0]
     count = len(faces)
     if count < 2:
@@ -485,18 +489,39 @@ def self_crossings(surface: Surface) -> dict | None:
     slices = crossing_pairs(faces)
     if slices is None:
         return {"checked": False, "triangle_count": count}
-    found, best = 0, None
+    pairs, middles = [], []
     for a, b, _, start, along, a1, b0, b1 in slices:
-        found += len(a)
-        first, second = np.minimum(a, b), np.maximum(a, b)
-        i = int(np.lexsort((second, first))[0])
-        if best is None or (int(first[i]), int(second[i])) < best[0]:
-            low = max(min(0.0, a1[i]), min(b0[i], b1[i]))
-            high = min(max(0.0, a1[i]), max(b0[i], b1[i]))
-            best = ((int(first[i]), int(second[i])), start[i] + (low + high) / 2 * along[i])
-    if best is None:
+        low = np.maximum(np.minimum(0.0, a1), np.minimum(b0, b1))
+        high = np.minimum(np.maximum(0.0, a1), np.maximum(b0, b1))
+        pairs.append(np.column_stack((np.minimum(a, b), np.maximum(a, b))))
+        middles.append(start + ((low + high) / 2)[:, None] * along)
+    if not pairs:
         return None
-    return {"checked": True, "pairs": found, "triangles": list(best[0]), "near": best[1]}
+    pairs, middles = np.concatenate(pairs), np.concatenate(middles)
+    order = np.lexsort((pairs[:, 1], pairs[:, 0]))
+    pairs, middles = pairs[order], middles[order]
+    first, sizes = _places_apart(faces, pairs)
+    places = [{"pairs": int(n), "triangles": pairs[i].tolist(), "near": middles[i]}
+              for i, n in zip(first[:CROSSING_PLACES], sizes[:CROSSING_PLACES])]
+    return {"checked": True, "pairs": len(pairs), "triangles": places[0]["triangles"], "near": places[0]["near"],
+            "places": places, "place_count": len(first)}
+
+
+CROSSING_PLACES = 8  # separate places a part crosses itself that one row lists
+
+
+def _places_apart(faces: np.ndarray, pairs: np.ndarray):
+    """The first pair of each separate place, in order, and how many pairs each has. `pairs` is sorted."""
+    from greenware.measure.inside import _components
+
+    used, at = np.unique(pairs, return_inverse=True)
+    at = at.reshape(-1, 2)
+    corners = np.unique(faces[used].reshape(-1, 3), axis=0, return_inverse=True)[1].reshape(-1, 3) + len(used)
+    rows = np.repeat(np.arange(len(used)), 3)
+    joined = _components(len(used) + 3 * len(used), np.concatenate([at, np.column_stack((rows, corners.ravel()))]))
+    _, first, sizes = np.unique(joined[at[:, 0]], return_index=True, return_counts=True)
+    order = np.argsort(first)
+    return first[order], sizes[order]
 
 
 FLUSH_PLANE_M = 5e-4  # co-oriented faces within 0.5 mm on the same plane risk z-fighting

@@ -56,7 +56,8 @@ class MeasureResult(BaseModel):
         default_factory=list, exclude_if=lambda v: not v,
         description="mesh() parts whose surface passes through itself: `pairs` of triangles that cross, the first "
                     "pair as `triangles` (rows of indices, from 0), and where: `near_m` in the asset's frame, "
-                    "`near_part_m` in the part's own. Touching does not count. A row with `checked` false is a part "
+                    "`near_part_m` in the part's own. A part that crosses itself in separate places also has "
+                    "`place_count` and `places`, the same four for each of the first 8. Touching does not count. A row with `checked` false is a part "
                     "too large to check: a note, not a fault. Parts that cross come first")
     self_crossing_not_shown: int = Field(default=0, exclude_if=lambda v: not v,
                                          description="parts that cross themselves the summary left out: ask with "

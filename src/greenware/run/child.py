@@ -138,9 +138,13 @@ def _run(path: Path, params_file: str, out: str, observed: dict[str, str], previ
     except Exception as e:  # the program's own failure, reported without absolute paths
         tb = traceback.extract_tb(e.__traceback__)
         # The place stands apart from the sentence, in brackets: "... level 0 included (one.gw.py line 8, in build)".
-        frames = [f"{Path(f.filename).name} line {f.lineno}" + ("" if f.name == "<module>" else f", in {f.name}")
-                  for f in tb if f.filename == str(path)]
-        where = f" ({frames[-1]})" if frames else ""
+        # A fault in a helper beside the program names the helper's line, then the program's that led to it.
+        frames = [(f.filename == str(path), f"{Path(f.filename).name} line {f.lineno}"
+                   + ("" if f.name == "<module>" else f", in {f.name}")) for f in tb if _own_source(f.filename, path, helper_dirs)]
+        where = f" ({frames[-1][1]})" if frames else ""
+        if frames and not frames[-1][0]:
+            called = [words for main, words in frames if main]
+            where = f" ({frames[-1][1]}" + (f"; called from {called[-1]})" if called else ")")
         from greenware.errors import Fault, GreenwareError
 
         # A fault that knows its own step (a geom helper's zero-area triangle) keeps its words, as mesh() gives them.
@@ -155,6 +159,18 @@ def _run(path: Path, params_file: str, out: str, observed: dict[str, str], previ
                      own or ("this computer ran out of free memory: close what you can and build again. If it still stops, "
                              "use smaller pictures or fewer vertices" if isinstance(e, MemoryError)
                              else "change the program as the message says, then build again"))
+
+
+def _own_source(filename: str, program: Path, helper_dirs: tuple[Path, ...]) -> bool:
+    """Whether a traceback's file is the author's: the program, or a helper beside it or in a shared helper folder."""
+    from greenware.run.recipe import _helper_key, _local_module
+
+    if filename == str(program):
+        return True
+    if filename.startswith("<"):
+        return False
+    path = Path(filename).resolve()
+    return _local_module(path, program.parent.resolve()) or _helper_key(path, helper_dirs) is not None
 
 
 def _fail(out: str, code: str, message: str, next: str) -> int:

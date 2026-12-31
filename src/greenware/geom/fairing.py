@@ -42,14 +42,69 @@ def _check(p, f, igl):
     j = f[:, [1, 2, 0]].ravel()
     edges = np.sort(i * len(p) + j)
     if (np.any(np.diff(edges) == 0) or not np.array_equal(edges, np.sort(j * len(p) + i))
-            or len(np.unique(i)) != len(p) or not igl.is_vertex_manifold(f).all()
-            or igl.facet_components(f)[0] != 1):
-        raise Fault("Edit one closed, consistently wound mesh at a time.",
-                    "Use each vertex, share indices across seams and close every edge between two triangles.")
+            or len(np.unique(i)) != len(p)):
+        _explain_open(p, f)
+    touching = np.flatnonzero(~igl.is_vertex_manifold(f))
+    if len(touching):
+        raise Fault(f"The surface touches itself at {_count(touching, 'vertex', 'vertices')}: vertex {touching[0]}, "
+                    f"near {_place(p[touching[0]])} m.",
+                    "Give each side its own vertex and move them apart, or fill the gap between them.")
+    pieces, piece = igl.facet_components(f)[:2]
+    if pieces != 1:
+        other = int(np.flatnonzero(piece != piece[0])[0])
+        raise Fault(f"Edit one closed mesh at a time: this one is {pieces} separate pieces. Triangle {other} is not "
+                    f"joined to triangle 0, near {_place(p[f[other]].mean(axis=0))} m.",
+                    "Pass each piece on its own, then put the results together with geom.merge_meshes.")
     volumes = np.einsum("ij,ij->i", a - q[0], cross)
     if volumes.sum() <= 16 * np.finfo(float).eps * np.abs(volumes).sum():
         raise Fault("The mesh faces inward or has no enclosed volume.",
                     "Start with an outward solid and reduce the edit if it collapses.")
+
+
+def _count(rows, one, many):
+    return f"1 {one}" if len(rows) == 1 else f"{len(rows):,} {many}"
+
+
+def _place(point):
+    return "(" + ", ".join(f"{x:.3f}" for x in np.round(point, 3) + 0.) + ")"  # + 0. turns -0 into 0
+
+
+def _explain_open(p, f):
+    """Say what keeps a mesh from being closed: a vertex no triangle uses, or an edge that is not between two
+    triangles that run opposite ways along it. Each names how many there are and the first."""
+    loose = np.setdiff1d(np.arange(len(p)), f)
+    if len(loose):
+        raise Fault(f"{_count(loose, 'vertex is', 'vertices are')} in no triangle: vertex {loose[0]}, near "
+                    f"{_place(p[loose[0]])} m.", "Leave out the vertices no triangle uses, and renumber the indices.")
+    edges = np.column_stack((f.ravel(), f[:, [1, 2, 0]].ravel()))
+    ends, which, uses = np.unique(np.sort(edges, axis=1), axis=0, return_inverse=True, return_counts=True)
+    which = which.ravel()
+    ways = np.zeros(len(ends), dtype=np.int64)  # an edge run once each way comes to zero
+    np.add.at(ways, which, np.where(edges[:, 0] < edges[:, 1], 1, -1))
+
+    def first(bad):
+        a, b = ends[bad[0]]
+        rows = np.flatnonzero(which == bad[0]) // 3
+        return rows, (f"vertices {a} and {b}, from {_place(p[a])} to {_place(p[b])} m")
+
+    crowded = np.flatnonzero(uses > 2)
+    if len(crowded):
+        rows, where = first(crowded)
+        raise Fault(f"{_count(crowded, 'edge has', 'edges have')} more than two triangles: triangles "
+                    f"{', '.join(map(str, rows[:4]))} share the edge between {where}.",
+                    "Remove the repeated or inner triangle, or give each sheet its own vertices.")
+    turned = np.flatnonzero((uses == 2) & (ways != 0))
+    if len(turned):
+        rows, where = first(turned)
+        raise Fault(f"{_count(turned, 'edge lies', 'edges lie')} between two triangles that face opposite ways: "
+                    f"triangles {rows[0]} and {rows[1]} meet at the edge between {where}.",
+                    "Swap two corners of the triangle that faces inward, so every row runs counter-clockwise seen "
+                    "from outside.")
+    open_ = np.flatnonzero(uses == 1)
+    rows, where = first(open_)
+    raise Fault(f"The mesh is open: {_count(open_, 'edge has', 'edges have')} only one triangle. Triangle "
+                f"{rows[0]} is alone at the edge between {where}.",
+                "Fill the hole, for example with geom.fill. At a seam, share one vertex across both sides.")
 
 
 def _start(name, positions, indices):
