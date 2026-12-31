@@ -40,7 +40,8 @@ editable program. Keep the source bundle for revisions.
   [surveyor](../examples/surveyor/README.md) for [rigging and animation](rigging.md).
   Check the pose again after [reducing the surface](retopology.md).
 - **Manufactured pieces.** [Exact edges](../examples/solid_edges/README.md) covers fillets
-  and chamfers. For an organic closed mesh, try the [rock study](fairing.md).
+  and chamfers. For an organic closed mesh, try the [rock study](fairing.md). A still
+  GLB from another tool [becomes a program](external-modeling.md).
 - **Materials.** Use [shared dimensions, palettes and textures](family-textures.md) for a
   kit of matching parts. Try the [lantern](glow.md) to inspect a self-lit surface.
 - **Landscapes and vegetation.** Build [Ridge Lake](../examples/ridge_lake/README.md),
