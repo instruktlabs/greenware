@@ -454,8 +454,13 @@ def _api_entries() -> list[dict[str, Any]]:
     from greenware.levels.showing import SMALLEST_PX
     from greenware.bundle.values import SETS
     from greenware.matrix.placed import headless_runbook
+    from greenware.measure._pictures import PICTURE_PIXELS
+    from greenware.measure.capture import MOST_VIEWS as MOST_CAPTURES
+    from greenware.measure.capture import WORK_PIXELS
     from greenware.measure.report import REPORT_CHARS
+    from greenware.measure.vision import MOST_REGIONS
     from greenware.matrix.run import TIMEOUTS
+    from greenware.ops.compare_views import MOST_VIEWS
     from greenware.ops.source import AROUND_MAX
     from greenware.readback import MAX_LEVEL
     from greenware.view.asks import MAX_SIDE, MAX_VIEWS, MIN_SIDE
@@ -680,14 +685,15 @@ def _api_entries() -> list[dict[str, Any]]:
                 "size": "the image's side in texels, a power of two; left out, the smallest that holds the charts",
                 "within": "the share either side of texels_per_metre that measure accepts; outside it, a warning",
                 "mesh_uvs": "'keep' (mesh() parts keep their own UVs) or 'unwrap'",
+                "far_levels": "They use level 0's image, so check past_padding at distance. To preserve a curved rail at "
+                              "full detail, draw it once with m = draw(tube(1.2, .05, bend=40)) and use "
+                              "mesh(m.positions, m.indices, normals=m.normals) as the part shape. This costs more "
+                              "triangles but uses identical geometry at every level.",
             },
-            limits=(f"size from 16 to {LIMITS['texture_dim']:,}; each group in one unwrap(); far levels use level 0's "
-                    "image. Check past_padding at distance. To preserve a curved rail at full detail, draw it once "
-                    "with m = draw(tube(1.2, .05, bend=40)) and use mesh(m.positions, m.indices, normals=m.normals) "
-                    "as the part shape. This costs more triangles but uses identical geometry at every level. "
-                    "A block() or show_from() rule on a selected group, or a parent hiding it at level 0, "
-                    "prevents unwrapping. Supply a map the size of the layout. Needs the unwrap extra (xatlas), "
-                    "whose wheels in the lock are for Windows and Linux x86_64, none for Linux aarch64"),
+            limits=(f"size from 16 to {LIMITS['texture_dim']:,}, and any map the size of the layout; each group in one "
+                    "unwrap(), with no block() or show_from() rule and no parent that hides it at level 0. Needs the "
+                    "unwrap extra (xatlas), whose wheels in the lock are for Windows and Linux x86_64, none for Linux "
+                    "aarch64"),
             example="asset.unwrap(['wall', 'rail'], texels_per_metre=128, size=1024)",
         ),
         _entry(
@@ -1169,6 +1175,77 @@ def _api_entries() -> list[dict[str, Any]]:
             limitations=("Over MCP, call picture with no cameras: it draws the same sheet.",),
         ),
         _entry(
+            "api:compare_views",
+            "api",
+            "compare_views",
+            "Compare saved pictures of one view before and after a change, or from two engines: changed pixels, where "
+            "they are, colour difference and whether the outline moved.",
+            tags=("workflow", "visual", "inspect", "qa", "opencv"),
+            aliases=("image diff", "picture comparison", "visual regression", "heatmap", "silhouette comparison"),
+            contract={
+                "pictures": "before and after, or pairs={'front': {'before': 'a.png', 'after': 'b.png'}, ...}. PNG, JPEG, "
+                            "WebP, BMP or TIFF, both of one size and from one camera. For Greenware pictures, draw both "
+                            "with each=True, the second with cameras='<first>.cameras.json', follow=False, and compare "
+                            "their <name>.1.png files, which have no title. Use lossless files.",
+                "settings": "options holds settings for every pair. A pair can carry its own beside before and after, "
+                            "and None there switches a shared one off.",
+                "regions": f"{{'name': [x, y, width, height]}} in whole pixels from the top left, up to {MOST_REGIONS} for a "
+                           "view. Each is measured and cropped.",
+                "foreground": "The whole frame counts unless one of these is given. alpha=True: what the pictures' alpha "
+                              "covers by half or more. background=[r, g, b]: all but that colour, within tolerance (12) in "
+                              "each channel. masks=['a.png', 'b.png']: white is foreground. Outlines are then compared too.",
+                "matte": "[r, g, b], the colour a partly transparent picture is shown over. Without it or alpha such a "
+                         "picture is refused, since its stored colours are not what a screen shows.",
+                "threshold": "a pixel counts as changed when a channel differs by this many of 255 or more (18), or when "
+                             "one outline covers it and the other does not",
+                "sensor_shift": "[right, down] in whole pixels, for a second picture drawn with the camera's window moved "
+                                "by that much. Shading that sticks to the screen then shows as change, and shading on the "
+                                "surface does not. Compares the whole frame.",
+                "answer": "for each view and region changed_px, rms and max_delta; for each view also mean_delta over all "
+                          "pixels compared, silhouette_iou (1 is the same outline) and edge_p95_px, how far apart 95% of "
+                          "the edges are at most. largest_changes gives up to five boxes [x, y, width, height].",
+                "files": "overview.png, views.json, and in view-00 and on: change.png (brighter is a larger change, pink is "
+                         "covered only before and cyan only after), outlines.png, and crops of before, after and change",
+            },
+            limits=f"{MOST_VIEWS} pairs, {PICTURE_PIXELS:,} pixels a picture; out must be new",
+            example="compare_views('reviews/door', before='door-a.png', after='door-b.png', "
+                    "options={'regions': {'hinge': [40, 60, 80, 120]}})",
+            example_line="compare_views('review', before='a.png', after='b.png')",
+            limitations=("It measures pictures, not the asset. A change can be intended, and an unchanged outline can "
+                         "hide a change of depth: compare more than one angle.",),
+        ),
+        _entry(
+            "api:qa_run",
+            "api",
+            "qa_run",
+            "Review a set of matched pictures an engine saved, before and after a change: many views, changed objects, depth "
+            "and normals, held-out views, and motion over a sequence.",
+            tags=("workflow", "visual", "inspect", "qa", "motion", "engine", "opencv"),
+            aliases=("capture review", "qa run", "visual regression set", "motion review", "sparkles", "optical flow"),
+            contract={
+                "manifest": "JSON beside the pictures: {'schema': 'greenware.capture/1', 'views': [{'name': 'front', 'before': "
+                            "'before/front.png', 'after': 'after/front.png'}, ...]}. Files are in its folder or below. "
+                            "Optional at the top: asset, scene, metadata, and labels such as {'2': 'door'} for IDs.",
+                "view": "optional: regions, threshold, matte, and alpha, background with tolerance, or masks, as compare_views "
+                        "has them; camera, light and pose, your own names; split 'holdout' for a view kept out of sight "
+                        "while working, else 'train'",
+                "data": "optional PNGs. ids: the after picture's objects, grey or R + 256 G + 65536 B, 0 is background. depth: "
+                        "two linear grey pictures, with depth_scale and depth_threshold. normals: two RGB pictures in one "
+                        "frame, with normal_degrees (5).",
+                "sequence": "sequence, a name, and frame, a number, on two or more views with the same camera, light and split, "
+                            "evenly spaced. Each side is measured frame by frame: movement in pixels, and repeated frames. "
+                            "new_repeats counts frames that stand still only after the change.",
+                "sparkles": "finds specks and thin streaks at least this much brighter than their surroundings, and says if the "
+                            "other picture has them and if they last more than one frame",
+                "flow": "takes movement out between frames and measures the colour change that is left. Needs a sequence.",
+                "answer": "warnings to look at first, the most changed views, sequences, and totals for each split. qa.json has "
+                          "every measure, and index.html shows every pair with a slider.",
+            },
+            limits=f"{MOST_CAPTURES} views, {WORK_PIXELS / 1e6:,.0f} million pixels in all; out must be new",
+            example="qa_run('captures.json', 'review')",
+            limitations=("It draws nothing: your engine saves the pictures. Its warnings are reasons to look, not faults.",),
+        ),
+        _entry(
             "api:picture",
             "api",
             "picture",
@@ -1248,10 +1325,10 @@ def _api_entries() -> list[dict[str, Any]]:
                 "params": "params=True lists each PARAMS entry with what it allows, read without running the program",
                 "history": "Read the ledger with source(program='out/bench', history=True). Earlier rows remain in bench.history.json.",
             },
-            limits=(f"Set around from 0 to {AROUND_MAX} lines on each side of a match or line. "
-                    f"All excerpts together can return up to {LIMITS['source_lines']} lines. "
-                    "The first 50 matches have line numbers. With neither find nor line, read the whole "
-                    f"program. Every read has a limit of {LIMITS['source_chars']:,} characters."),
+            limits=(f"around from 0 to {AROUND_MAX} lines on each side; all excerpts together can return up to "
+                    f"{LIMITS['source_lines']} lines, with line numbers for the first 50 matches; the whole program without "
+                    "find or line; "
+                    f"{LIMITS['source_chars']:,} characters a read"),
             example="source('programs/crate.gw.py', find='hinge')",
         ),
         _entry(
@@ -1602,6 +1679,29 @@ def _technique_entries() -> list[dict[str, Any]]:
                            "rigid=foot_l) for hard gear, asset.skin('trousers', over='leg') for clothing",
             },
             example="f_spine = geom.bone_world_frame(f_hips, parent_length=0.12); spine = a.bone('spine', on=hips, length=0.35, role='spine')",
+        ),
+        _entry(
+            "technique:camera-match",
+            "technique",
+            "Match a photo's camera, or line up two pictures (experimental)",
+            "Experimental: find where a photo was taken from, by points of known size marked in it, to draw the asset from "
+            "the same place. Or find the move, turn and scale between two flat pictures.",
+            tags=("technique", "experimental", "reference", "camera", "photo", "opencv"),
+            aliases=("camera matching", "photo match", "pnp", "image alignment", "registration", "landmarks"),
+            contract={
+                "status": "experimental: both can change or go in a later version. Python functions only, with no command and "
+                          "no MCP tool.",
+                "fit_pinhole": "greenware.measure.resection.fit_pinhole(points, image, focal=..., principal=...) takes six or "
+                               "more (x, y, z) points not all in one plane, where the photo shows them in pixels from the top "
+                               "left, and the focal length in pixels. It gives center, rotation, translation and residuals.",
+                "view": "eye = center, target = center + rotation[2], up = -rotation[1], fov_deg = 2 * atan(height / 2 / "
+                        "focal) in degrees, for picture(views=[...]). Only an uncropped photo can be repeated.",
+                "similarity": "greenware.measure.landmarks.similarity(source, target) takes the same points in two pictures. It "
+                              "gives matrix, scale and residuals, and warp(image, size) redraws the first over the second.",
+                "verify": "Give a point confidence 0 and read its residual: it had no part in the fit.",
+            },
+            limitations=("You mark the points: nothing finds them. A wrong focal length can still fit closely.",),
+            example="camera = fit_pinhole(corners, marks, focal=2239, principal=(800, 600)); print(camera.center)",
         ),
         _entry(
             "technique:exact-edges",
@@ -2001,7 +2101,7 @@ def _operation_extras() -> dict[str, dict[str, str]]:
             "example": "matrix(bundle='out/crate', engines=['blender', 'three'])",
         },
         "api:roblox": {
-            "limits": "choose a preview level from 0, use editable=True for all levels, or rojo=True (--rojo) for a single-module unpublished local Play ServerStorage script covering all levels (max 195,000 UTF-8 bytes; rigid or jointed props without bones or base_maps); run needs local Studio",
+            "limits": "a preview level from 0; editable=True has all levels; rojo=True (--rojo) is one local Play ServerStorage script with all levels (max 195,000 UTF-8 bytes; rigid or jointed props without bones or base_maps); run needs local Studio",
             "example": "roblox(bundle='out/crate', editable=True, run=True)",
             "aliases": ("rojo", "studio"),
         },
@@ -2398,7 +2498,7 @@ def capabilities_report() -> dict[str, Any]:
 
     operations = load_all(collection=True)
     pkgs = {}
-    for mod in ("numpy", "scipy", "shapely", "manifold3d", "wgpu", "PIL", "pydantic", "fastmcp"):
+    for mod in ("numpy", "scipy", "shapely", "manifold3d", "wgpu", "PIL", "pydantic", "fastmcp", "cv2"):
         pkgs[mod] = importlib.util.find_spec(mod) is not None
     # Which engines matrix can reach here. Only whether each is found: a path is the machine's own business.
     from greenware.errors import GreenwareError

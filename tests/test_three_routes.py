@@ -35,6 +35,16 @@ def _check(_):
     assert _good(tw.every_route("check", bundle=_bundle()))["ok"] is True
 
 
+def _compare_views(_):
+    from PIL import Image
+
+    for name, red in (("a.png", 90), ("b.png", 140)):
+        Image.new("RGB", (32, 24), (red, 80, 70)).save(name)
+    answer = _good(tw.every_route("compare_views", before=lambda: shutil.rmtree("review", ignore_errors=True),
+                                  out="review", pairs={"front": {"before": "a.png", "after": "b.png"}}))
+    assert answer["views"]["front"]["max_delta"] == 50 and len(answer["pictures"]) == len(tw.LAST_IMAGES) == 1
+
+
 def _discover(_):
     assert _good(tw.every_route("discover", query="loft"))["matches"]
 
@@ -74,6 +84,18 @@ def _measure(_):
 def _picture(_):
     answer = _good(tw.every_route("picture", bundle=_bundle(), views=[{"eye": [1.2, -2, 0.8], "target": [0, 0, 0.2]}]))
     assert len(answer["pictures"]) == len(tw.LAST_IMAGES) == 1
+
+
+def _qa_run(_):
+    from PIL import Image
+
+    for name, red in (("a.png", 90), ("b.png", 140)):
+        Image.new("RGB", (32, 24), (red, 80, 70)).save(name)
+    Path("captures.json").write_text('{"schema": "greenware.capture/1", "views": '
+                                     '[{"name": "front", "before": "a.png", "after": "b.png"}]}', encoding="utf-8")
+    answer = _good(tw.every_route("qa_run", before=lambda: shutil.rmtree("review", ignore_errors=True),
+                                  manifest="captures.json", out="review", sparkles=40))
+    assert answer["views"] == 1 and answer["most_changed"][0]["max_delta"] == 50 and len(tw.LAST_IMAGES) == 1
 
 
 def _roblox(_):

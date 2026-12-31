@@ -517,5 +517,5 @@ def test_godot_repair_counts_only_the_places_that_still_need_a_key(street):
 def test_no_operation_is_added():
     from greenware.ops.table import load_all
 
-    assert sorted(load_all()) == ["build", "check", "discover", "edit", "importers", "init", "matrix", "measure",
-                                  "picture", "roblox", "sheet", "source", "update"]
+    assert sorted(load_all()) == ["build", "check", "compare_views", "discover", "edit", "importers", "init", "matrix",
+                                  "measure", "picture", "qa_run", "roblox", "sheet", "source", "update"]
