@@ -731,6 +731,7 @@ class LevelsRecord(BaseModel):
     count: int = Field(ge=2, le=6)
     card: int | None = Field(default=None, ge=32, le=1024, strict=True)
     shared_images: bool | None = None
+    blend: bool | None = None
     rules: dict[str, Literal["keep", "thin"] | DropRecord | ShowFromRecord | BlockRecord | FoldRecord | SimplifyRecord] = Field(
         default_factory=dict)
     calibrated: CalibratedRecord | None = None  # written only by a build whose program sets a cover target

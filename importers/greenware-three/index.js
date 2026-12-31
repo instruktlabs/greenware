@@ -25,7 +25,7 @@
 // mesh remembers its slot in userData.greenwareSlot: the slot's name, the role name a project maps, and the uuids of
 // the GLB's own plain material and of the material Greenware last put there. A mesh drawing any other material is the
 // project's own choice, and stays.
-import { Color, DirectionalLight, DoubleSide, FogExp2, Group, HemisphereLight, LOD, Matrix4, Object3D, Quaternion, Vector3 } from "three";
+import { BufferAttribute, Color, DirectionalLight, DoubleSide, FogExp2, Group, HemisphereLight, LOD, Matrix4, Object3D, Quaternion, Vector3 } from "three";
 import { GLTFLoader } from "three/addons/loaders/GLTFLoader.js";
 import { checkEmbedded, embeddedAsset, setupCompression } from "./embedded.js";
 
@@ -67,6 +67,78 @@ export function sceneEnvironment(placed) {
 export function switchDistances(sidecar) {
   const focal = VIEW.lines / 2 / Math.tan((VIEW.fov_deg / 2) * Math.PI / 180);
   return sidecar.levels.slice(0, -1).map((lv) => lv.detail_m * focal / sidecar.switch.detail_px);
+}
+
+// A level that blends holds each vertex's place in the next level. As a morph target it works with every material,
+// both renderers, shadows and skinned meshes. At influence 0 the level draws as it always did.
+function addBlend(mesh) {
+  const g = mesh.geometry;
+  if (!g.hasAttribute("_next_position")) return;
+  g.morphAttributes.position = [g.getAttribute("_next_position")];
+  g.morphAttributes.normal = [g.getAttribute("_next_normal")];
+  g.morphTargetsRelative = false;
+  const uv = g.getAttribute("uv"), next = g.getAttribute("_next_texcoord_0");
+  if (uv && next) {
+    const slide = new Float32Array(2 * uv.count);
+    for (let i = 0; i < uv.count; i++) {
+      slide[2 * i] = next.getX(i) - uv.getX(i);
+      slide[2 * i + 1] = next.getY(i) - uv.getY(i);
+    }
+    if (slide.some(v => v !== 0)) g.setAttribute("greenwareUvSlide", new BufferAttribute(slide, 2));
+  }
+  for (const name of ["_next_position", "_next_normal", "_next_texcoord_0"]) g.deleteAttribute(name);
+  mesh.updateMorphTargets();
+}
+
+// A morph target moves positions and normals only. Move the texture with them, or it would smear as corners slide.
+// A mesh without the attribute reads zero, so a material shared with other meshes draws those as before.
+const slidTextures = new WeakSet();
+function slideTexture(material) {
+  if (!material || slidTextures.has(material) || material.isNodeMaterial
+      || !Object.values(material).some(v => v?.isTexture)) return;
+  slidTextures.add(material);
+  const patch = material.onBeforeCompile, key = material.customProgramCacheKey();
+  material.onBeforeCompile = function (shader, renderer) {
+    patch.call(this, shader, renderer);
+    shader.vertexShader = shader.vertexShader
+      .replace("void main() {", "attribute vec2 greenwareUvSlide;\nvoid main() {")
+      .replace("#include <uv_vertex>", `#ifdef USE_MORPHTARGETS
+        vec2 greenwareUv = uv + greenwareUvSlide * morphTargetInfluences[ 0 ];
+        #define uv greenwareUv
+      #endif
+      #include <uv_vertex>
+      #undef uv`);
+  };
+  material.customProgramCacheKey = () => key + "greenware-uv-slide";
+  material.needsUpdate = true;
+}
+
+// Slide each level into the next one as the camera moves away, so the change between them does not show. Call it
+// before every render. `over` is the last share of each level's range to blend in. Returns the current level and how
+// far it has blended, from 0 to 1. An asset built without levels(..., blend=True) is left alone.
+export function blendLevels(root, camera, { over = .35 } = {}) {
+  if (!(over > 0 && over <= 1)) throw new RangeError("Give blendLevels an over above 0 and at most 1.");
+  const blends = root.userData.greenware?.blend?.levels ?? [];
+  if (!root.isLOD || !blends.length) return { level: 0, blended: 0 };
+  // As THREE.LOD measures it.
+  const away = new Vector3().setFromMatrixPosition(camera.matrixWorld)
+    .distanceTo(new Vector3().setFromMatrixPosition(root.matrixWorld)) / camera.zoom;
+  let now = { level: 0, blended: 0 };
+  root.levels.forEach(({ object, distance }, i) => {
+    const end = root.levels[i + 1]?.distance;
+    let blended = 0;
+    if (end !== undefined && blends.includes(object.userData.greenwareLevel)) {
+      const band = over * (end - distance);
+      blended = Math.min(1, Math.max(0, band > 0 ? 1 - (end - away) / band : 0));
+      object.traverse(o => {
+        if (o.morphTargetInfluences?.length !== 1) return;
+        o.morphTargetInfluences[0] = blended;
+        if (o.geometry.hasAttribute("greenwareUvSlide")) [o.material].flat().forEach(slideTexture);
+      });
+    }
+    if (away >= distance) now = { level: i, blended };
+  });
+  return now;
 }
 
 export async function loadSidecar(bundleUrl, sidecarName, pin) {
@@ -452,6 +524,7 @@ async function makeAsset(sidecar, load, roles, previous) {
         g.setAttribute("uv4", g.getAttribute("texcoord_4"));
         g.deleteAttribute("texcoord_4");
       }
+      addBlend(o);
       if (sliding && [...used].some(key => !g.hasAttribute("uv" + key.split(":")[0]))) {
         throw new Error("BAD_BUNDLE: a level is missing a named value set. Rebuild from the original program.");
       }

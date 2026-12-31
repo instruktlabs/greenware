@@ -90,8 +90,10 @@ def emit(clip, joints, binary):
     return {"name": clip.name, "samplers": samplers, "channels": channels}
 
 
-def read_clips(doc, binary, joints):
-    """Read only the supported Greenware format. A bad track must never silently become a rest key."""
+def read_clips(doc, binary, joints, animations=None):
+    """Read only the supported Greenware format. A bad track must never silently become a rest key.
+
+    `animations` are the document's own entries to read: all but the first, the diagnostic sweep, unless given."""
     from greenware.bundle.read import accessor
 
     joint_by_node = {node: i for i, node in enumerate(joints)}
@@ -123,7 +125,7 @@ def read_clips(doc, binary, joints):
     out = []
     existing = set()
     try:
-        for anim in doc.get("animations", [])[1:]:
+        for anim in doc.get("animations", [])[1:] if animations is None else animations:
             name = anim["name"]
             check_name(name, existing)
             existing.add(name.casefold())

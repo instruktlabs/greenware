@@ -15,6 +15,7 @@ from greenware.geom.curves import (
     rounded_path,
 )
 from greenware.geom.fairing import remesh, smooth_mesh
+from greenware.geom.guides import resample_guide, ribbon_guide
 from greenware.geom.mirror import mirror_bones
 from greenware.geom.ops import (
     box_project_uv,
@@ -54,6 +55,8 @@ __all__ = [
     "profile_rect",
     "profile_rounded_rect",
     "remesh",
+    "resample_guide",
+    "ribbon_guide",
     "rounded_path",
     "smooth_mesh",
     "srgb_hex",

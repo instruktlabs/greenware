@@ -836,7 +836,7 @@ def _api_entries() -> list[dict[str, Any]]:
             "Declare far levels (2 to 6) with grouped rules for keeping, thinning, folding, dropping and using stand-ins.",
             tags=("far-levels", "performance", "thin", "drop", "stand-in", "fold", "calibration"),
             aliases=("drop", "thin", "far-levels", "stand-in", "show_from", "replaces", "block", "fold", "calibrate",
-                     "card", "crossed cards", "simplify", "decimate", "shared_images"),
+                     "card", "crossed cards", "simplify", "decimate", "shared_images", "blend", "geomorph"),
             contract={
                 "fraction": "With simplify(.5) on a group, each level aims for half the previous triangles. "
                             "Seams and boundaries can stop it early. Set a triangle target for a hard budget.",
@@ -859,6 +859,11 @@ def _api_entries() -> list[dict[str, Any]]:
                              "switch distance uses surface difference instead of full width.",
                 "shared_images": "shared_images=True embeds textures in level 0 only; far levels keep material names "
                                  "for importers to reuse level 0's maps.",
+                "blend": "blend=True stores what each vertex becomes at the next level (_NEXT_POSITION, _NEXT_NORMAL, "
+                         "_NEXT_TEXCOORD_0) on every level before the last or before a crossed card, so an engine can "
+                         "slide one level into the next before the swap. three.js: blendLevels(). sidecar.blend.gap_m "
+                         "says how far each finished blend is from the next level. simplify() then reduces each level "
+                         "from the one before.",
                 "block": "block(2) replaces a dense, static group by one box from level 2 onward if the closed "
                          "parts together occupy at least 85% of the box. The box follows the first part's axes. "
                          "For sparse or moving parts, author a stand-in with show_from(2).",
@@ -1456,6 +1461,25 @@ def _geom_entries() -> list[dict[str, Any]]:
             example="path = geom.rounded_path([(0, 0, 0), (0, 0, 0.3), (0.2, 0, 0.3)], 0.08)",
         ),
         _entry(
+            "geom:guides",
+            "geom",
+            "greenware.geom guides",
+            "Strips along your own path, for hair cards, long leaves and trim: ribbon_guide and resample_guide.",
+            tags=("geom", "numpy", "guide", "strip", "hair", "foliage"),
+            aliases=("ribbon_guide", "resample_guide", "hair card", "hair strand", "leaf along a path"),
+            contract={
+                "facing": "normal is the way the strip faces at the first point. It follows the bends from there and "
+                          "twist, in radians at each point, turns it.",
+                "width": "half_width runs from the path to each edge. A strip wider than its bend is refused.",
+                "uvs": "U runs across the strip and V from root to tip by distance.",
+                "blender": "In a checkout, tools/blender_guides.py turns named paths into curves to edit and samples "
+                           "them again. See docs/guides.md.",
+                "characters": "example:saltline models hair on two whole characters: saltline/barista.gw.py and "
+                              "saltline/afterglow.gw.py.",
+            },
+            example="p, faces, uv = geom.ribbon_guide(path, (0, -1, 0), half_width=.01)",
+        ),
+        _entry(
             "geom:profiles",
             "geom",
             "greenware.geom profiles",
@@ -1699,6 +1723,75 @@ def _technique_entries() -> list[dict[str, Any]]:
             },
             limitations=("You mark the points: nothing finds them. A wrong focal length can still fit closely.",),
             example="camera = fit_pinhole(corners, marks, focal=2239, principal=(800, 600)); print(camera.center)",
+        ),
+        _entry(
+            "technique:crowds",
+            "technique",
+            "Crowds and other many-copy scenes",
+            "Spread looks over many instances so neighbours differ, and choose each one's level without flicker.",
+            tags=("technique", "crowd", "instance", "population", "variation", "level"),
+            aliases=("instancing", "instanced", "audience", "background characters", "hysteresis", "select_lods"),
+            contract={
+                "looks": "from greenware.crowd import assign, select_lods. assign(places, faces=ids, outfits=ids, "
+                         "repeat_m=1.5, seed=3) gives each place a face, an outfit and a loop phase, with equal faces "
+                         "at least repeat_m metres apart. The ids can name anything, such as species and paint.",
+                "levels": "select_lods(heights_px, [100, 40], previous=levels) gives each copy's level for this frame.",
+                "draw": "The game draws the copies, for example with InstancedMesh in three.js. Offset each copy's "
+                        "clip by its phase.",
+                "bake": "In a checkout, tools/bake_instances.py bakes a clip into textures with a separately installed "
+                        "three-vat. See docs/instancing.md.",
+            },
+            example="cast = assign(seats, faces=['a', 'b', 'c'], outfits=['red', 'blue'], repeat_m=1.5)\n"
+                    "for seat in cast['instances']:\n"
+                    "    print(seat['xyz'], seat['face'], seat['outfit'], seat['phase'])",
+        ),
+        _entry(
+            "technique:portable-motion",
+            "technique",
+            "A captured or solved motion on an exported rig",
+            "Add a clip, contacts and events to a skinned GLB on one fixed clock, then choose and join takes.",
+            tags=("technique", "animation", "skeleton", "contact", "event", "take", "glb"),
+            aliases=("motion capture", "mocap", "motion matching", "bind_rig", "read_performance"),
+            contract={
+                "when": "Use asset.clip inside a program. Use greenware.motion.interchange for a GLB that is already "
+                        "exported. Retarget the motion to its skeleton first.",
+                "bind": "rig = bind_rig(glb_bytes, asset='robot', revision='3', rest_pose='T'). rig.joints lists each "
+                        "joint's rest rotation and translation relative to its parent. The rig fits these exact bytes.",
+                "tracks": "performance(rig, name, hz=60, rotations=..., translations=..., center=...) maps joint names to "
+                          "one value per tick: whole local transforms in the GLB's frame (metres, +Y up, +Z forward, "
+                          "xyzw), not turns from rest. The root needs both. Add contacts=, phase=, events=, controls=.",
+                "write": "animated_glb(glb_bytes, take) returns a new GLB with the clip and its record in extras. "
+                         "read_performance(glb_bytes, name) checks and returns it, and take.at(tick) gives one moment.",
+                "choose": "greenware.motion.transitions.match(library, query, allowed=..., groups=..., count=3) finds the "
+                          "rows whose features fit best. join(old, new, frames=12, rotations=True) enters the new take "
+                          "from the old pose and speed and keeps its length.",
+                "verify": "Play the written clip in the target engine. Check planted feet again after a join.",
+            },
+            example="take = performance(rig, 'wave', rotations=turns, translations=places, center=places['hips'])\n"
+                    "open('robot_wave.glb', 'wb').write(animated_glb(source, take))",
+        ),
+        _entry(
+            "technique:shape-keys",
+            "technique",
+            "Shape keys on an exported mesh",
+            "Add named morph targets to a GLB, such as an eyelid, a cloth ripple or a dent, and a clip that drives them.",
+            tags=("technique", "animation", "morph", "blend shape", "deformation", "glb"),
+            aliases=("morph targets", "blend shapes", "shape key", "morphed_glb", "unit_morphs"),
+            contract={
+                "when": "Use joints for stiff parts. Finish the mesh first: its vertices must keep their order.",
+                "write": "greenware.motion.morphs.morphed_glb(glb_bytes, node=..., targets=...) returns a new GLB. targets "
+                         "maps each name to one entry per primitive: None or {'POSITION': (n, 3)} with an optional NORMAL "
+                         "and TANGENT. Each is the change from the base, one row per GLB vertex, copies on seams included.",
+                "frame": "The GLB's axes (+Y up, +Z front) in the mesh node's own frame, before joints move it.",
+                "clip": "Give clip=, times= and tracks= together: a weight for every target at every time. A clip the "
+                        "GLB already has gains the weights when its times are the same.",
+                "range": "unit_morphs(targets, tracks) gives the same motion with weights from 0 to 1, for tools such as "
+                         "Blender whose sliders stop there.",
+                "verify": "Look at each target alone at its largest weight, then all together, in the target engine.",
+            },
+            limitations=("A level built with levels(blend=True) is refused.", "Add them to each far level the game loads."),
+            example="open('flag_wave.glb', 'wb').write(morphed_glb(source, node='flag', targets={'ripple': [{'POSITION': "
+                    "change}, None]}, clip='Wave', times=[0, .5, 1], tracks={'ripple': [0, 1, 0]}))",
         ),
         _entry(
             "technique:exact-edges",
@@ -1946,6 +2039,7 @@ SCENE_METHODS = ("asset", "place", "shared", "targets", "environment")
 # The greenware.geom functions each helper entry describes. Every public helper is in exactly one entry.
 GEOM_HELPERS = {
     "geom:curves": ("arc", "bezier", "catmull_rom", "rounded_path", "parallel_frames"),
+    "geom:guides": ("resample_guide", "ribbon_guide"),
     "geom:profiles": ("profile_rect", "profile_rounded_rect", "profile_circle"),
     "geom:mesh-ops": ("compute_normals", "box_project_uv", "mirror_mesh", "merge_meshes", "srgb_hex", "fill", "surface"),
     "geom:transforms": ("transform_mesh",),

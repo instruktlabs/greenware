@@ -21,6 +21,8 @@ Review neutral standing, walk, a directional turn, run, low crouch, jump and lan
 - Garment seams, sleeves, lower hems, waistbands, and areas close to moving limbs. Measure cloth edge stretch and compare the skinned and simulated versions of the same pose sequence.
 - Smooth playback, supported skeleton names and bind alignment. Check the transition into and out of a clip, and loop closure when the clip will repeat. Observe both compute-enabled and skinned fallback playback.
 
+To keep an approved clip in the GLB with its contacts and events, use `greenware.motion.interchange`. Call `discover(ids=["technique:portable-motion"])` for the calls and their frame.
+
 Record the source and settings for each approved clip. Retain the source motion and the exact GLB used for retargeting so comparisons can be reproduced. Confirm motion assets' redistribution terms before embedding them in a distributed example or game.
 
 ## Pose the clips by hand when the set is small
