@@ -58,9 +58,11 @@ def test_plus_y_tilt_matches_a_turned_normal_on_both_sides_and_mirrored_charts(g
         up = _pixel(gpu, _chip(n=(0, 1, 1)), back=back)
         down = _pixel(gpu, _chip(n=(0, -1, 1)), back=back)
         assert np.abs(up - down).mean() > 25
-        for tangent in (None, (1, 0, 0, 1)):
-            np.testing.assert_allclose(_pixel(gpu, _chip(rgb=green, tangent=tangent), back=back), up, atol=1)
-        for mirror, tangent in ((1, None), (None, (1, 0, 0, -1))):
+        # The chip has V = 0 at its foot, so the top of the picture is down there. mirror=1 stands it upright.
+        for mirror, tangent in ((1, None), (None, (1, 0, 0, 1))):
+            pixel = _pixel(gpu, _chip(rgb=green, mirror=mirror, tangent=tangent), back=back)
+            np.testing.assert_allclose(pixel, up, atol=1)
+        for mirror, tangent in ((None, None), (None, (1, 0, 0, -1))):
             pixel = _pixel(gpu, _chip(rgb=green, mirror=mirror, tangent=tangent), back=back)
             np.testing.assert_allclose(pixel, down, atol=1)
     right = _pixel(gpu, _chip(n=(1, 0, 1)))
@@ -69,7 +71,7 @@ def test_plus_y_tilt_matches_a_turned_normal_on_both_sides_and_mirrored_charts(g
     np.testing.assert_allclose(_pixel(gpu, _chip(rgb=red)), right, atol=1)
     np.testing.assert_allclose(_pixel(gpu, _chip(rgb=red, mirror=0)), left, atol=1)
     np.testing.assert_allclose(_pixel(gpu, _chip(rgb=red, scale=.5)), _pixel(gpu, _chip(n=(.5, 0, 1))), atol=1)
-    strong = _pixel(gpu, _chip(rgb=green, scale=np.finfo("f4").max))
+    strong = _pixel(gpu, _chip(rgb=green, mirror=1, scale=np.finfo("f4").max))
     np.testing.assert_allclose(strong, _pixel(gpu, _chip(n=(0, 1, 0))), atol=1)
 
 

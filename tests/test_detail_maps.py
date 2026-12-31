@@ -91,7 +91,7 @@ def test_mirrored_packed_skinned_tile_round_trips(workspace):
         assert p.tangents.shape == (6, 4)
         np.testing.assert_allclose(np.linalg.norm(p.tangents[:, :3], axis=1), 1., atol=1e-6)
         np.testing.assert_allclose((p.tangents[:, :3] * p.normals).sum(1), 0., atol=1e-6)
-        np.testing.assert_array_equal(p.tangents[p.indices, 3], [[1,1,1],[-1,-1,-1]])
+        np.testing.assert_array_equal(p.tangents[p.indices, 3], [[-1,-1,-1],[1,1,1]])
         assert np.all(p.joints[:, 0] == (p.positions[:, 0] > .05))
         assert p.colors.shape == (6, 4) and all(len(v) == 6 for v in p.uv_sets.values())
         assert b.sidecar["materials"]["tile"]["normal_map_sha256"] == sha256(p.normal_image).hexdigest()

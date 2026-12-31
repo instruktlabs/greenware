@@ -96,7 +96,7 @@ def ue_editor(monkeypatch):
 
 
 @pytest.mark.parametrize("normal,setting,value", [
-    (True, "flip_green_channel", True),
+    (True, "flip_green_channel", False),
     (True, "compression_settings", "TC_BC7"),
     (False, "compression_settings", "TC_BC7"),
     (False, "srgb", True),
@@ -110,7 +110,7 @@ def test_existing_detail_texture_cannot_be_reset(ue_editor, panel, normal, setti
     tex = library.load_asset.return_value
     modes = importer.unreal.TextureCompressionSettings
     attrs = {"compression_settings": modes.TC_NORMALMAP if normal else modes.TC_MASKS,
-             "srgb": False, "flip_green_channel": False}
+             "srgb": False, "flip_green_channel": normal}
     tex.get_editor_property.side_effect = attrs.__getitem__
     assert importer._embedded_texture(glb, info, srgb=False, normal=normal) is tex
     attrs[setting] = value
@@ -161,6 +161,34 @@ def test_failed_new_role_remains_retryable(ue_editor, monkeypatch, variant, fail
         assert assets[original.path] is original and "/Variants/" in made.path
 
 
+@pytest.mark.parametrize("mapped", [True, False])
+def test_an_older_instance_with_a_normal_map_gets_a_variant(ue_editor, monkeypatch, panel, mapped):
+    """Greenware 0.1.7 lit normal maps upside down in Unreal. Its instance stays with its placement, and a new
+    import does not bind it."""
+    importer, library = ue_editor
+    helpers = runpy.run_path(str(IMPORTERS / "shared/greenware_roles.py"))
+    glb = runpy.run_path(str(IMPORTERS / "shared/greenware_glb.py"))["read_glb"]((panel / "panel.glb").read_bytes())
+    material = dict(glb.json["materials"][0])
+    if not mapped:
+        del material["normalTexture"]
+    role = helpers["gltf_role"](material, "weave")
+    name = "MI_" + helpers["role_material_name"](role, False)
+    old = SimpleNamespace(get_name=lambda: name, tags={importer.LOOK_TAG: helpers["look_key"](glb, material),
+                                                       importer.ROLE_TAG: role})
+    made = SimpleNamespace(get_name=lambda: name, tags={})
+    library.does_asset_exist.side_effect = lambda path: "/Variants/" not in path
+    library.load_asset.return_value = old
+    library.get_metadata_tag.side_effect = lambda mi, key: mi.tags.get(key, "")
+    library.set_metadata_tag.side_effect = lambda mi, key, value: mi.tags.update({key: value})
+    create = importer.unreal.AssetToolsHelpers.get_asset_tools.return_value.create_asset
+    create.return_value = made
+    monkeypatch.setattr(importer, "_apply_role_look", MagicMock())
+    monkeypatch.setattr(importer, "_role_conflict", lambda *_: None)
+    monkeypatch.setattr(importer, "made_by_greenware", lambda _: True)
+    assert importer.role_material("weave", material, glb) is (made if mapped else old)
+    assert create.called == mapped
+
+
 _BLENDER = """
 from pathlib import Path
 import sys
@@ -171,6 +199,7 @@ from mathutils import Vector
 package, folder, phase = sys.argv[sys.argv.index("--") + 1:]
 sys.path.insert(0, package)
 from greenware_blender.greenware_glb import read_glb
+from greenware_blender.greenware_roles import look_key
 from greenware_blender.importer import _material
 from greenware_blender.transaction import DataSnapshot, import_bundle
 from receipt import _material_settings
@@ -273,6 +302,15 @@ else:
     old["greenware_role"] = "legacy"
     assert _material("legacy", mat, glb=glb) != old
     assert not old.get("greenware_look")
+    # Made by 0.1.7 for this same look, with its green turned over: kept for its placement, never used again.
+    earlier = bpy.data.materials.new("earlier")
+    earlier["greenware_role"], earlier["greenware_two_sided"] = "earlier", False
+    earlier["greenware_look"] = look_key(glb, mat)
+    fresh = _material("earlier", mat, glb=glb)
+    assert fresh != earlier and fresh == _material("earlier", mat, glb=glb)
+    plain = {k: v for k, v in mat.items() if k != "normalTexture"}
+    earlier["greenware_look"] = look_key(glb, plain)
+    assert _material("earlier", plain, glb=glb) == earlier
     tree = base.node_tree
     mix = next(n for n in tree.nodes if n.type == "MIX")
     mix.inputs["Factor"].default_value = .19

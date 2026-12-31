@@ -131,7 +131,8 @@ fn mapped_normal(s: Surface, n: vec3f) -> vec3f {
         // Without TANGENT, solve the UV gradients for the two directions.
         // Their lengths cancel in the normalisation. Keep the determinant's sign.
         t = (dx * dv.y - dy * du.y) * sign(det);
-        let b = (dy * du.x - dx * dv.x) * sign(det);
+        // The bitangent points up the picture, against V.
+        let b = (dx * dv.x - dy * du.x) * sign(det);
         handedness = sign(dot(cross(n, t), b));
     }
     let original = dot(t, t);

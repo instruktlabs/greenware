@@ -139,15 +139,15 @@ def _surface_detail(tree, bsdf, glb, material):
     if "normalTexture" in material:
         info = material["normalTexture"]
         # The imported UV layer negates V. Blender recomputes its bitangent
-        # from that layer, so invert the green deviation when decoding.
+        # from that layer, so it points up the picture as glTF's does.
         # glTF scales tangent XY before normalization. Blender Strength
         # interpolates towards the patch normal for values below one.
         decode = tree.nodes.new("ShaderNodeVectorMath")
         decode.operation = "MULTIPLY_ADD"
         decode.label = "Tangent from UV0"
         decode.location = (-960, -390)
-        decode.inputs[1].default_value = (1., -1., 1.)
-        decode.inputs[2].default_value = (-.5, .5, -.5)
+        decode.inputs[1].default_value = (1., 1., 1.)
+        decode.inputs[2].default_value = (-.5, -.5, -.5)
         tree.links.new(sample(info, -390), decode.inputs[0])
         amount = tree.nodes.new("ShaderNodeValue")
         amount.location = (-1170, -690)
@@ -202,6 +202,9 @@ def _material(role: str, gl: dict, painted: bool = False, glb=None, *, scene=Fal
     name = role_material_name(role, two_sided)
     mat = bpy.data.materials.get(name)
     look = look_key(glb, gl)
+    if "normalTexture" in gl:
+        # A material made by Greenware 0.1.7 or earlier turns the map's green over.
+        look = hashlib.sha256(f"green up {look}".encode()).hexdigest()
     detailed = "normalTexture" in gl or "occlusionTexture" in gl
     variant = False
     if mat is not None and _made_for(mat) == (role, two_sided):

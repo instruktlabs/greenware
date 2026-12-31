@@ -855,7 +855,7 @@ class Asset:
         - `double_sided`: draw both faces when True.
         - `alpha_mode`: 'OPAQUE', 'MASK' or 'BLEND'; `alpha_cutoff` (0..1) applies to 'MASK'.
         - Maps take PNG bytes, a PIL Image or a NumPy image. Supply sRGB colour in base_map and linear data elsewhere.
-        - normal_map uses tangent-space RGB, +Y up. normal_scale controls X and Y before normalization.
+        - normal_map uses tangent-space RGB, +Y up: green above 128 faces the picture's first row. normal_scale controls X and Y before normalization.
         - occlusion_map reads red. To pack linear occlusion, roughness and metal, reuse the image as mr_map.
           occlusion_strength blends from no effect at 0 to full at 1. Both controls default to 1.
         """

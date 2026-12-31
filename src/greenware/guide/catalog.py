@@ -610,7 +610,11 @@ def _api_entries() -> list[dict[str, Any]]:
                            "poster on a box or cylinder pass np.asarray(image)[::-1], or it hangs upside down. A mesh "
                            "with its own uv0 can put V=0 at the top instead.",
                 "mr_map": "glTF packing: G = roughness, B = metallic; factors default to 1.0 when map is given without explicit scalar",
-                "normal_map": "linear RGB or RGBA tangent-space normals, positive Y up. A grayscale height map needs conversion",
+                "normal_map": "linear RGB or RGBA tangent-space normals, positive Y up (OpenGL): green above 128 where the "
+                              "surface faces the picture's first row. A map with green down needs 255 - green. A map "
+                              "turned with [::-1] to stand upright on a box or cylinder does too. A grayscale height "
+                              "map needs conversion. Through 0.1.7 green was read the other way up in three.js and in "
+                              "Greenware's pictures: rebuild, and drop any inversion added to make up for it",
                 "normal_scale": "nonnegative scale for the normal's X and Y components, 1 by default",
                 "occlusion_map": "red channel of a linear map. Reuse mr_map to pack occlusion, roughness and metallic",
                 "occlusion_strength": "0 leaves ambient light unchanged and 1 uses the full map (default)",

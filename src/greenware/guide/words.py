@@ -339,7 +339,8 @@ GAPS: tuple[dict, ...] = (
     {"id": "normal-map",
      "words": ("normal map", "bump map", "normal texture"),
      "answer": "Greenware takes a linear tangent-space RGB normal map, positive Y up, as normal_map in "
-               "asset.material(), with normal_scale for its strength. Convert a grayscale height map to "
+               "asset.material(), with normal_scale for its strength. Green above 128 faces the picture's first row, so "
+               "invert green in a DirectX map. Convert a grayscale height map to "
                "normals first and use occlusion_map for ambient occlusion in red."},
     {"id": "mesh-files",
      "words": ("fbx", "obj", "stl"),

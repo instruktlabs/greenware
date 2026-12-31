@@ -168,7 +168,11 @@ For detailed roles, look for `NormalMap` and `NormalScale`, or
 These roles use separate parents so an older project keeps its existing
 shader graphs. The normal uses linear normal-map compression. The graph
 scales its tangent X and Y before normalization. Static meshes rebuild
-their tangent basis in Unreal. Ambient occlusion blends white with the
+their tangent basis in Unreal, which reads green as down the picture. The
+texture therefore has **Flip Green Channel** on, and its name ends in
+`_normal_up`. Greenware 0.1.7 and earlier left it off, which lit a map
+upside down. Import such an asset again to get the corrected texture and
+material. Assets already placed keep the old ones. Ambient occlusion blends white with the
 linear red channel and feeds **Ambient Occlusion**. Green and blue of a
 shared image can still supply roughness and metal. The receipt reads
 the instance, bound pictures and parent connections. The lighting setup
