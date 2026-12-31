@@ -1609,6 +1609,41 @@ def _geom_entries() -> list[dict[str, Any]]:
     ]
 
 
+def _signatures(module, *names: str) -> str:
+    """The named functions of a module as they are called, for helpers that are not on the grammar card."""
+    short = module.__name__.rpartition(".")[2]
+    return "; ".join(_shown_signature(getattr(module, name), f"{short}.{name}") for name in names)
+
+
+def _surface_tools_entry() -> dict[str, Any]:
+    from greenware.measure import diffusion, exposure, fairing, patch, picking, sculpt, slivers
+
+    return _entry(
+        "technique:surface-tools",
+        "technique",
+        "Pick, reshape and repair a mesh surface",
+        "Find the triangle behind a pixel, pull a surface, carry relief between meshes, mend folds and slivers.",
+        tags=("technique", "surface", "repair", "relief", "sliver", "pick"),
+        aliases=("surface tools", "pick_surface", "nearest_samples", "edit_surface", "extract_patch", "disk_chart",
+                 "sample_chart", "normal_agreement", "soften_folds", "condition_slivers", "fairing_mask",
+                 "diffuse_field", "exposure"),
+        contract={
+            "status": "Experimental: names and results may change between releases.",
+            "import": "from greenware.measure import picking (or patch, sculpt, ...). Arrays in and out, as "
+                      "greenware.read(bundle) gives them.",
+            "pick": _signatures(picking, "pick_surface"),
+            "pull": _signatures(sculpt, "nearest_samples", "edit_surface"),
+            "carry relief": _signatures(patch, "extract_patch", "disk_chart", "sample_chart"),
+            "mend": "; ".join((_signatures(patch, "normal_agreement", "soften_folds"),
+                               _signatures(slivers, "condition_slivers"), _signatures(fairing, "fairing_mask"))),
+            "values": "; ".join((_signatures(diffusion, "diffuse_field"), _signatures(exposure, "exposure"))),
+            "seams": "Weld repeated vertices first, or a pull opens the seam.",
+        },
+        limitations=("Some need the skin or runner extra. The refusal gives the command.",),
+        example="hit = picking.pick_surface(seen, faces, [[320.5, 240.5]])  # seen: x, y in pixels, then depth",
+    )
+
+
 def _technique_entries() -> list[dict[str, Any]]:
     from greenware.guide.texture_examples import examples
 
@@ -1858,6 +1893,7 @@ def _technique_entries() -> list[dict[str, Any]]:
             },
             example="a.levels(count=4, trunk='keep', leaves='thin'); a.behaviour('wind', reference_height=5.0)",
         ),
+        _surface_tools_entry(),
     ]
 
 
