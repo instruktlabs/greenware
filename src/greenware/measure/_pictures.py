@@ -5,6 +5,7 @@ modules a program loads, and `cv2` is imported only inside `opencv()`.
 """
 from __future__ import annotations
 
+from numbers import Real
 import os
 from pathlib import Path
 
@@ -83,3 +84,35 @@ def on_backdrop(image, colour) -> np.ndarray:
 
     canvas = Image.new("RGBA", image.size, (*colour, 255))
     return np.asarray(Image.alpha_composite(canvas, image.convert("RGBA")).convert("RGB"))
+
+
+# What the experimental fits share.
+
+def positive(value) -> bool:
+    return isinstance(value, Real) and not isinstance(value, bool) and 0 < value < float("inf")
+
+
+def real(data, name: str, columns: int | None = None) -> np.ndarray:
+    """The data as floats; with `columns`, as rows of that many."""
+    try:
+        array = np.asarray(data)
+    except ValueError:  # rows of different lengths
+        array = np.empty(0, object)
+    if array.dtype.kind not in "iuf" or not np.isfinite(array).all():
+        raise Fault(f"{name} holds something other than finite numbers", f"give {name} as plain numbers")
+    if columns and (array.ndim != 2 or array.shape[1] != columns or not len(array)):
+        raise Fault(f"{name} has the shape {array.shape}", f"give {name} as rows of {columns} numbers, one row a point")
+    return array.astype(float)
+
+
+def weights_for(confidence, one: np.ndarray, other: np.ndarray, least: int) -> np.ndarray:
+    """How much each pair of points counts, once there are enough pairs."""
+    if len(one) != len(other):
+        raise Fault(f"{len(one)} points are paired with {len(other)}", "give both lists the same points in the same order")
+    weights = np.ones(len(one)) if confidence is None else real(confidence, "confidence")
+    if weights.shape != (len(one),) or weights.min() < 0:
+        raise Fault("confidence does not give each point one weight of 0 or more", f"give {len(one)} numbers, one a point")
+    if np.count_nonzero(weights) < least:
+        raise Fault(f"{np.count_nonzero(weights)} points count, and the fit needs at least {least}",
+                    "mark more points, or give more of them a confidence above 0")
+    return weights

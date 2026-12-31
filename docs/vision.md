@@ -15,7 +15,7 @@ greenware compare_views --out reviews/crate --before out/crate/pictures/before.1
 
 Open `reviews/crate/overview.png`. Over MCP the overview comes back as an image. The answer names, for each view, how many pixels changed, how strongly, and up to five boxes where the change is largest. The output folder must be new, and a refused comparison leaves nothing in it.
 
-Both pictures must have the same size and come from the same camera, with the same lights, exposure and moment in time. Nothing is resized or aligned. Use PNG or another lossless format: JPEG adds differences of its own.
+Both pictures must have the same size and come from the same camera, with the same lights, exposure and moment in time. Nothing is resized or aligned. To draw from a photo's camera, see [Match a camera](landmarks.md), which is experimental. Use PNG or another lossless format: JPEG adds differences of its own.
 
 ## Compare several views
 
