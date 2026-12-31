@@ -140,7 +140,8 @@ Inspect the profile before sculpting a seam to match a dark stripe.
 ### Surface relief and cavities
 
 For shape that changes the outline, build the geometry first. For local shading, give the material
-a tangent-space RGB normal map. Store linear data with positive Y up. In a flat area use
+a tangent-space RGB normal map. Store linear data with positive Y up: green above 128 leans towards the picture's first row. Greenware 0.1.7 and
+earlier [read it the other way round](upgrading.md#normal-maps-now-follow-gltf). In a flat area use
 `(128, 128, 255)`. The renderer uses the UV directions, so inspect the seams with light across them.
 Use `normal_scale` to adjust the X and Y components before normalizing. Zero flattens the relief.
 

@@ -42,3 +42,21 @@ Third-party components keep their own terms. Check the files that accompany the 
 - The separate Blender add-on uses Blender's Python API. Consult the [Blender license FAQ](https://www.blender.org/support/faq/) before distributing that add-on. The downloadable models can be used independently of the add-on.
 
 Review the notices in the actual package and engine exports before distribution.
+
+## Packages installed with Greenware
+
+Greenware's own packages do not contain the libraries below. Pip or uv installs them as separate packages, each with its own terms and license texts. The GLB files you export are data and contain none of them.
+
+These packages include parts under the Mozilla Public License or the GNU LGPL, GPL or AGPL:
+
+| Package | Installed | Terms |
+| --- | --- | --- |
+| `opencv-python-headless` | Always | Apache 2.0. It includes FFmpeg under LGPL 2.1. The macOS and Linux packages include more libraries. See `cv2/LICENSE-3RD-PARTY.txt`. |
+| `shapely` | Always | BSD 3-Clause. It includes GEOS under LGPL 2.1. See `LICENSE_GEOS`. |
+| `certifi` | Always | MPL 2.0 |
+| `cadquery-ocp-novtk` | With the `solids` extra | Apache 2.0. It includes Open CASCADE Technology under LGPL 2.1 with the Open CASCADE exception, and other libraries listed in its `THIRD-PARTY-NOTICES.txt`. |
+| `libigl` | With the `skin` extra | MPL 2.0. The package also contains modules with stricter terms: `igl.copyleft`, which includes CGAL under the GPL and TetGen under the AGPL 3.0, and `igl.triangle`, which limits commercial use. Greenware does not import them. |
+
+Greenware's exact solids make use of Open CASCADE Technology.
+
+If you only use Greenware on your own machine, you do not pass these files on. If you share them, for example in a container image or a packaged app, keep their license files and follow their terms. The LGPL has rules about offering the library's source and letting people replace the library. Each package differs by system and version, so read the texts in the copy you share. The source for `cadquery-ocp-novtk` is listed in its `CORRESPONDING-SOURCE.txt`.
