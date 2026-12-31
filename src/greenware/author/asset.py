@@ -499,7 +499,8 @@ class Asset:
         Use last=card() for a pair of crossed views of the entire tree in the last level.
         Use simplify(.5) to halve a hard surface's triangles at each step where its seams allow.
         Set shared_images=True to embed textures in level 0 only so far levels reuse level 0's maps by material name.
-        Set blend=True to write _NEXT_POSITION and _NEXT_NORMAL on every level before the last for smooth vertex morphing.
+        Set blend=True to store what each vertex becomes at the next level, so an engine can slide one level into the
+        next before the swap. three.js does with blendLevels(). simplify() then reduces each level from the one before.
         At most `count` levels, level 0 included. They stop at the first unchanged transition."""
         if self._levels is not None:
             raise ValueError("levels() was already given for this asset")

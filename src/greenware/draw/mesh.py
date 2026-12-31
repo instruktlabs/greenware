@@ -27,6 +27,7 @@ class Mesh:
     colors: np.ndarray | None = None  # (n, 4) float32: optional per-vertex RGBA (COLOR_0)
     next_positions: np.ndarray | None = None  # (n, 3) float64: target position at next far level (blend=True)
     next_normals: np.ndarray | None = None  # (n, 3) float64: target unit normal at next far level (blend=True)
+    next_uv0: np.ndarray | None = None  # (n, 2) float64: target texture coordinate at next far level (blend=True)
 
     @property
     def triangles(self) -> int:
@@ -56,7 +57,7 @@ class Mesh:
                     None if self.joints is None else self.joints.copy(),
                     None if self.weights is None else self.weights.copy(),
                     None if self.colors is None else self.colors.copy(),
-                    np_pos, np_nrm)
+                    np_pos, np_nrm, None if self.next_uv0 is None else self.next_uv0.copy())
 
 
 def rotation(turn) -> np.ndarray:

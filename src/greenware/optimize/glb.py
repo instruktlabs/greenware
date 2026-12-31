@@ -75,6 +75,14 @@ def _use_webp(doc):
         doc.setdefault("extensionsRequired", []).append(WEBP)
 
 
+def _only_this_level(doc):
+    """A web copy is one level with no next one, so what each vertex becomes there is of no use."""
+    for mesh in doc["meshes"]:
+        for prim in mesh["primitives"]:
+            for name in [n for n in prim["attributes"] if n.startswith("_NEXT_")]:
+                del prim["attributes"][name]
+
+
 def _references(doc):
     """All accessor references written by Greenware. Each is an editable field."""
     for mesh in doc["meshes"]:
@@ -200,6 +208,7 @@ def encode(raw, *, profile, compress, omit_test):
         raise bad_bundle("use a full, ordinary Greenware build as the web source")
     meshopt._layout(doc)
     _only_render_extras(doc)
+    _only_this_level(doc)
     coded, summary = _maps(doc, binary, 'balanced' if profile == 'compact' else profile)
     if profile == 'compact':
         summary['shading'] = _shading(doc, binary, coded)

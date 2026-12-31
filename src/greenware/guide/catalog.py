@@ -853,9 +853,11 @@ def _api_entries() -> list[dict[str, Any]]:
                              "switch distance uses surface difference instead of full width.",
                 "shared_images": "shared_images=True embeds textures in level 0 only; far levels keep material names "
                                  "for importers to reuse level 0's maps.",
-                "blend": "blend=True writes custom glTF attributes _NEXT_POSITION and _NEXT_NORMAL (in each node's "
-                         "frame) on every level before the last (stopping before a crossed card), plus sidecar.blend, "
-                         "so engines can smoothly morph vertices into the next level before swapping.",
+                "blend": "blend=True stores what each vertex becomes at the next level (_NEXT_POSITION, _NEXT_NORMAL, "
+                         "_NEXT_TEXCOORD_0) on every level before the last or before a crossed card, so an engine can "
+                         "slide one level into the next before the swap. three.js: blendLevels(). sidecar.blend.gap_m "
+                         "says how far each finished blend is from the next level. simplify() then reduces each level "
+                         "from the one before.",
                 "block": "block(2) replaces a dense, static group by one box from level 2 onward if the closed "
                          "parts together occupy at least 85% of the box. The box follows the first part's axes. "
                          "For sparse or moving parts, author a stand-in with show_from(2).",

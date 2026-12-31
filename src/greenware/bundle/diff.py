@@ -16,8 +16,11 @@ def _named_columns(values: dict) -> dict[str, tuple[int, int]]:
     return {name: (where["set"], "xy".index(where["channel"])) for name, where in values.items()}
 
 
+BLEND_STREAMS = {"next_positions": "_NEXT_POSITION", "next_normals": "_NEXT_NORMAL", "next_uv0": "_NEXT_TEXCOORD_0"}
+
+
 def _fields(p, columns: dict[str, tuple[int, int]], compare_color: bool, compare_tangent: bool = False,
-            compare_next_pos: bool = False, compare_next_nrm: bool = False):
+            blended=()):
     """(value name, whether it is a named value, raw float array as rows, quantum) for one primitive, in a fixed
     order."""
     yield "position", False, np.asarray(p.positions, np.float64), Q_POSITION
@@ -28,10 +31,9 @@ def _fields(p, columns: dict[str, tuple[int, int]], compare_color: bool, compare
     if compare_color:
         rgba = getattr(p, "colors", None)
         yield "color0", False, np.asarray(rgba, np.float64) if rgba is not None else np.ones((len(p.positions), 4)), Q_OTHER
-    if compare_next_pos:
-        yield "next_position", False, np.asarray(p.next_positions, np.float64), Q_POSITION
-    if compare_next_nrm:
-        yield "next_normal", False, np.asarray(p.next_normals, np.float64), Q_OTHER
+    for field in blended:
+        name = {"next_positions": "next_position", "next_normals": "next_normal"}.get(field, field)
+        yield name, False, np.asarray(getattr(p, field), np.float64), Q_POSITION if name == "next_position" else Q_OTHER
     for name, (s, col) in columns.items():
         if s in p.uv_sets:
             yield name, True, np.asarray(p.uv_sets[s], np.float64)[:, col:col + 1], Q_OTHER
@@ -131,19 +133,17 @@ def moved(recorded: list[list], rebuilt: list[list], values: dict) -> list[dict]
             if (getattr(pa, "colors", None) is None) != (getattr(pb, "colors", None) is None):
                 where = "only in the rebuilt asset" if getattr(pa, "colors", None) is None else "only in the bundle"
                 out.append({"level": li, "node": node, "material": m, "value": "COLOR_0 stream", "detail": where})
-            npa, npb = getattr(pa, "next_positions", None), getattr(pb, "next_positions", None)
-            compare_next_pos = npa is not None and npb is not None
-            if (npa is None) != (npb is None):
-                where = "only in the rebuilt asset" if npa is None else "only in the bundle"
-                out.append({"level": li, "node": node, "material": m, "value": "_NEXT_POSITION stream", "detail": where})
-            nna, nnb = getattr(pa, "next_normals", None), getattr(pb, "next_normals", None)
-            compare_next_nrm = nna is not None and nnb is not None
-            if (nna is None) != (nnb is None):
-                where = "only in the rebuilt asset" if nna is None else "only in the bundle"
-                out.append({"level": li, "node": node, "material": m, "value": "_NEXT_NORMAL stream", "detail": where})
+            blended = []
+            for field, attribute in BLEND_STREAMS.items():
+                given = [getattr(p, field, None) is not None for p in (pa, pb)]
+                if given[0] != given[1]:
+                    where = "only in the bundle" if given[0] else "only in the rebuilt asset"
+                    out.append({"level": li, "node": node, "material": m, "value": f"{attribute} stream", "detail": where})
+                elif given[0]:
+                    blended.append(field)
             for (name, named, ra, q), (_, _, rb, _) in zip(
-                _fields(pa, columns, compare_color, compare_tangent, compare_next_pos, compare_next_nrm),
-                _fields(pb, columns, compare_color, compare_tangent, compare_next_pos, compare_next_nrm),
+                _fields(pa, columns, compare_color, compare_tangent, blended),
+                _fields(pb, columns, compare_color, compare_tangent, blended),
             ):
                 rows = np.any(rounded(ra, q) != rounded(rb, q), axis=1)
                 if not rows.any():

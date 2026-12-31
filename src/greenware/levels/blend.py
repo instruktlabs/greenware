@@ -1,18 +1,18 @@
-"""Per-vertex geomorphing targets (_NEXT_POSITION and _NEXT_NORMAL) between consecutive levels.
+"""Where each vertex goes as one level becomes the next: _NEXT_POSITION, _NEXT_NORMAL and _NEXT_TEXCOORD_0.
 
-When an asset sets `levels(..., blend=True)`, every level before the last (stopping before a
-crossed card) records where each vertex lands once the next level takes over:
+With `levels(..., blend=True)`, every level before the last (or before a crossed card) records each vertex's place,
+normal and texture coordinate at the moment the next level takes over. All three are read from one spot on the next
+level's surface. Every level uses the same texture layout, so the texture stays where it is while the corners slide.
 
-- `simplify()`: flip-free progressive edge collapse onto surviving vertices of the next level,
-  falling back to the closest point on the next level's surface for any vertex that cannot
-  collapse cleanly.
-- `"keep"` on parametric round/growing kinds (`sphere`/`ellipsoid`, `capsule`, `cylinder`,
-  `revolve`, `stem`, `tube`, `ribbon`): exact correspondence around and along the coarser shape.
-- Identical topology (`box`, `panel`, `loft`, unchanged `mesh`): 1-to-1 next vertex and normal.
-- Other surviving parts (`sweep`, rounded `box`, `bevel`, Booleans, `block` proxies): closest
-  point on the next level's surface with interpolated normal.
-- Parts absent at the next level (`drop()`, `show_from()` leaving at `until`, `replaces()`,
-  thinned-out parts): unchanged position and normal so engines can shrink or fade them.
+- `simplify()`: the corner it closes into. Each level is then reduced from the one before, so the finished blend is
+  the next level triangle for triangle (levels/collapse.py).
+- `"keep"` on round and growing shapes (`sphere`, `ellipsoid`, `capsule`, `cylinder`, `revolve`, `stem`, `tube`,
+  `ribbon`): the same place around and along the coarser drawing.
+- The same triangles at both levels (`box`, `panel`, `loft`, an unreduced `mesh`): the same vertex.
+- Other parts (`sweep`, a rounded `box`, `bevel`, Booleans, a `block` box): the closest point of the next level's
+  surface. This one is not exact, and the sidecar says how far off it is.
+- A part the next level leaves out closes into one point on the surface it sits on. One that `replaces()` swaps for
+  a stand-in closes onto the stand-in.
 """
 from __future__ import annotations
 
@@ -26,507 +26,398 @@ from greenware.record.schema import PartsRecord, SimplifyRecord
 
 @dataclass
 class _Piece:
+    """One part at one level. `uv` is the shape's own, which says where a vertex is around and along it. `tex` is
+    where the texture lies, after any packing."""
     pos: np.ndarray
     nrm: np.ndarray
     uv: np.ndarray
+    tex: np.ndarray
     faces: np.ndarray
     next_pos: np.ndarray | None = None
     next_nrm: np.ndarray | None = None
+    next_tex: np.ndarray | None = None
 
 
-def _unit(v: np.ndarray, fallback: np.ndarray | None = None) -> np.ndarray:
-    lens = np.linalg.norm(v, axis=-1, keepdims=True)
-    good = lens > 1e-12
-    out = np.divide(v, lens, out=np.zeros_like(v, dtype=np.float64), where=good)
-    if fallback is not None:
-        bad = ~good.ravel()
-        if bad.any():
-            out[bad] = fallback[bad]
-    return out
+@dataclass
+class _Spots:
+    """A spot on the next level's surface for each vertex: a weighted mean of some of its vertices."""
+    rows: np.ndarray  # (n, k)
+    share: np.ndarray  # (n, k)
+
+    def of(self, values: np.ndarray) -> np.ndarray:
+        return (values[self.rows] * self.share[..., None]).sum(axis=1)
+
+
+def _corners(rows: np.ndarray) -> _Spots:
+    return _Spots(np.repeat(rows[:, None], 3, axis=1), np.tile([1., 0., 0.], (len(rows), 1)))
+
+
+def _unit(v: np.ndarray, fallback: np.ndarray) -> np.ndarray:
+    size = np.linalg.norm(v, axis=-1, keepdims=True)
+    return np.where(size > 1e-12, v / np.maximum(size, 1e-12), fallback)
 
 
 def _pieces(level, *, allocate: bool) -> dict[int, _Piece]:
-    """Split each material batch back at original part boundaries, optionally allocating next arrays."""
+    """Split each material batch back at original part boundaries, optionally with room for the next level's."""
     parts: dict[int, _Piece] = {}
     for prim in level.primitives:
         mesh = prim.mesh
         if allocate:
-            next_pos = mesh.positions.copy()
-            next_nrm = mesh.normals.copy()
-            mesh.next_positions = next_pos
-            mesh.next_normals = next_nrm
-        else:
-            next_pos = None
-            next_nrm = None
+            mesh.next_positions, mesh.next_normals = mesh.positions.copy(), mesh.normals.copy()
+            mesh.next_uv0 = mesh.uv0.copy()
         ids = mesh.values["part"].astype(np.int64)
         starts = np.r_[0, np.flatnonzero(np.diff(ids)) + 1, len(ids)]
         edges = np.searchsorted(ids[mesh.indices[:, 0]], ids[starts[:-1]])
         for lo, hi, f, g in zip(starts, starts[1:], edges, np.r_[edges[1:], len(mesh.indices)]):
             pid = int(ids[lo])
-            uv = level.blend_uv.get(pid, level.ribbon_uv.get(pid, mesh.uv0[lo:hi]))
+            tex = mesh.uv0[lo:hi]
             parts[pid] = _Piece(
-                mesh.positions[lo:hi],
-                mesh.normals[lo:hi],
-                uv,
+                mesh.positions[lo:hi], mesh.normals[lo:hi], level.blend_uv.get(pid, level.ribbon_uv.get(pid, tex)), tex,
                 mesh.indices[f:g] - lo,
-                None if next_pos is None else next_pos[lo:hi],
-                None if next_nrm is None else next_nrm[lo:hi],
-            )
+                *((mesh.next_positions[lo:hi], mesh.next_normals[lo:hi], mesh.next_uv0[lo:hi]) if allocate else ()))
     return parts
 
 
-def _surface_target(near: _Piece, far: _Piece) -> tuple[np.ndarray, np.ndarray]:
-    """Closest point on `far`'s triangles with barycentrically interpolated unit normal."""
+def _closest(far: _Piece, points: np.ndarray) -> _Spots:
     from greenware.measure.inside import Near
 
-    tris = far.pos[far.faces]
-    at, w = Near(tris)(near.pos)
-    pos = (tris[at] * w[..., None]).sum(axis=1)
-    nrm = (far.nrm[far.faces[at]] * w[..., None]).sum(axis=1)
-    return pos, _unit(nrm, near.nrm)
+    at, share = Near(far.pos[far.faces])(points)
+    return _Spots(far.faces[at], share)
 
 
-def _best_normal_match(far_pos: np.ndarray, far_nrm: np.ndarray, dst_pts: np.ndarray,
-                       near_nrm: np.ndarray, tree=None) -> tuple[np.ndarray, np.ndarray]:
-    """For each target point known to coincide with one or more vertices of `far`, pick the vertex
-    with the closest matching normal (preserving crease/cap normal splits)."""
-    from scipy.spatial import cKDTree
-
-    if tree is None:
-        tree = cKDTree(far_pos)
-    cands_list = tree.query_ball_point(dst_pts, 1e-6)
-    out_pos = np.empty_like(dst_pts, dtype=np.float64)
-    out_nrm = np.empty_like(near_nrm, dtype=np.float64)
-    for i, cands in enumerate(cands_list):
-        if not cands:
-            _, idx = tree.query(dst_pts[i])
-            out_pos[i] = far_pos[idx]
-            out_nrm[i] = far_nrm[idx]
-        elif len(cands) == 1:
-            idx = cands[0]
-            out_pos[i] = far_pos[idx]
-            out_nrm[i] = far_nrm[idx]
-        else:
-            best = cands[int(np.argmax(far_nrm[cands] @ near_nrm[i]))]
-            out_pos[i] = far_pos[best]
-            out_nrm[i] = far_nrm[best]
-    return out_pos, out_nrm
+def _coincident(points: np.ndarray, spots: np.ndarray, reach: float = 1e-6) -> tuple[np.ndarray, np.ndarray]:
+    """Every (spot, point) pair within `reach` of each other, in order of spot."""
+    size = 4 * reach  # a point within reach of a spot is in one of the eight cells round it
+    steps = np.array([73856093, 19349663, 83492791], dtype=np.int64)
+    keys = np.rint(points / size).astype(np.int64) @ steps
+    order = np.argsort(keys, kind="stable")
+    keys = keys[order]
+    low = np.floor(spots / size).astype(np.int64)
+    found = []
+    for corner in np.ndindex(2, 2, 2):
+        want = (low + corner) @ steps
+        first, last = np.searchsorted(keys, want), np.searchsorted(keys, want, side="right")
+        many = last - first
+        spot = np.repeat(np.arange(len(spots)), many)
+        point = order[np.repeat(first - np.r_[0, np.cumsum(many)[:-1]], many) + np.arange(len(spot))]
+        near = np.linalg.norm(points[point] - spots[spot], axis=1) <= reach
+        found.append(np.column_stack([spot[near], point[near]]))
+    pairs = np.unique(np.concatenate(found), axis=0)
+    return pairs[:, 0], pairs[:, 1]
 
 
-def _simplify_target(near: _Piece, far: _Piece) -> tuple[np.ndarray, np.ndarray]:
-    """Flip-free progressive edge collapse from `near` onto surviving vertices of `far`,
-    preferring collapses that reproduce `far`'s exact triangles and edges."""
-    from scipy.spatial import cKDTree
-
-    pos0, nrm0, idx0 = near.pos, near.nrm, near.faces
-    pos1, nrm1, idx1 = far.pos, far.nrm, far.faces
-    w0_pts, _, w0_inv = np.unique(np.round(pos0, 6), axis=0, return_index=True, return_inverse=True)
-    w1_pts, _, w1_inv = np.unique(np.round(pos1, 6), axis=0, return_index=True, return_inverse=True)
-    n0 = len(w0_pts)
-    tree1 = cKDTree(pos1)
-    w1_tree = cKDTree(w1_pts)
-    d01, nn_w1 = w1_tree.query(w0_pts)
-    pinned = d01 < 1e-6
-
-    m1_tris = {tuple(sorted((int(a), int(b), int(c)))) for a, b, c in w1_inv[idx1]}
-    m1_edges: set[tuple[int, int]] = set()
-    for a, b, c in m1_tris:
-        m1_edges.add((a, b))
-        m1_edges.add((b, c))
-        m1_edges.add((a, c))
-
-    w_faces = w0_inv[idx0].copy()
-    ft0 = w0_pts[w_faces]
-    fn0 = np.cross(ft0[:, 1] - ft0[:, 0], ft0[:, 2] - ft0[:, 0])
-    fn0_len = np.linalg.norm(fn0, axis=1, keepdims=True)
-    fn0 = np.divide(fn0, fn0_len, out=np.zeros_like(fn0), where=fn0_len > 1e-18)
-
-    parent = np.arange(n0, dtype=np.int64)
-
-    def find(x: int) -> int:
-        while parent[x] != x:
-            parent[x] = parent[parent[x]]
-            x = int(parent[x])
-        return x
-
-    v_faces: list[set[int]] = [set() for _ in range(n0)]
-    for fi, (a0, b0, c0) in enumerate(w_faces):
-        if a0 != b0 and b0 != c0 and a0 != c0:
-            v_faces[a0].add(fi)
-            v_faces[b0].add(fi)
-            v_faces[c0].add(fi)
-
-    unpinned = set(int(i) for i in np.flatnonzero(~pinned))
-    for allow_unpinned in (False, True, False, True):
-        progressed = True
-        while progressed and unpinned:
-            progressed = False
-            for u in sorted(unpinned, key=lambda x: (float(d01[x]), x)):
-                if not v_faces[u]:
-                    continue
-                nbrs = sorted({int(v) for fi in v_faces[u] for v in w_faces[fi] if v != u})
-                cands = [w for w in nbrs if pinned[w]] if not allow_unpinned else nbrs
-                if not cands:
-                    continue
-                faces = sorted(v_faces[u])
-                f_arr = w_faces[faces]
-                best_score = None
-                best_w = None
-                for w in cands:
-                    test = np.where(f_arr == u, w, f_arr)
-                    keep = (test[:, 0] != test[:, 1]) & (test[:, 1] != test[:, 2]) & (test[:, 0] != test[:, 2])
-                    if keep.any():
-                        kt = test[keep]
-                        tp = w0_pts[kt]
-                        cross = np.cross(tp[:, 1] - tp[:, 0], tp[:, 2] - tp[:, 0])
-                        areas = np.linalg.norm(cross, axis=1)
-                        if (areas <= 1e-12).any():
-                            continue
-                        if not np.all(np.einsum("ij,ij->i", cross / areas[:, None], fn0[faces][keep]) > 0.0):
-                            continue
-                        tri_misses = 0
-                        edge_misses = 0
-                        for row in kt:
-                            r0, r1, r2 = int(row[0]), int(row[1]), int(row[2])
-                            p0_, p1_, p2_ = pinned[r0], pinned[r1], pinned[r2]
-                            if p0_ and p1_ and p2_:
-                                key = tuple(sorted((int(nn_w1[r0]), int(nn_w1[r1]), int(nn_w1[r2]))))
-                                if key not in m1_tris:
-                                    tri_misses += 1
-                            for xa, xb, pa, pb in ((r0, r1, p0_, p1_), (r1, r2, p1_, p2_), (r2, r0, p2_, p0_)):
-                                if pa and pb:
-                                    ka, kb = int(nn_w1[xa]), int(nn_w1[xb])
-                                    edge = (ka, kb) if ka < kb else (kb, ka)
-                                    if edge not in m1_edges:
-                                        edge_misses += 1
-                    else:
-                        tri_misses = edge_misses = 0
-                    dist_uw = float(np.linalg.norm(w0_pts[w] - w0_pts[u]))
-                    score = (tri_misses, edge_misses, round(dist_uw, 9), w)
-                    if best_score is None or score < best_score:
-                        best_score = score
-                        best_w = w
-                if best_w is not None:
-                    parent[u] = best_w
-                    unpinned.discard(u)
-                    for fi in list(v_faces[u]):
-                        row = w_faces[fi]
-                        row[row == u] = best_w
-                        if row[0] == row[1] or row[1] == row[2] or row[0] == row[2]:
-                            for v in set(row):
-                                v_faces[v].discard(fi)
-                        else:
-                            v_faces[best_w].add(fi)
-                    v_faces[u].clear()
-                    progressed = True
-
-    roots = np.array([find(int(x)) for x in w0_inv], dtype=np.int64)
-    resolved = pinned[roots]
-    target_pos = np.empty_like(pos0, dtype=np.float64)
-    target_nrm = np.empty_like(nrm0, dtype=np.float64)
-    if resolved.any():
-        dst_pts = w1_pts[nn_w1[roots[resolved]]]
-        rp, rn = _best_normal_match(pos1, nrm1, dst_pts, nrm0[resolved], tree=tree1)
-        target_pos[resolved] = rp
-        target_nrm[resolved] = rn
-    if not resolved.all():
-        from greenware.measure.inside import Near
-
-        rem = np.flatnonzero(~resolved)
-        tris1 = pos1[idx1]
-        at, wb = Near(tris1)(pos0[rem])
-        target_pos[rem] = (tris1[at] * wb[..., None]).sum(axis=1)
-        pn = (nrm1[idx1[at]] * wb[..., None]).sum(axis=1)
-        target_nrm[rem] = _unit(pn, nrm0[rem])
-    return target_pos, _unit(target_nrm, nrm0)
+def _at(near: _Piece, far: _Piece, points: np.ndarray, who: np.ndarray | None = None) -> _Spots:
+    """The vertex of `far` at each point, for the vertices `who` of `near`. A crease has several there: take the one
+    with the nearest normal, and across a texture seam the one with the nearest coordinate. A point that is at no
+    vertex takes the closest spot of the surface."""
+    who = np.arange(len(near.pos)) if who is None else who
+    spot, point = _coincident(far.pos, points)
+    alike = np.round(np.einsum("ij,ij->i", far.nrm[point], near.nrm[who[spot]]), 3)
+    apart = np.round(np.linalg.norm(far.uv[point] - near.uv[who[spot]], axis=1), 6)
+    order = np.lexsort((point, apart, -alike, spot))
+    chosen, first = np.unique(spot[order], return_index=True)
+    out = _closest(far, points) if len(chosen) < len(points) else _corners(np.zeros(len(points), np.int64))
+    out.rows[chosen], out.share[chosen] = point[order[first], None], (1., 0., 0.)
+    return out
 
 
-def _ribbon_target(near: _Piece, far: _Piece) -> tuple[np.ndarray, np.ndarray]:
-    """Interpolate both blade edges of `far` along V, then blend across U (matching level_slide)."""
+def _ribbon(near: _Piece, far: _Piece) -> _Spots:
+    """Along both edges of `far` by V, then across by U, as level_slide does."""
     u, v = far.uv.T
     order = np.lexsort((u, v))
     steps, first = np.unique(v[order], return_index=True)
-    last = np.r_[first[1:] - 1, len(order) - 1]
-    side_pos, side_nrm = [], []
-    for picks in (first, last):
-        pts = far.pos[order[picks]]
-        nrms = far.nrm[order[picks]]
-        side_pos.append(np.column_stack([np.interp(near.uv[:, 1], steps, col) for col in pts.T]))
-        side_nrm.append(np.column_stack([np.interp(near.uv[:, 1], steps, col) for col in nrms.T]))
-    t = near.uv[:, :1]
-    pos = side_pos[0] * (1.0 - t) + side_pos[1] * t
-    nrm = side_nrm[0] * (1.0 - t) + side_nrm[1] * t
-    return pos, _unit(nrm, near.nrm)
+    left, right = order[first], order[np.r_[first[1:] - 1, len(order) - 1]]
+    here = np.clip(np.searchsorted(steps, near.uv[:, 1], side="right") - 1, 0, max(0, len(steps) - 2))
+    after = np.minimum(here + 1, len(steps) - 1)
+    along = np.clip((near.uv[:, 1] - steps[here]) / np.maximum(steps[after] - steps[here], 1e-12), 0., 1.)
+    across = near.uv[:, 0]
+    return _Spots(np.column_stack([left[here], left[after], right[here], right[after]]),
+                  np.column_stack([(1 - across) * (1 - along), (1 - across) * along,
+                                   across * (1 - along), across * along]))
 
 
-def _nearest_index(grid: np.ndarray, values: np.ndarray) -> np.ndarray:
-    """Monotone non-decreasing nearest index in sorted 1D `grid` for each entry of `values`."""
-    idx = np.searchsorted(grid, values)
-    idx = np.clip(idx, 0, len(grid) - 1)
-    left = np.maximum(idx - 1, 0)
-    use_left = (idx > 0) & (np.abs(values - grid[left]) <= np.abs(grid[idx] - values))
-    return np.where(use_left, left, idx)
+def _nearest(grid: np.ndarray, values: np.ndarray) -> np.ndarray:
+    """The index of the nearest entry of a sorted grid. A value half way takes the lower one."""
+    above = np.clip(np.searchsorted(grid, values), 0, len(grid) - 1)
+    below = np.maximum(above - 1, 0)
+    return np.where(np.abs(values - grid[below]) <= np.abs(grid[above] - values), below, above)
 
 
-def _uv_grid_target(near: _Piece, far: _Piece) -> tuple[np.ndarray, np.ndarray]:
-    """Exact monotone `(u, v)` grid snap for `sphere` / `ellipsoid` / `capsule`."""
-    fu = np.round(far.uv[:, 0], 9)
-    fv = np.round(far.uv[:, 1], 9)
-    v_grid = np.unique(fv)
-    body = (fv > 1e-7) & (fv < 1.0 - 1e-7)
-    if not body.any() or len(v_grid) < 2:
-        return _surface_target(near, far)
-    u_grid = np.unique(fu[body])
-    if len(u_grid) < 2:
-        return _surface_target(near, far)
-
-    south_idx = int(np.flatnonzero(fv <= 1e-7)[0]) if (fv <= 1e-7).any() else None
-    north_idx = int(np.flatnonzero(fv >= 1.0 - 1e-7)[0]) if (fv >= 1.0 - 1e-7).any() else None
-    lookup: dict[tuple[int, int], list[int]] = {}
-    for fi in np.flatnonzero(body):
-        ui = int(_nearest_index(u_grid, np.array([fu[fi]]))[0])
-        vi = int(_nearest_index(v_grid, np.array([fv[fi]]))[0])
-        lookup.setdefault((ui, vi), []).append(int(fi))
-
-    nu = np.round(near.uv[:, 0], 9)
-    nv = np.round(near.uv[:, 1], 9)
-    v_pick = _nearest_index(v_grid, nv)
-    u_pick = _nearest_index(u_grid, nu)
-    # Keep seam endpoints pinned to seam endpoints
-    u_pick = np.where(nu <= 1e-7, 0, np.where(nu >= 1.0 - 1e-7, len(u_grid) - 1, u_pick))
-
-    out_pos = np.empty_like(near.pos, dtype=np.float64)
-    out_nrm = np.empty_like(near.nrm, dtype=np.float64)
-    missing = []
-    for i in range(len(near.pos)):
-        vi = int(v_pick[i])
-        if vi == 0 and south_idx is not None:
-            out_pos[i] = far.pos[south_idx]
-            out_nrm[i] = far.nrm[south_idx]
-        elif vi == len(v_grid) - 1 and north_idx is not None:
-            out_pos[i] = far.pos[north_idx]
-            out_nrm[i] = far.nrm[north_idx]
-        else:
-            cands = lookup.get((int(u_pick[i]), vi))
-            if not cands:
-                missing.append(i)
-            elif len(cands) == 1:
-                out_pos[i] = far.pos[cands[0]]
-                out_nrm[i] = far.nrm[cands[0]]
-            else:
-                best = cands[int(np.argmax(far.nrm[cands] @ near.nrm[i]))]
-                out_pos[i] = far.pos[best]
-                out_nrm[i] = far.nrm[best]
-    if missing:
-        sp, sn = _surface_target(near, far)
-        out_pos[missing] = sp[missing]
-        out_nrm[missing] = sn[missing]
-    return out_pos, _unit(out_nrm, near.nrm)
+def _grid_rows(near: _Piece, far: _Piece, who: np.ndarray, theirs: np.ndarray) -> np.ndarray | None:
+    """For vertices `who`, the vertex of `far` (among `theirs`) at the nearest step around and along, or -1."""
+    ours, wanted = np.round(near.uv[who], 9), np.round(far.uv[theirs], 9)
+    around, along = np.unique(wanted[:, 0]), np.unique(wanted[:, 1])
+    if len(around) < 2 or len(along) < 2:
+        return None
+    table = np.full((len(around), len(along)), -1, dtype=np.int64)
+    table[np.searchsorted(around, wanted[:, 0]), np.searchsorted(along, wanted[:, 1])] = theirs
+    column = _nearest(around, ours[:, 0])
+    # The two sides of the seam stay the two sides of the seam.
+    column = np.where(ours[:, 0] <= 1e-7, 0, np.where(ours[:, 0] >= 1. - 1e-7, len(around) - 1, column))
+    return table[column, _nearest(along, ours[:, 1])]
 
 
-def _axis_revolved_target(near: _Piece, far: _Piece, world_near: np.ndarray, world_far: np.ndarray,
-                          axis: str, angle_deg: float = 360.0) -> tuple[np.ndarray, np.ndarray]:
-    """Exact angular-grid snap in local axis space for `cylinder` and `revolve`.
+def _round(near: _Piece, far: _Piece) -> _Spots:
+    """`sphere`, `ellipsoid` and `capsule`: the nearest step around and along, and the poles onto the poles."""
+    v = far.uv[:, 1]
+    body = np.flatnonzero((v > 1e-7) & (v < 1. - 1e-7))
+    rows = _grid_rows(near, far, np.arange(len(near.pos)), body) if len(body) else None
+    if rows is None:
+        return _closest(far, near.pos)
+    rings = np.unique(np.round(v, 9))
+    ring = _nearest(rings, np.round(near.uv[:, 1], 9))
+    points = np.where((rows >= 0)[:, None], far.pos[rows], near.pos)
+    for end, at in ((0, v <= 1e-7), (len(rings) - 1, v >= 1. - 1e-7)):
+        if at.any():
+            points[ring == end] = far.pos[np.flatnonzero(at)[0]]
+    return _at(near, far, points)
 
-    Both revolved sides and flat end caps share the exact same angular snap so rims stay
-    watertight across the entire blend, while caps and sharp creases keep their own normals.
-    """
+
+def _turned(near: _Piece, far: _Piece, world_near: np.ndarray, world_far: np.ndarray, axis: str,
+            degrees: float) -> _Spots:
+    """`cylinder` and `revolve`: the nearest step around the axis. The sides and the flat ends turn together, so the
+    rim between them stays closed all the way."""
     from greenware.draw.kinds import axis_frame
 
-    af = axis_frame(axis)
-    to_local_n = np.linalg.inv(world_near)
-    to_local_f = np.linalg.inv(world_far)
-    # Local canonical frame where the shape's axis is +Z
-    ln_pos = (near.pos @ to_local_n[:3, :3].T + to_local_n[:3, 3]) @ af
-    ln_nrm = (near.nrm @ to_local_n[:3, :3].T) @ af
-    lf_pos = (far.pos @ to_local_f[:3, :3].T + to_local_f[:3, 3]) @ af
-    lf_nrm = (far.nrm @ to_local_f[:3, :3].T) @ af
+    frame = axis_frame(axis)
+    into_near, into_far = np.linalg.inv(world_near), np.linalg.inv(world_far)
+    ours = (near.pos @ into_near[:3, :3].T + into_near[:3, 3]) @ frame
+    theirs = (far.pos @ into_far[:3, :3].T + into_far[:3, 3]) @ frame
 
-    full = abs(angle_deg - 360.0) <= 1e-6
-    angle_rad = math.radians(angle_deg)
-    rf = np.hypot(lf_pos[:, 0], lf_pos[:, 1])
-    off_axis_f = rf > 1e-9
-    if not off_axis_f.any():
-        return _surface_target(near, far)
-    tf = np.mod(np.arctan2(lf_pos[off_axis_f, 1], lf_pos[off_axis_f, 0]), 2.0 * math.pi)
-    tf = np.where(np.isclose(tf, 2.0 * math.pi, atol=1e-7), 0.0, tf)
-    angles_f = np.unique(np.round(tf, 7))
-    if full:
-        angles_grid = np.r_[angles_f, 2.0 * math.pi]
-    else:
-        angles_grid = angles_f
+    def turn(points):
+        angle = np.mod(np.arctan2(points[:, 1], points[:, 0]), 2. * math.pi)
+        return np.where(np.isclose(angle, 2. * math.pi, atol=1e-7), 0., angle)
 
-    rn = np.hypot(ln_pos[:, 0], ln_pos[:, 1])
-    tn = np.mod(np.arctan2(ln_pos[:, 1], ln_pos[:, 0]), 2.0 * math.pi)
-    tn = np.where(np.isclose(tn, 2.0 * math.pi, atol=1e-7), 0.0, tn)
-
-    # For partial turns, vertices on the two flat end walls stay fixed.
-    pick_idx = _nearest_index(angles_grid, tn)
-    snapped_theta = angles_grid[pick_idx]
-    if full:
-        snapped_theta = np.where(np.isclose(snapped_theta, 2.0 * math.pi, atol=1e-7), 0.0, snapped_theta)
-    else:
-        on_start = np.isclose(tn, 0.0, atol=1e-6)
-        on_end = np.isclose(tn, angle_rad, atol=1e-6)
-        snapped_theta = np.where(on_start, 0.0, np.where(on_end, angle_rad, snapped_theta))
-
-    # Build target positions in local canonical frame, then map to far world frame and match normals.
-    dst_local = ln_pos.copy()
-    off_axis_n = rn > 1e-9
-    dst_local[off_axis_n, 0] = rn[off_axis_n] * np.cos(snapped_theta[off_axis_n])
-    dst_local[off_axis_n, 1] = rn[off_axis_n] * np.sin(snapped_theta[off_axis_n])
-
-    # Convert back to far's world space
-    dst_world = (dst_local @ af.T) @ world_far[:3, :3].T + world_far[:3, 3]
-    out_pos, out_nrm = _best_normal_match(far.pos, far.nrm, dst_world, near.nrm)
-    # Keep axial cap normals exact when a vertex sits on a flat cap (|nz| > 0.999)
-    cap_mask = np.abs(ln_nrm[:, 2]) > 0.999
-    if cap_mask.any():
-        cap_world_nrm = (ln_nrm[cap_mask] @ af.T) @ world_far[:3, :3].T
-        out_nrm[cap_mask] = _unit(cap_world_nrm, near.nrm[cap_mask])
-    return out_pos, _unit(out_nrm, near.nrm)
+    away = np.hypot(theirs[:, 0], theirs[:, 1]) > 1e-9
+    if not away.any():
+        return _closest(far, near.pos)
+    steps = np.unique(np.round(turn(theirs[away]), 7))
+    whole = abs(degrees - 360.) <= 1e-6
+    if whole:
+        steps = np.r_[steps, 2. * math.pi]
+    angle = turn(ours)
+    to = steps[_nearest(steps, angle)]
+    if not whole:  # the two flat walls of a partial turn stay where they are
+        end = math.radians(degrees)
+        to = np.where(np.isclose(angle, 0., atol=1e-6), 0., np.where(np.isclose(angle, end, atol=1e-6), end, to))
+    radius = np.hypot(ours[:, 0], ours[:, 1])
+    points = ours.copy()
+    out = radius > 1e-9
+    points[out, 0], points[out, 1] = radius[out] * np.cos(to[out]), radius[out] * np.sin(to[out])
+    return _at(near, far, (points @ frame.T) @ world_far[:3, :3].T + world_far[:3, 3])
 
 
-def _stalk_target(near: _Piece, far: _Piece, world_near: np.ndarray, world_far: np.ndarray,
-                  params: dict, level_near: int, level_far: int) -> tuple[np.ndarray, np.ndarray]:
-    """Exact `(u, v)` grid snap for `stem` and `tube` (sides + watertight caps)."""
-    from scipy.spatial import cKDTree
+def _stalk(near: _Piece, far: _Piece, world_near: np.ndarray, world_far: np.ndarray, params: dict) -> _Spots:
+    """`stem` and `tube`: the nearest step around and along the side. The rim of each cap goes with the side."""
+    from greenware.draw.growing import curve
 
-    from greenware.draw.growing import curve, stations
+    length = float(params["length"])
+    _, frames = curve(length, float(params.get("bend", 0.)), np.array([0., length]))
 
-    v_far = stations("stem", params, level_far)
-    # Identify side vs cap vertices in far via natural UVs: cap centers have uv == (0.5, 0.5)
-    # and cap normals equal ±t at foot/tip, while side vertices lie on the regular (u, v_far) grid.
-    to_local_f = np.linalg.inv(world_far)
-    to_local_n = np.linalg.inv(world_near)
-    _, frames_f = curve(float(params["length"]), float(params.get("bend", 0.0)),
-                        np.array([0.0, float(params["length"])]))
-    t_foot, t_tip = frames_f[0][:, 2], frames_f[1][:, 2]
+    def capped(piece, world):
+        own = piece.nrm @ np.linalg.inv(world)[:3, :3].T
+        return (np.abs(own @ frames[0][:, 2]) > .999) | (np.abs(own @ frames[1][:, 2]) > .999)
 
-    lf_nrm = far.nrm @ to_local_f[:3, :3].T
-    ln_nrm = near.nrm @ to_local_n[:3, :3].T
-    is_cap_f = (np.abs(lf_nrm @ t_foot) > 0.999) | (np.abs(lf_nrm @ t_tip) > 0.999)
-    is_cap_n = (np.abs(ln_nrm @ t_foot) > 0.999) | (np.abs(ln_nrm @ t_tip) > 0.999)
-    side_f = np.flatnonzero(~is_cap_f)
-    side_n = np.flatnonzero(~is_cap_n)
-    if not len(side_f) or not len(side_n):
-        return _surface_target(near, far)
-
-    fu = np.round(far.uv[side_f, 0], 9)
-    fv = np.round(far.uv[side_f, 1], 9)
-    u_grid = np.unique(fu)
-    v_grid = np.unique(np.round(v_far, 9))
-    if len(u_grid) < 2 or len(v_grid) < 2:
-        return _surface_target(near, far)
-
-    lookup: dict[tuple[int, int], int] = {}
-    for idx_local, fi in enumerate(side_f):
-        ui = int(_nearest_index(u_grid, np.array([fu[idx_local]]))[0])
-        vi = int(_nearest_index(v_grid, np.array([fv[idx_local]]))[0])
-        lookup[(ui, vi)] = int(fi)
-
-    out_pos = np.empty_like(near.pos, dtype=np.float64)
-    out_nrm = np.empty_like(near.nrm, dtype=np.float64)
-
-    nu = np.round(near.uv[side_n, 0], 9)
-    nv = np.round(near.uv[side_n, 1], 9)
-    u_pick = _nearest_index(u_grid, nu)
-    u_pick = np.where(nu <= 1e-7, 0, np.where(nu >= 1.0 - 1e-7, len(u_grid) - 1, u_pick))
-    v_pick = _nearest_index(v_grid, nv)
-
-    missing = []
-    for k_i, ni in enumerate(side_n):
-        fi = lookup.get((int(u_pick[k_i]), int(v_pick[k_i])))
-        if fi is None:
-            missing.append(int(ni))
-        else:
-            out_pos[ni] = far.pos[fi]
-            out_nrm[ni] = far.nrm[fi]
-
-    # Map cap vertices: rim vertices share 3D position with side_n (watertight!), center stays at center.
-    cap_n = np.flatnonzero(is_cap_n)
-    if len(cap_n):
-        side_tree = cKDTree(near.pos[side_n])
-        dists, nn = side_tree.query(near.pos[cap_n])
-        far_cap = np.flatnonzero(is_cap_f)
-        far_cap_tree = cKDTree(far.pos[far_cap]) if len(far_cap) else None
-        for k_i, ci in enumerate(cap_n):
-            if dists[k_i] < 1e-6:
-                out_pos[ci] = out_pos[side_n[nn[k_i]]]
-                out_nrm[ci] = near.nrm[ci]
-            elif far_cap_tree is not None:
-                _, fi_loc = far_cap_tree.query(near.pos[ci])
-                out_pos[ci] = far.pos[far_cap[fi_loc]]
-                out_nrm[ci] = far.nrm[far_cap[fi_loc]]
-            else:
-                missing.append(int(ci))
-
-    if missing:
-        sp, sn = _surface_target(near, far)
-        out_pos[missing] = sp[missing]
-        out_nrm[missing] = sn[missing]
-    return out_pos, _unit(out_nrm, near.nrm)
+    ours, theirs = capped(near, world_near), capped(far, world_far)
+    side, cap = np.flatnonzero(~ours), np.flatnonzero(ours)
+    rows = _grid_rows(near, far, side, np.flatnonzero(~theirs)) if len(side) and not theirs.all() else None
+    if rows is None:
+        return _closest(far, near.pos)
+    out = _closest(far, near.pos) if (rows < 0).any() or len(cap) else _corners(np.zeros(len(near.pos), np.int64))
+    found = rows >= 0
+    out.rows[side[found]], out.share[side[found]] = rows[found, None], (1., 0., 0.)
+    if len(cap):
+        spot, point = _coincident(near.pos[side], near.pos[cap])
+        rim, first = np.unique(spot, return_index=True)
+        points = near.pos[cap].copy()
+        points[rim] = out.of(far.pos)[side[point[first]]]
+        ends = np.flatnonzero(theirs)
+        for i in np.delete(np.arange(len(cap)), rim):  # a cap's middle
+            if len(ends):
+                points[i] = far.pos[ends[np.argmin(np.linalg.norm(far.pos[ends] - near.pos[cap[i]], axis=1))]]
+        picked = _at(near, far, points, cap)
+        out.rows[cap], out.share[cap] = picked.rows, picked.share
+    return out
 
 
-def prepare(record: PartsRecord, levels: list) -> list[int]:
-    """Populate `next_positions` and `next_normals` (in asset rest frame) on every level that
-    transitions to a coarser geometry level when `record.levels.blend` is True.
+def _by_triangle(near: _Piece, far: _Piece, out: _Spots) -> _Spots:
+    """A pole or a tip has one vertex for each triangle round it, all at one place. Take the vertex of the triangle
+    this one becomes, or the texture would turn a little about the pole."""
+    place = np.unique(far.pos, axis=0, return_inverse=True)[1].ravel().astype(np.int64)
+    size = int(place.max()) + 1
 
-    Returns the list of level indices that carry `_NEXT_POSITION` and `_NEXT_NORMAL`.
-    """
+    def named(rows):
+        first = place[rows].argmin(axis=1)
+        rows = np.take_along_axis(rows, (first[:, None] + np.arange(3)) % 3, axis=1)
+        a, b, c = place[rows].T
+        return rows, (a * size + b) * size + c, (a != b) & (b != c) & (a != c)
+
+    theirs, key, _ = named(far.faces)
+    order = np.argsort(key, kind="stable")
+    whole = (out.share[near.faces, 0] == 1.).all(axis=1)
+    faces = near.faces[whole]
+    first = place[out.rows[faces, 0]].argmin(axis=1)
+    faces = np.take_along_axis(faces, (first[:, None] + np.arange(3)) % 3, axis=1)
+    _, wanted, live = named(out.rows[faces, 0])
+    at = order[np.minimum(np.searchsorted(key[order], wanted), len(key) - 1)]
+    hit = live & (key[at] == wanted)
+    who, becomes = faces[hit].ravel(), theirs[at[hit]].ravel()
+    right = np.zeros(len(near.pos), dtype=bool)
+    right[who[out.rows[who, 0] == becomes]] = True
+    who, first = np.unique(who, return_index=True)
+    who, becomes = who[~right[who]], becomes[first][~right[who]]
+    out.rows[who] = becomes[:, None]
+    return out
+
+
+def _reduced(near: _Piece, far: _Piece) -> tuple[_Spots, bool]:
+    """The corner each vertex closes into, and whether that gives the next level exactly."""
+    from greenware.levels.collapse import collapse
+
+    found = collapse(near.pos, near.faces, far.pos, far.faces)
+    if found is None:
+        return _closest(far, near.pos), False
+    corners, rows, exact = found
+    out = _corners(np.maximum(rows, 0))
+    loose = np.flatnonzero(rows < 0)  # every triangle round it closes up, so only a finer choice is left
+    if len(loose):
+        picked = _at(near, far, corners[loose], loose)
+        out.rows[loose], out.share[loose] = picked.rows, picked.share
+    return out, exact
+
+
+def _texture(near: _Piece, tex: np.ndarray, pos: np.ndarray) -> np.ndarray:
+    """The texture coordinates to slide to. A vertex whose spot lies across a seam keeps its own: on the way there it
+    would drag the whole texture past."""
+    tris, coords = near.pos[near.faces], near.tex[near.faces]
+    rate, reach = np.zeros(len(near.pos)), np.zeros(len(near.pos))
+    for a, b in ((0, 1), (1, 2), (2, 0)):
+        size = np.linalg.norm(tris[:, a] - tris[:, b], axis=1)
+        across = np.linalg.norm(coords[:, a] - coords[:, b], axis=1)
+        for corner in range(3):
+            np.maximum.at(rate, near.faces[:, corner], across / np.maximum(size, 1e-9))
+            np.maximum.at(reach, near.faces[:, corner], across)
+    # Round a pole the coordinate moves by up to a triangle while the corner stays put.
+    jump = np.linalg.norm(tex - near.tex, axis=1) > 4. * rate * np.linalg.norm(pos - near.pos, axis=1) + 2. * reach
+    return np.where(jump[:, None], near.tex, tex)
+
+
+def _joined(pieces: list[_Piece]) -> _Piece | None:
+    pieces = [p for p in pieces if len(p.faces)]
+    if not pieces:
+        return None
+    starts = np.cumsum([0] + [len(p.pos) for p in pieces[:-1]])
+    return _Piece(np.concatenate([p.pos for p in pieces]), np.concatenate([p.nrm for p in pieces]),
+                  np.concatenate([p.uv for p in pieces]), np.concatenate([p.tex for p in pieces]),
+                  np.concatenate([p.faces + n for p, n in zip(pieces, starts)]))
+
+
+def _seat(near: _Piece, onto: _Piece) -> np.ndarray:
+    """The point a part closes into: on the surface it sits on, where the two are closest."""
+    spots = _closest(onto, near.pos).of(onto.pos)
+    return spots[int(np.argmin(np.round(np.linalg.norm(spots - near.pos, axis=1), 6)))]
+
+
+def _gap(near: _Piece, far: _Piece) -> float:
+    """The most the finished blend lies off the next level's surface, or the next level's off the blend's. Measured
+    at every corner and the middle of every triangle."""
+    from greenware.measure.inside import Near
+
+    done = near.next_pos[near.faces]
+    size = np.linalg.norm(np.cross(done[:, 1] - done[:, 0], done[:, 2] - done[:, 0]), axis=1)
+    done, wanted = done[size > 1e-12], far.pos[far.faces]
+    if not len(done):
+        return float(np.linalg.norm(np.ptp(far.pos, axis=0)))
+    most = 0.
+    for surface, other in ((done, wanted), (wanted, done)):
+        spots = np.concatenate([other.reshape(-1, 3), other.mean(axis=1)])
+        at, w = Near(surface)(spots)
+        most = max(most, float(np.linalg.norm((surface[at] * w[..., None]).sum(axis=1) - spots, axis=1).max()))
+    return most
+
+
+def prepare(record: PartsRecord, levels: list) -> list[dict]:
+    """Give every level that hands over to another drawn one its `next_positions`, `next_normals` and `next_uv0`, in
+    the asset's rest frame. Returns a row for each: the level, and how far the finished blend is from the next level."""
     from greenware.draw.merge import world_transforms
-    from greenware.levels.rules import block_leads, rule as group_rule
+    from greenware.levels.rules import block_leads, replacement_pairs, rule as group_rule
 
     if record.levels is None or not record.levels.blend or len(levels) < 2:
         return []
 
-    blended: list[int] = []
+    rows: list[dict] = []
     worlds_cache: dict[int, list[np.ndarray]] = {}
 
-    def worlds_at(k: int) -> list[np.ndarray]:
+    def world(k: int, pid: int) -> np.ndarray:
         if k not in worlds_cache:
             worlds_cache[k] = world_transforms(record, k)
-        return worlds_cache[k]
+        return worlds_cache[k][pid]
 
     for level, following in zip(levels, levels[1:]):
         if following.card is not None:
             break
         current = _pieces(level, allocate=True)
         target = _pieces(following, allocate=False)
+        node_of = {pid: prim.node for prim in following.primitives
+                   for pid in np.unique(prim.mesh.values["part"].astype(np.int64)).tolist()}
+        own_node = {pid: prim.node for prim in level.primitives
+                    for pid in np.unique(prim.mesh.values["part"].astype(np.int64)).tolist()}
         blocks = block_leads(record, following.index)
+        stand_ins = dict(replacement_pairs(record, following.index))
+        gap = 0.
         for pid, near in current.items():
             p = record.parts[pid]
             is_proxy = p.group in blocks
             far = target.get(blocks[p.group] if is_proxy else pid)
             if far is None or len(far.faces) == 0:
-                # drop(), show_from() leaving at until, replaces(), or thinned-out part: stay put.
+                stand_in = p.group in stand_ins and _joined(
+                    [piece for i, piece in target.items() if record.parts[i].group == stand_ins[p.group]])
+                if stand_in:
+                    spots = _closest(stand_in, near.pos)  # the stand-in may have another texture: keep this one's
+                    near.next_pos[:] = spots.of(stand_in.pos)
+                    near.next_nrm[:] = _unit(spots.of(stand_in.nrm), near.nrm)
+                    gap = max(gap, _gap(near, stand_in))
+                    continue
+                # On the part it grows on, else on whatever moves with it, else on anything.
+                on = p.on
+                while on is not None and on not in target:
+                    on = record.parts[on].on
+                onto = (_joined([target[on]] if on is not None else [])
+                        or _joined([piece for i, piece in target.items() if node_of[i] == own_node[pid]])
+                        or _joined(list(target.values())))
+                if onto is not None:
+                    near.next_pos[:] = _seat(near, onto)
                 continue
             if not is_proxy and near.pos.shape == far.pos.shape and np.array_equal(near.faces, far.faces):
                 near.next_pos[:] = far.pos
                 near.next_nrm[:] = far.nrm
+                near.next_tex[:] = far.tex
                 continue
-            rule = group_rule(record, p.group)
             kind = p.shape.kind
-            if isinstance(rule, SimplifyRecord):
-                np_pos, np_nrm = _simplify_target(near, far)
-            elif not is_proxy and kind == "ribbon":
-                np_pos, np_nrm = _ribbon_target(near, far)
-            elif not is_proxy and kind in ("sphere", "capsule"):
-                np_pos, np_nrm = _uv_grid_target(near, far)
-            elif not is_proxy and kind in ("cylinder", "revolve"):
-                axis = p.shape.params.get("axis", "+z")
-                angle = float(p.shape.params.get("angle", 360.0)) if kind == "revolve" else 360.0
-                np_pos, np_nrm = _axis_revolved_target(
-                    near, far, worlds_at(level.index)[pid], worlds_at(following.index)[pid], axis, angle
-                )
-            elif not is_proxy and kind in ("stem", "tube"):
-                np_pos, np_nrm = _stalk_target(
-                    near, far, worlds_at(level.index)[pid], worlds_at(following.index)[pid],
-                    p.shape.params, level.index, following.index,
-                )
+            exact = False
+            if is_proxy:
+                spots = _closest(far, near.pos)
+            elif isinstance(group_rule(record, p.group), SimplifyRecord):
+                spots, exact = _reduced(near, far)
+            elif kind == "ribbon":
+                spots = _ribbon(near, far)
+            elif kind in ("sphere", "capsule"):
+                spots = _round(near, far)
+            elif kind in ("cylinder", "revolve"):
+                spots = _turned(near, far, world(level.index, pid), world(following.index, pid),
+                                p.shape.params.get("axis", "+z"),
+                                float(p.shape.params.get("angle", 360.)) if kind == "revolve" else 360.)
+            elif kind in ("stem", "tube"):
+                spots = _stalk(near, far, world(level.index, pid), world(following.index, pid), p.shape.params)
             else:
-                np_pos, np_nrm = _surface_target(near, far)
-            near.next_pos[:] = np_pos
-            near.next_nrm[:] = _unit(np_nrm, near.nrm)
-        blended.append(level.index)
-    return blended
+                spots = _closest(far, near.pos)
+            if kind in ("sphere", "capsule", "cylinder", "revolve", "stem", "tube") and not exact and not is_proxy:
+                spots = _by_triangle(near, far, spots)
+            near.next_pos[:] = spots.of(far.pos)
+            near.next_nrm[:] = _unit(spots.of(far.nrm), near.nrm)
+            if not is_proxy:
+                near.next_tex[:] = _texture(near, spots.of(far.tex), near.next_pos)
+            if not exact:
+                gap = max(gap, _gap(near, far))
+        rows.append({"level": level.index, "gap_m": round(gap, 6)})
+    return rows

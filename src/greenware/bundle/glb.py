@@ -241,6 +241,7 @@ class GlbPrimitive:
     tangents: np.ndarray | None = None
     next_positions: np.ndarray | None = None  # (n, 3) float32 in node glTF frame (_NEXT_POSITION)
     next_normals: np.ndarray | None = None  # (n, 3) float32 in node glTF frame (_NEXT_NORMAL)
+    next_uv0: np.ndarray | None = None  # (n, 2) float32 (_NEXT_TEXCOORD_0)
 
 
 @dataclass
@@ -316,7 +317,7 @@ class _Bin:
 
 def to_glb_primitive(material, positions, normals, uv0, values, value_layout, indices, node=None,
                      joints=None, weights=None, colors=None, swap_slot=None,
-                     next_positions=None, next_normals=None) -> GlbPrimitive:
+                     next_positions=None, next_normals=None, next_uv0=None) -> GlbPrimitive:
     n = len(positions)
     sets: dict[int, np.ndarray] = {}
     for name, where in value_layout.items():
@@ -338,6 +339,7 @@ def to_glb_primitive(material, positions, normals, uv0, values, value_layout, in
         None,
         None if next_positions is None else to_gltf(np.asarray(next_positions, dtype=np.float64)).astype(np.float32),
         None if next_normals is None else to_gltf(np.asarray(next_normals, dtype=np.float64)).astype(np.float32),
+        None if next_uv0 is None else np.asarray(next_uv0, dtype=np.float32),
     )
 
 
@@ -371,6 +373,8 @@ def write_glb(name: str, prims: list[GlbPrimitive], extras: dict, two_sided=froz
             attrs["_NEXT_POSITION"] = b.add(p.next_positions, "VEC3", 5126, 34962)
         if p.next_normals is not None:
             attrs["_NEXT_NORMAL"] = b.add(p.next_normals, "VEC3", 5126, 34962)
+        if p.next_uv0 is not None:
+            attrs["_NEXT_TEXCOORD_0"] = b.add(p.next_uv0, "VEC2", 5126, 34962)
         for s in sorted(p.uv_sets):
             attrs[f"TEXCOORD_{s}"] = b.add(p.uv_sets[s], "VEC2", 5126, 34962)
         if skin is not None:

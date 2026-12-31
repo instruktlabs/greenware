@@ -65,6 +65,29 @@ A rejected promise leaves the first object in place. On `FAILED_BUNDLE` inspect 
 target with `picture` or `measure` and rebuild. Renaming a failed folder cannot make it a
 delivery. For `BAD_BUNDLE` recover all the files of one revision together.
 
+## Blend between far levels
+
+Build with `levels(..., blend=True)` and call `blendLevels` before each render. Each level then slides
+into the next one as the camera moves away, so the change between them does not show.
+
+```js
+import { blendLevels } from "greenware-three";
+
+function frame() {
+  blendLevels(asset, camera);
+  renderer.render(scene, camera);
+}
+```
+
+It blends over the last 35% of each level's distance. Pass `{ over: 0.2 }` for a shorter blend.
+Without the call the levels change at once, as before.
+
+The blend is one ordinary morph target on each mesh, so shadows and skinned meshes follow it. A
+textured built-in material such as `MeshStandardMaterial` also has its texture coordinates moved,
+through `onBeforeCompile`. `WebGPURenderer`, node materials and your own `ShaderMaterial` do not get
+that step, so a texture can slide a little on the surface there. See
+[level blends](../../docs/level-blends.md) for what is exact and what is not.
+
 ## Pose a moving part
 
 Use the stable key in `asset.userData.greenware.joints`. For the

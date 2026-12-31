@@ -140,9 +140,10 @@ def _in_region(record, part, mesh):
 
 
 def draw_level(record: PartsRecord, level: int = 0, *, binary=None, group_slots: bool = False,
-               skin_source: dict[int, Mesh] | None = None) -> Level:
+               skin_source: dict[int, Mesh] | None = None, steps: dict | None = None) -> Level:
     """The asset at one level: level 0 in full, a far level by the record's level rules (levels/rules.py).
-    Attachment points are in level 0 only."""
+    Attachment points are in level 0 only. With a blend, `steps` keeps each part's last reduction from one level's
+    call to the next."""
     from greenware.draw.growing import KIND_OF
     from greenware.draw.nodes import nodes, sockets
     from greenware.levels.rules import area, block_leads, levels_of_bevels, present
@@ -169,7 +170,7 @@ def draw_level(record: PartsRecord, level: int = 0, *, binary=None, group_slots:
     drawn = []  # (part, mesh in the asset), for the skin weights
     rules = record.levels.rules if record.levels else {}
     skeleton = {bone.name: i for i, bone in enumerate(record.bones or ())}
-    surfaces, jobs = [], []
+    surfaces, jobs, job_ids = [], [], []
     for p, world in zip(record.parts, worlds):
         if not shown[p.id]:
             continue
@@ -181,13 +182,15 @@ def draw_level(record: PartsRecord, level: int = 0, *, binary=None, group_slots:
         reduce = rules.get(p.group)
         if isinstance(reduce, SimplifyRecord):
             jobs.append((local, reduce))
+            job_ids.append(p.id)
         surfaces.append((p, world, local, small_side))
     reduction_m = 0.
     reduction_notes = []
     if jobs:
-        from greenware.levels.meshopt import reduce_with_reasons
+        from greenware.levels.meshopt import reduce_in_steps, reduce_with_reasons
 
-        reduced = reduce_with_reasons(jobs, level)
+        reduced = (reduce_in_steps(jobs, job_ids, level, steps) if level and record.levels.blend
+                   else reduce_with_reasons(jobs, level))
     tracked_groups = set()
     if record.levels is not None:
         for g, r in record.levels.rules.items():
@@ -413,4 +416,5 @@ def _concat(meshes: list[Mesh]) -> Mesh:
         colors,
         next_positions,
         next_normals,
+        np.concatenate([m.next_uv0 if m.next_uv0 is not None else m.uv0 for m in meshes]) if has_next else None,
     )

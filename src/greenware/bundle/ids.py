@@ -47,6 +47,8 @@ def level_arrays(prims) -> list[tuple[str, str, np.ndarray]]:
             out.append((p.material, "next_position", rounded(p.next_positions, Q_POSITION)))
         if getattr(p, "next_normals", None) is not None:
             out.append((p.material, "next_normal", rounded(p.next_normals, Q_OTHER)))
+        if getattr(p, "next_uv0", None) is not None:
+            out.append((p.material, "next_uv0", rounded(p.next_uv0, Q_OTHER)))
         for s in sorted(p.uv_sets):
             out.append((p.material, f"uv{s}", rounded(p.uv_sets[s], Q_OTHER)))
         out.append((p.material, "index", np.asarray(p.indices, dtype="<u4")))

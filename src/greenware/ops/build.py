@@ -460,9 +460,11 @@ def _geometry(record, reader, merge, times, cover, *, recorded=False, limited=Fa
 
     reducing = record.levels and any(isinstance(rule, SimplifyRecord) for rule in record.levels.rules.values())
     source = {} if record.bones and level_count(record) > 1 else None
+    steps = {}
     for k in range(level_count(record) - int(baking)):
         started = perf_counter()
-        levels.append(draw_level(record, k, binary=reader, group_slots=merge == "group", skin_source=source))
+        levels.append(draw_level(record, k, binary=reader, group_slots=merge == "group", skin_source=source,
+                                 steps=steps))
         if limited:
             from greenware.record.received import MAX_WORK, refused
             if levels[-1].triangles > MAX_WORK:

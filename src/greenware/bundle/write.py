@@ -197,7 +197,7 @@ def make_bundle(record: PartsRecord, levels: list[Level], program_text: str, *,
     from greenware.levels.slide import prepare
 
     prepare(record, levels)
-    blended_levels = prepare_blend(record, levels)
+    blended = prepare_blend(record, levels)
     name = record.asset
     names = set()
     for lv in levels:
@@ -216,7 +216,7 @@ def make_bundle(record: PartsRecord, levels: list[Level], program_text: str, *,
         prims = [
             to_glb_primitive(p.slot or p.material, *_in_node(p, worlds), p.mesh.uv0, p.mesh.values, vlayout,
                              p.mesh.indices, p.node, p.mesh.joints, p.mesh.weights, p.mesh.colors, p.swap_slot,
-                             *_in_node_next(p, worlds))
+                             *_in_node_next(p, worlds), p.mesh.next_uv0)
             for p in lv.primitives
         ]
         # Every batch of a coloured glTF mesh needs the same colour stream. Otherwise
@@ -385,11 +385,13 @@ def make_bundle(record: PartsRecord, levels: list[Level], program_text: str, *,
     shared_images = bool(record.levels and record.levels.shared_images and len(levels) > 1)
     if shared_images:
         sidecar["shared_images"] = True
-    if blended_levels:
+    if blended:
         sidecar["blend"] = {
-            "attributes": {"position": "_NEXT_POSITION", "normal": "_NEXT_NORMAL"},
+            "attributes": {"position": "_NEXT_POSITION", "normal": "_NEXT_NORMAL",
+                           "texcoord_0": "_NEXT_TEXCOORD_0"},
             "frame": "node",
-            "levels": blended_levels,
+            "levels": [row["level"] for row in blended],
+            "gap_m": [row["gap_m"] for row in blended],
         }
     # As each GLB lists them: once each, in order of first use (a material can be in several nodes' meshes).
     materials_by_level = [
