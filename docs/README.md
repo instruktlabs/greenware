@@ -21,6 +21,7 @@ experimental.
 | See the shape before painting | [Clay views](authoring.md#inspect-the-shape-in-clay) | Check front, profile, plan and both corners. Replay the same cameras with materials. |
 | Find a loose part | [Pipit truck](../examples/pipit/README.md) | Check which surfaces touch and how a wheelbase change affects the cargo point. |
 | Connect an agent or move a project | [Workspaces](workspaces.md) | Confirm the active root and targets. Keep local edits when upgrading. |
+| Move to a newer Greenware | [Upgrade notes](upgrading.md) | Rebuild one asset the notes name, and look at it under a light. |
 | Inspect a received model | [Program trust](program-trust.md) | Use `first_look` on the asset. Decide separately whether to run its code. |
 | See what an edit changed | [Compare two pictures](vision.md) | Draw both with one saved camera. Look at more than one angle. |
 | Review many views or a motion | [Review a set of captures](qa.md) | Keep some views out of sight while you work, then read those first. |
@@ -57,8 +58,7 @@ editable program. Keep the source bundle for revisions.
   [place objects on slopes](terrain.md) and decide which environment settings to apply
   in the game. [Frostwater](../examples/frostwater/README.md) has a water-level change
   to check against the bridge and reeds. [Blend between far levels](level-blends.md) hides
-  the change of mesh as the camera moves away.
-  to check against the bridge and reeds. [Ribbons, leaves and hair cards](guides.md)
+  the change of mesh as the camera moves away. [Ribbons, leaves and hair cards](guides.md)
   follow a path from NumPy or Blender.
 - **Crowds.** [Many copies of a few models](instancing.md) covers looks, levels and baked clips.
 
