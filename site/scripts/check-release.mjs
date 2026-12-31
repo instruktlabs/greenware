@@ -117,6 +117,8 @@ const expectedCovers = [
   'aurelian-800', 'aurelian-1600', 'tides-800', 'tides-1600', 'tides-2304',
   'gate-960', 'clock-960', 'pump-960', 'port-960', 'saltline-800', 'saltline-1600',
   'dove-800', 'dove-1600',
+  ...['ski-sim-800', 'ski-sim-1600', 'rough-house-800', 'rough-house-1600', 'objekt-62-800', 'objekt-62-1600', 'sperm-whale-800', 'sperm-whale-960',
+    'plow-empire-800', 'plow-empire-1600', 'mongu-world-800', 'mongu-world-1600'].map(n => 'game-' + n),
 ]
 expected.push('stills/greenware-social.jpg')
 for (const cover of expectedCovers) expected.push('stills/' + cover + '.webp')

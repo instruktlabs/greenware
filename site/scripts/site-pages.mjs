@@ -106,6 +106,28 @@ export function readModelData(siteRoot = SITE_ROOT) {
   return models
 }
 
+// Our own games. Name only what Greenware makes in each one, and use a picture that shows it.
+export const GAMES = [
+  { title: 'Ski Sim', still: 'ski-sim', wide: 1600, engine: 'three.js',
+    alt: 'A skier in purple and teal crosses both skis in the air above snowy trees and a chairlift',
+    made: 'Greenware makes the skier, gear, trees and chairlifts.', url: 'https://skisim.app/', link: 'Play Ski Sim' },
+  { title: 'Rough House', still: 'rough-house', wide: 1600, engine: 'three.js',
+    alt: 'Two kickboxers face each other in a dark arena with lit stairs behind the cage',
+    made: 'Greenware makes the fighters, their gloves and shorts, and the arena. The crowd grew from a Greenware program too.', url: 'https://roughhouse.app/', link: 'Play Rough House' },
+  { title: 'OBJEKT-62', still: 'objekt-62', wide: 1600, engine: 'Godot',
+    alt: 'A person walks across a desert toward a white ship with four round engines and an open ramp',
+    made: 'Greenware makes the ship, the suit, the weapons and the machines you build.', status: 'New version in development' },
+  { title: 'Sperm Whale Simulator', still: 'sperm-whale', wide: 960, engine: 'Godot',
+    alt: 'An oceanic whitetip shark swims through clear blue water',
+    made: 'Greenware makes the sharks, rays, fish, small squid and boats.', url: 'https://spermwhalesim.com/', link: 'See the trailer' },
+  { title: 'Plow Empire', still: 'plow-empire', wide: 1600, engine: 'Roblox',
+    alt: 'Two big trucks with toothy red plows push snow down a street of snow-covered houses',
+    made: 'Greenware makes the trucks, the houses, Main Street and the treasures under the snow.' },
+  { title: 'Mongu World', still: 'mongu-world', wide: 1600, engine: 'Terrakotta',
+    alt: 'Round orange creatures sit on clay and thatch letters that spell Mongu World in a green valley',
+    made: 'Greenware makes the villages, the wildlife and the title you can climb.' },
+]
+
 export const PLATFORM_MATRIX = Object.freeze([
   {
     target: 'three.js (Chrome / Chromium)',
@@ -2271,6 +2293,18 @@ export function enrichHomeHtml(html, { released = false, indexable, figure = tru
             </div>
           </article>`)).join('\n          ')
 
+  const staticGames = GAMES.map(g => `<article class="game">
+            <div class="picture">
+              <img src="/stills/game-${g.still}-800.webp" srcset="/stills/game-${g.still}-800.webp 800w, /stills/game-${g.still}-${g.wide}.webp ${g.wide}w" sizes="(max-width: 760px) 91vw, 45vw" alt="${escapeHtml(g.alt)}" width="1600" height="900" loading="lazy">
+              <span class="chip">${escapeHtml(g.engine)}</span>
+            </div>
+            <h3>${escapeHtml(g.title)}</h3>
+            <p>${escapeHtml(g.made)}</p>
+            ${g.url
+              ? `<a class="text-link" href="${g.url}" target="_blank" rel="noopener noreferrer">${escapeHtml(g.link)} ${svgIcon('up')}</a>`
+              : `<span class="mono">${escapeHtml(g.status ?? 'In development')}</span>`}
+          </article>`).join('\n          ')
+
   const staticComparison = `${formatNumber(models.sparse.triangles)} triangles (3 arches, ${formatMb(models.sparse.bytes)}) vs ${formatNumber(models.aurelian.triangles)} triangles (6 arches, ${formatMb(models.aurelian.bytes)}) · ${models.aurelian.primitives} mesh primitives. Both builds come from aurelian.gw.py.`
 
   const staticDestinations = PLATFORM_MATRIX.map((row, idx) =>
@@ -2308,6 +2342,7 @@ export function enrichHomeHtml(html, { released = false, indexable, figure = tru
     .replace('<!--HEAD_SEO-->', headInject)
     .replace('<!--STATIC_HERO_COUNTER-->', staticHeroCounter)
     .replace('<!--STATIC_CARDS-->', staticCards)
+    .replace('<!--STATIC_GAMES-->', staticGames)
     .replace('<!--STATIC_COMPARISON-->', escapeHtml(staticComparison))
     .replace('<!--STATIC_DESTINATIONS-->', staticDestinations)
     .replace('<!--STATIC_HANDOVER-->', staticHandover)
