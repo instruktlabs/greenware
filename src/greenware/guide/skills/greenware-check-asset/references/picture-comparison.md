@@ -22,6 +22,8 @@ greenware compare_views --out reviews/<asset> --before out/<asset>/pictures/befo
 - To compare outlines, say what is foreground: `alpha=True`, `background=[r, g, b]` or `masks=[before, after]`.
   `silhouette_iou` of 1 is the same outline.
 - For several angles, give `pairs` by name in one call, up to 16. An unchanged front view can hide a change in depth.
+- For more than 16 views, a motion, or object ID, depth and normal pictures from an engine, use `qa_run` with a JSON
+  manifest: `discover(ids=["api:qa_run"])` has its fields. Read its warnings first.
 - Report a change with its picture. The numbers do not say whether it was intended, and no value of them means
   that an asset is right: `measure`, `check` and `matrix` answer that.
 

@@ -518,4 +518,4 @@ def test_no_operation_is_added():
     from greenware.ops.table import load_all
 
     assert sorted(load_all()) == ["build", "check", "compare_views", "discover", "edit", "importers", "init", "matrix",
-                                  "measure", "picture", "roblox", "sheet", "source", "update"]
+                                  "measure", "picture", "qa_run", "roblox", "sheet", "source", "update"]

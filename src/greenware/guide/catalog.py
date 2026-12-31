@@ -455,6 +455,8 @@ def _api_entries() -> list[dict[str, Any]]:
     from greenware.bundle.values import SETS
     from greenware.matrix.placed import headless_runbook
     from greenware.measure._pictures import PICTURE_PIXELS
+    from greenware.measure.capture import MOST_VIEWS as MOST_CAPTURES
+    from greenware.measure.capture import WORK_PIXELS
     from greenware.measure.report import REPORT_CHARS
     from greenware.measure.vision import MOST_REGIONS
     from greenware.matrix.run import TIMEOUTS
@@ -1213,6 +1215,37 @@ def _api_entries() -> list[dict[str, Any]]:
             example="compare_views('review', before='a.png', after='b.png')",
             limitations=("It measures pictures, not the asset. A change can be intended, and an unchanged outline can "
                          "hide a change of depth: compare more than one angle.",),
+        ),
+        _entry(
+            "api:qa_run",
+            "api",
+            "qa_run",
+            "Review a set of matched pictures an engine saved, before and after a change: many views, changed objects, depth "
+            "and normals, held-out views, and motion over a sequence.",
+            tags=("workflow", "visual", "inspect", "qa", "motion", "engine", "opencv"),
+            aliases=("capture review", "qa run", "visual regression set", "motion review", "sparkles", "optical flow"),
+            contract={
+                "manifest": "JSON beside the pictures: {'schema': 'greenware.capture/1', 'views': [{'name': 'front', 'before': "
+                            "'before/front.png', 'after': 'after/front.png'}, ...]}. Files are in its folder or below. "
+                            "Optional at the top: asset, scene, metadata, and labels such as {'2': 'door'} for IDs.",
+                "view": "optional: regions, threshold, matte, and alpha, background with tolerance, or masks, as compare_views "
+                        "has them; camera, light and pose, your own names; split 'holdout' for a view kept out of sight "
+                        "while working, else 'train'",
+                "data": "optional PNGs. ids: the after picture's objects, grey or R + 256 G + 65536 B, 0 is background. depth: "
+                        "two linear grey pictures, with depth_scale and depth_threshold. normals: two RGB pictures in one "
+                        "frame, with normal_degrees (5).",
+                "sequence": "sequence, a name, and frame, a number, on two or more views with the same camera, light and split, "
+                            "evenly spaced. Each side is measured frame by frame: movement in pixels, and repeated frames. "
+                            "new_repeats counts frames that stand still only after the change.",
+                "sparkles": "finds specks and thin streaks at least this much brighter than their surroundings, and says if the "
+                            "other picture has them and if they last more than one frame",
+                "flow": "takes movement out between frames and measures the colour change that is left. Needs a sequence.",
+                "answer": "warnings to look at first, the most changed views, sequences, and totals for each split. qa.json has "
+                          "every measure, and index.html shows every pair with a slider.",
+            },
+            limits=f"{MOST_CAPTURES} views, {WORK_PIXELS / 1e6:,.0f} million pixels in all; out must be new",
+            example="qa_run('captures.json', 'review')",
+            limitations=("It draws nothing: your engine saves the pictures. Its warnings are reasons to look, not faults.",),
         ),
         _entry(
             "api:picture",
