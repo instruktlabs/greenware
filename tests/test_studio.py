@@ -127,6 +127,17 @@ def test_a_refused_study_leaves_nothing_behind(pair, tmp_path, given, message):
     assert caught.value.next and not (tmp_path / "out").exists()
 
 
+def test_a_study_whose_review_fails_leaves_nothing_behind(pair, tmp_path, monkeypatch):
+    def fail(manifest, out):
+        assert Path(manifest).is_file()
+        raise OSError("disk full")
+
+    monkeypatch.setattr("greenware.ops.qa_run.qa_run", fail)
+    with pytest.raises(OSError, match="disk full"):
+        study(pair / "new.glb", tmp_path / "out", size=64)
+    assert not (tmp_path / "out").exists()
+
+
 def test_a_material_can_be_hidden_when_only_one_file_has_it(pair, tmp_path):
     doc, binary = parse_glb((pair / "new.glb").read_bytes())
     doc["materials"].append({"name": "proxy"})

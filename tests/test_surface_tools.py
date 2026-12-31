@@ -11,7 +11,7 @@ from types import SimpleNamespace
 import pytest
 
 import greenware
-from greenware._optional import PACKAGES, optional
+from greenware._optional import PACKAGES, needed_by
 from greenware.errors import GreenwareError
 from greenware.guide.catalog import all_entries
 from greenware.ops.discover import discover
@@ -87,13 +87,12 @@ def test_a_missing_package_is_named_with_the_command_that_installs_it(monkeypatc
         assert PACKAGES[name][1] in refused.value.next and sys.executable in refused.value.next
 
 
-def test_a_package_that_is_there_and_broken_says_so_itself(monkeypatch):
-    def broken(module):
-        raise ImportError("a DLL is missing")
-
-    monkeypatch.setattr("greenware._optional.import_module", broken)
-    with pytest.raises(ImportError, match="a DLL is missing"):
-        optional("scipy.sparse", "diffuse_field")
+@pytest.mark.parametrize("fault", [ImportError("a DLL is missing"),
+                                   ModuleNotFoundError("No module named 'part'", name="part")])
+def test_a_package_that_is_there_and_broken_says_so_itself(fault):
+    with pytest.raises(type(fault)) as raised, needed_by("diffuse_field"):
+        raise fault
+    assert raised.value is fault
 
 
 def test_the_packages_named_are_the_ones_the_extras_bring():

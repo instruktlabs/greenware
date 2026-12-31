@@ -7,7 +7,7 @@ from __future__ import annotations
 import numpy as np
 
 from greenware._arrays import real, reals, triples, whole
-from greenware._optional import optional
+from greenware._optional import needed_by
 
 __all__ = ["diffuse_field"]
 
@@ -31,7 +31,9 @@ def diffuse_field(vertices, faces, values, *, sigma, steps=4):
     steps = whole(steps, "steps", 1)
     if not len(f) or sigma == 0:
         return out
-    sparse, linalg = optional("scipy.sparse", "diffuse_field"), optional("scipy.sparse.linalg", "diffuse_field")
+    with needed_by("diffuse_field"):
+        from scipy import sparse
+        from scipy.sparse import linalg
     ids, local = np.unique(f, return_inverse=True)
     local = local.reshape(-1, 3)
     pos = p[ids]

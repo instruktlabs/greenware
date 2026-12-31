@@ -13,7 +13,7 @@ from dataclasses import dataclass
 import numpy as np
 
 from greenware._arrays import flags, real, reals, triples
-from greenware._optional import optional
+from greenware._optional import needed_by
 from greenware.measure.patch import PatchSamples
 
 __all__ = ["SurfaceEdit", "edit_surface", "nearest_samples"]
@@ -75,7 +75,8 @@ def nearest_samples(vertices, faces, points, *, max_distance):
     f = triples(faces, "faces", len(p))
     places = reals(points, "points", (None, 3))
     limit = real(max_distance, "max_distance", above=0)
-    igl = optional("igl", "nearest_samples")
+    with needed_by("nearest_samples"):
+        import igl
     _with_area(p, f)
     square, index, closest = igl.point_mesh_squared_distance(places, p, f.astype(np.int64))
     gap = np.sqrt(square)
@@ -128,8 +129,10 @@ def edit_surface(vertices, faces, samples, offsets, *, radius, strength=256.0, p
         if dimension > 3 or not axes.any(axis=2).all():
             raise ValueError("directions needs 1 to 3 rows per sample, none of them all zeros")
     target = reals(offsets, "offsets", (k, dimension))
-    igl = optional("igl", "edit_surface")
-    sparse, linalg = optional("scipy.sparse", "edit_surface"), optional("scipy.sparse.linalg", "edit_surface")
+    with needed_by("edit_surface"):
+        import igl
+        from scipy import sparse
+        from scipy.sparse import linalg
 
     # Measured in radii, so the same edit at another scale has the same answer. Offsets stay in the mesh's units.
     used, local = np.unique(f, return_inverse=True)

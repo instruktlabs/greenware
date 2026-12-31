@@ -13,6 +13,7 @@ from dataclasses import replace
 from hashlib import sha256
 import json
 from pathlib import Path
+from shutil import rmtree
 from typing import Any
 
 import numpy as np
@@ -84,21 +85,25 @@ def study(asset, out, *, reference=None, views=None, held_back=None, hide=(), tu
             if not any(entry["owners"]):
                 raise Fault(f"the view {view['label']!r} shows nothing of the file {side}",
                             "Aim it at something both files have.")
-    capture = out / "capture"
-    rows = [_save(capture, i, split, view, {side: drawn[side][i] for side in drawn})
-            for i, (split, view) in enumerate(cameras)]
-    manifest = {
-        "schema": "greenware.capture/1", "asset": Path(asset).stem,
-        "scene": "clay and materials" if reference is None else "reference and candidate",
-        "labels": {str(i): " / ".join(filter(None, (p.name, p.material_name)))
-                   for i, p in enumerate(sides["after"][1], start=1)},
-        "metadata": {"turn": turn, "cameras": wanted,
-                     **{side: {"sha256": sha256(files[side][1]).hexdigest(), "hide": hidden[side], "left_out": notes}
-                        for side, (_, _, notes) in sides.items()}},
-        "views": rows}
-    path = capture / MANIFEST
-    path.write_text(json.dumps(manifest, indent=2, allow_nan=False) + "\n", encoding="utf-8", newline="\n")
-    return qa_run(str(path), str(out / "review"))
+    try:  # a study that cannot be finished leaves no folder behind
+        capture = out / "capture"
+        rows = [_save(capture, i, split, view, {side: drawn[side][i] for side in drawn})
+                for i, (split, view) in enumerate(cameras)]
+        manifest = {
+            "schema": "greenware.capture/1", "asset": Path(asset).stem,
+            "scene": "clay and materials" if reference is None else "reference and candidate",
+            "labels": {str(i): " / ".join(filter(None, (p.name, p.material_name)))
+                       for i, p in enumerate(sides["after"][1], start=1)},
+            "metadata": {"turn": turn, "cameras": wanted,
+                         **{side: {"sha256": sha256(files[side][1]).hexdigest(), "hide": hidden[side], "left_out": notes}
+                            for side, (_, _, notes) in sides.items()}},
+            "views": rows}
+        path = capture / MANIFEST
+        path.write_text(json.dumps(manifest, indent=2, allow_nan=False) + "\n", encoding="utf-8", newline="\n")
+        return qa_run(str(path), str(out / "review"))
+    except BaseException:
+        rmtree(out, ignore_errors=True)
+        raise
 
 
 def _open(path) -> tuple[Path, bytes]:

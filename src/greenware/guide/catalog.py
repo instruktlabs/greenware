@@ -1189,33 +1189,30 @@ def _api_entries() -> list[dict[str, Any]]:
             aliases=("image diff", "picture comparison", "visual regression", "heatmap", "silhouette comparison"),
             contract={
                 "pictures": "before and after, or pairs={'front': {'before': 'a.png', 'after': 'b.png'}, ...}. PNG, JPEG, "
-                            "WebP, BMP or TIFF, both of one size and from one camera. For Greenware pictures, draw both "
-                            "with each=True, the second with cameras='<first>.cameras.json', follow=False, and compare "
-                            "their <name>.1.png files, which have no title. Use lossless files.",
-                "settings": "options holds settings for every pair. A pair can carry its own beside before and after, "
-                            "and None there switches a shared one off.",
-                "regions": f"{{'name': [x, y, width, height]}} in whole pixels from the top left, up to {MOST_REGIONS} for a "
-                           "view. Each is measured and cropped.",
-                "foreground": "The whole frame counts unless one of these is given. alpha=True: what the pictures' alpha "
-                              "covers by half or more. background=[r, g, b]: all but that colour, within tolerance (12) in "
-                              "each channel. masks=['a.png', 'b.png']: white is foreground. Outlines are then compared too.",
+                            "WebP, BMP or TIFF, of one size and camera, best lossless. For Greenware pictures draw both with "
+                            "each=True, the second with cameras='<first>.cameras.json', follow=False, and compare their "
+                            "<name>.1.png files, which have no title.",
+                "settings": "options is for every pair. A pair can carry its own beside before and after, and None there "
+                            "switches one off.",
+                "regions": f"{{'name': [x, y, width, height]}} in pixels from the top left, up to {MOST_REGIONS} a view, each "
+                           "measured and cropped",
+                "foreground": "the whole frame, or one of these. alpha=True: what alpha covers by half or more. "
+                              "background=[r, g, b]: all but that colour, within tolerance (12) in each channel. "
+                              "masks=['a.png', 'b.png']: white is foreground. Outlines are then compared too.",
                 "matte": "[r, g, b], the colour a partly transparent picture is shown over. Without it or alpha such a "
-                         "picture is refused, since its stored colours are not what a screen shows.",
+                         "picture is refused.",
                 "threshold": "a pixel counts as changed when a channel differs by this many of 255 or more (18), or when "
                              "one outline covers it and the other does not",
-                "sensor_shift": "[right, down] in whole pixels, for a second picture drawn with the camera's window moved "
-                                "by that much. Shading that sticks to the screen then shows as change, and shading on the "
-                                "surface does not. Compares the whole frame.",
-                "answer": "for each view and region changed_px, rms and max_delta; for each view also mean_delta over all "
-                          "pixels compared, silhouette_iou (1 is the same outline) and edge_p95_px, how far apart 95% of "
-                          "the edges are at most. largest_changes gives up to five boxes [x, y, width, height].",
+                "sensor_shift": "[right, down] in whole pixels, for a second picture whose camera window moved by that much. "
+                                "Shading that sticks to the screen then shows as change. Compares the whole frame.",
+                "answer": "for each view and region changed_px, rms and max_delta; for each view also mean_delta, "
+                          "silhouette_iou (1 is the same outline), edge_p95_px, how far apart 95% of the edges are at most, "
+                          "and largest_changes, up to five boxes [x, y, width, height]",
                 "files": "overview.png, views.json, and in view-00 and on: change.png (brighter is a larger change, pink is "
-                         "covered only before and cyan only after), outlines.png, and crops of before, after and change",
+                         "covered only before and cyan only after), outlines.png, and crops",
             },
             limits=f"{MOST_VIEWS} pairs, {PICTURE_PIXELS:,} pixels a picture; out must be new",
-            example="compare_views('reviews/door', before='door-a.png', after='door-b.png', "
-                    "options={'regions': {'hinge': [40, 60, 80, 120]}})",
-            example_line="compare_views('review', before='a.png', after='b.png')",
+            example="compare_views('review', before='a.png', after='b.png')",
             limitations=("It measures pictures, not the asset. A change can be intended, and an unchanged outline can "
                          "hide a change of depth: compare more than one angle.",),
         ),
@@ -1645,7 +1642,7 @@ def _surface_tools_entry() -> dict[str, Any]:
     return _entry(
         "technique:surface-tools",
         "technique",
-        "Pick, reshape and repair a mesh's surface",
+        "Pick, reshape and repair a mesh surface",
         "Find the triangle behind a pixel, pull a surface, carry relief between meshes, mend folds and slivers.",
         tags=("technique", "surface", "repair", "relief", "sliver", "pick"),
         aliases=("surface tools", "pick_surface", "nearest_samples", "edit_surface", "extract_patch", "disk_chart",
