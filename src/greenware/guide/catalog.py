@@ -454,8 +454,11 @@ def _api_entries() -> list[dict[str, Any]]:
     from greenware.levels.showing import SMALLEST_PX
     from greenware.bundle.values import SETS
     from greenware.matrix.placed import headless_runbook
+    from greenware.measure._pictures import PICTURE_PIXELS
     from greenware.measure.report import REPORT_CHARS
+    from greenware.measure.vision import MOST_REGIONS
     from greenware.matrix.run import TIMEOUTS
+    from greenware.ops.compare_views import MOST_VIEWS
     from greenware.ops.source import AROUND_MAX
     from greenware.readback import MAX_LEVEL
     from greenware.view.asks import MAX_SIDE, MAX_VIEWS, MIN_SIDE
@@ -1173,6 +1176,43 @@ def _api_entries() -> list[dict[str, Any]]:
             limits=view_time,
             example="sheet('out/crate', sides=['front', 'left'], parts=['door', 'frame'])",
             limitations=("Over MCP, call picture with no cameras: it draws the same sheet.",),
+        ),
+        _entry(
+            "api:compare_views",
+            "api",
+            "compare_views",
+            "Compare saved pictures of one view before and after a change, or from two engines: changed pixels, where "
+            "they are, colour difference and whether the outline moved.",
+            tags=("workflow", "visual", "inspect", "qa", "opencv"),
+            aliases=("image diff", "picture comparison", "visual regression", "heatmap", "silhouette comparison"),
+            contract={
+                "pictures": "before and after, or pairs={'front': {'before': 'a.png', 'after': 'b.png'}, ...}. PNG, JPEG, "
+                            "WebP, BMP or TIFF, of one size and camera, best lossless. For Greenware pictures draw both with "
+                            "each=True, the second with cameras='<first>.cameras.json', follow=False, and compare their "
+                            "<name>.1.png files, which have no title.",
+                "settings": "options is for every pair. A pair can carry its own beside before and after, and None there "
+                            "switches one off.",
+                "regions": f"{{'name': [x, y, width, height]}} in pixels from the top left, up to {MOST_REGIONS} a view, each "
+                           "measured and cropped",
+                "foreground": "the whole frame, or one of these. alpha=True: what alpha covers by half or more. "
+                              "background=[r, g, b]: all but that colour, within tolerance (12) in each channel. "
+                              "masks=['a.png', 'b.png']: white is foreground. Outlines are then compared too.",
+                "matte": "[r, g, b], the colour a partly transparent picture is shown over. Without it or alpha such a "
+                         "picture is refused.",
+                "threshold": "a pixel counts as changed when a channel differs by this many of 255 or more (18), or when "
+                             "one outline covers it and the other does not",
+                "sensor_shift": "[right, down] in whole pixels, for a second picture whose camera window moved by that much. "
+                                "Shading that sticks to the screen then shows as change. Compares the whole frame.",
+                "answer": "for each view and region changed_px, rms and max_delta; for each view also mean_delta, "
+                          "silhouette_iou (1 is the same outline), edge_p95_px, how far apart 95% of the edges are at most, "
+                          "and largest_changes, up to five boxes [x, y, width, height]",
+                "files": "overview.png, views.json, and in view-00 and on: change.png (brighter is a larger change, pink is "
+                         "covered only before and cyan only after), outlines.png, and crops",
+            },
+            limits=f"{MOST_VIEWS} pairs, {PICTURE_PIXELS:,} pixels a picture; out must be new",
+            example="compare_views('review', before='a.png', after='b.png')",
+            limitations=("It measures pictures, not the asset. A change can be intended, and an unchanged outline can "
+                         "hide a change of depth: compare more than one angle.",),
         ),
         _entry(
             "api:picture",
@@ -2457,7 +2497,7 @@ def capabilities_report() -> dict[str, Any]:
 
     operations = load_all(collection=True)
     pkgs = {}
-    for mod in ("numpy", "scipy", "shapely", "manifold3d", "wgpu", "PIL", "pydantic", "fastmcp"):
+    for mod in ("numpy", "scipy", "shapely", "manifold3d", "wgpu", "PIL", "pydantic", "fastmcp", "cv2"):
         pkgs[mod] = importlib.util.find_spec(mod) is not None
     # Which engines matrix can reach here. Only whether each is found: a path is the machine's own business.
     from greenware.errors import GreenwareError

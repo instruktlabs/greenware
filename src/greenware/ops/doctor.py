@@ -103,6 +103,29 @@ def _has_playwright() -> bool:
         return False
 
 
+def _opencv_problem() -> str | None:
+    """What is wrong with the installed OpenCV. opencv-python, opencv-contrib-python and their headless forms all
+    write one cv2 folder: the last one installed wins, and removing one takes files from the others."""
+    from importlib import metadata
+
+    from greenware.errors import Fault
+    from greenware.measure._pictures import opencv
+
+    # By the files each package's record lists, whether or not they are still there. An entry that owns none is no
+    # clash: some package managers add one under a second name.
+    sharing = sorted({d.name for d in metadata.distributions() if "opencv" in (d.name or "").lower()
+                      and any(line.startswith("cv2/") for line in (d.read_text("RECORD") or "").splitlines())})
+    again = "install opencv-python-headless (python -m pip install, or uv pip install)"
+    if len(sharing) > 1:
+        return (f"{' and '.join(sharing)} are installed together, and they overwrite each other's cv2 files. Uninstall "
+                f"them all, then {again}. Give a project that needs another OpenCV package an environment of its own.")
+    try:
+        opencv()
+    except Fault as fault:
+        return f"{fault}. " + (f"Uninstall {sharing[0]}, then {again}." if sharing else f"I{again[1:]}.")
+    return None
+
+
 def doctor(smoke: bool = False) -> ClientReport:
     """Check this Python, Greenware install, workspace, build record storage and optional readers.
 
@@ -121,6 +144,8 @@ def doctor(smoke: bool = False) -> ClientReport:
     elif Path(launcher).absolute().parent.resolve() != Path(sysconfig.get_path("scripts")).resolve():
         issues.append("The launcher is in a different scripts directory. Check PATH or use python -m greenware.")
     if problem := probe_record():
+        issues.append(problem)
+    if problem := _opencv_problem():
         issues.append(problem)
     result = None
     if smoke:

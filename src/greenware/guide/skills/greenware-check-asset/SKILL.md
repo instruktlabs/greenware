@@ -87,6 +87,9 @@ Glass and cutouts become opaque. Replay the cameras in colour to check seams and
 For far levels and poses use `kind="sheet", clay=True` and open the returned file.
 Sheets have no saved cameras. Repeat with `kind="sheet"` alone to see the finish.
 
+**What an edit changed.** `compare_views` measures two saved pictures of one view. See
+[references/picture-comparison.md](references/picture-comparison.md).
+
 **Engines.** `matrix(bundle="out/<asset>", engines=[...])`, or no `engines` for the declared targets (of `unreal`,
 `unity`, `godot`, `blender`, `three`), imports the bundle into each and reads it back: it passes with `ok: true` and
 no mismatches. For one engine, inspect its `picture.png` and `sheet-*.png` under the bundle's

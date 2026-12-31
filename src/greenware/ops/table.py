@@ -701,7 +701,7 @@ def operation(name: str, *, pictures: bool = False, mcp: bool = True, targets: t
 
 def load_all(*, collection: bool = False) -> dict[str, Op]:
     """Authoring operations, plus the collection tools when requested."""
-    from greenware.ops import build, check, discover, importers, init, matrix, measure, picture, roblox, sheet, source, update  # noqa: F401
+    from greenware.ops import build, check, compare_views, discover, importers, init, matrix, measure, picture, roblox, sheet, source, update  # noqa: F401
 
     if collection:
         from greenware.ops import checkout, export, first_look, library, remix  # noqa: F401
