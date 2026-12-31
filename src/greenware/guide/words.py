@@ -70,6 +70,13 @@ WORDS: tuple[tuple[str, tuple[str, ...]], ...] = (
     ("opencv", ("api:compare_views",)),
     ("silhouette comparison", ("api:compare_views", "api:measure")),
     ("screen space noise", ("api:compare_views",)),
+    ("match photo", ("technique:camera-match", "api:compare_views")),
+    ("camera match", ("technique:camera-match",)),
+    ("match camera", ("technique:camera-match", "api:picture")),
+    ("align picture", ("technique:camera-match",)),
+    ("align image", ("technique:camera-match",)),
+    ("image registration", ("technique:camera-match",)),
+    ("reference photo", ("technique:camera-match",)),
     # Attachment points.
     ("socket", ("api:attach",)),
     ("attachment", ("api:attach",)),

@@ -19,6 +19,7 @@ For an eyelid, a ripple or a dent that joints do badly, see [Add shape keys](sha
 | Connect an agent or move a project | [Workspaces](workspaces.md) | Confirm the active root and targets. Keep local edits when upgrading. |
 | Inspect a received model | [Program trust](program-trust.md) | Use `first_look` on the asset. Decide separately whether to run its code. |
 | See what an edit changed | [Compare two pictures](vision.md) | Draw both with one saved camera. Look at more than one angle. |
+| Draw an asset from a photo's camera | [Match a camera](landmarks.md) (experimental) | Hold one marked point back and read its error. |
 | Save a version or remix it | [Collections](collections.md) | Record the reviewed generation. Keep its credit through the next edit. |
 | Deliver without shipping Python | [Game copies](collections.md) and [engine checks](engines.md) | Give the importer the runtime folder. Retain the author bundle for future revisions. |
 | Update an object already in a game | [Rehearse an update](engines.md#rehearse-an-update) | Try a bad revision and a good one. Reopen the saved scene after both. |
