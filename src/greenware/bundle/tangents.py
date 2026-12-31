@@ -1,7 +1,8 @@
 """Angle-weighted tangent frames for UV0 on the final, emitted surface.
 
-Build in each node's glTF frame. A reflected chart needs the opposite
-bitangent. Split a shared vertex on that boundary and carry every other
+Build in each node's glTF frame. The bitangent, cross(N, T) * w, points up
+the picture, against +V, so green above 128 leans that way in every reader
+that follows glTF. A reflected chart needs the opposite bitangent. Split a shared vertex on that boundary and carry every other
 attribute, including rig shares, to its copy. This is a local frame
 generator, not an exact implementation of a particular external baker.
 """
@@ -37,8 +38,8 @@ def _split(p, negative):
         p = replace(p, indices=tri, positions=copy(p.positions), normals=copy(p.normals), uv0=copy(p.uv0),
                     uv_sets={k: copy(v) for k, v in p.uv_sets.items()}, colors=copy(p.colors),
                     joints=copy(p.joints), weights=copy(p.weights))
-    sign = np.ones(len(p.positions))
-    sign[tri[negative]] = -1.
+    sign = np.full(len(p.positions), -1.)
+    sign[tri[negative]] = 1.
     return p, sign
 
 

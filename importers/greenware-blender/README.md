@@ -73,8 +73,8 @@ In the Shader Editor, follow **Normal** on the Principled shader to the
 tangent-space Normal Map. It uses `UV0` and packed **Non-Color** image data.
 Set the **Normal Scale** value node to change relief. The graph scales
 the X and Y deviations before normalization. Blender rebuilds the tangent
-basis from the UV layer. The graph negates the green deviation to account
-for the imported V-axis flip. Keep the Normal Map node at unit **Strength**
+basis from the UV layer. Green above the middle leans up the picture, as
+in glTF. Keep the Normal Map node at unit **Strength**
 for glTF scaling. The receipt flags a second strength adjustment as unreadable.
 
 The **glTF Material Output** group stores ambient occlusion. Its input

@@ -68,7 +68,7 @@ def _marks(rng,n,brush):
 
 def _relief(h,spacing):
     left,right = np.roll(h,1,1),np.roll(h,-1,1)
-    down,up = np.roll(h,1,0),np.roll(h,-1,0)
+    up,down = np.roll(h,1,0),np.roll(h,-1,0)
     du,dv = (left-right)/(2.*spacing),(down-up)/(2.*spacing)
     inv = 1./np.sqrt(1.+du*du+dv*dv)
     normal = _byte(127.5*(1.+np.stack((du*inv,dv*inv,inv),axis=-1)))

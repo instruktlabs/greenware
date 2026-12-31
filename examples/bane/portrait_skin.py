@@ -290,7 +290,7 @@ def _finish(height,span=SPAN):
         a = height[rows]
         above,below = height[np.minimum(rows+1,h-1)],height[np.maximum(rows-1,0)]
         right,left = np.roll(a,-1,axis=1),np.roll(a,1,axis=1)
-        du,dv = (left-right)*(.5*sx),(below-above)*(.5*sy)
+        du,dv = (left-right)*(.5*sx),(above-below)*(.5*sy)
         inv = 1./np.sqrt(1.+du*du+dv*dv)
         normal[rows] = _byte(127.5*(1.+np.stack((du*inv,dv*inv,inv),axis=-1)))
         slope = np.zeros_like(a)

@@ -343,8 +343,8 @@ def _normal_settings(node):
     if encode.operation != "MULTIPLY_ADD" or decode.operation != "MULTIPLY_ADD":
         raise _Unread("the two tangent-space operations have been edited")
     constant(encode.inputs[2], (.5, .5, .5))
-    constant(decode.inputs[1], (1., -1., 1.))
-    constant(decode.inputs[2], (-.5, .5, -.5))
+    constant(decode.inputs[1], (1., 1., 1.))
+    constant(decode.inputs[2], (-.5, -.5, -.5))
     amount = source(scale.inputs["X"], "VALUE")
     if (amount != source(scale.inputs["Y"], "VALUE") or scale.inputs["Z"].is_linked
             or scale.inputs["Z"].default_value != 1.0):
