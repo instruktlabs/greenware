@@ -3,7 +3,7 @@ import json
 
 import pytest
 
-from helpers.shard import TIMES, needs_gpu, shares, without_gpu
+from helpers.shard import TIMES, needs_gpu, recorded, shares, without_gpu
 
 NAMES = [f"tests/test_{f}.py::test_{i}" for f in "abcde" for i in range(40)]
 
@@ -25,9 +25,9 @@ def test_slow_tests_are_spread_out():
 
 
 def test_the_recorded_times_are_seconds_by_test():
-    if TIMES.is_file():
-        known = json.loads(TIMES.read_text(encoding="utf-8"))
-        assert known["quick_s"] > 0 and all(s > known["quick_s"] for s in known["slow"].values())
+    known = json.loads(TIMES.read_text(encoding="utf-8"))
+    assert known["quick_s"] > 0 and all(s > known["quick_s"] for s in known["slow"].values())
+    assert recorded({"a": 0.2, "b": 0.4, "c": 9.04}) == {"quick_s": 0.3, "slow": {"c": 9.0}}
 
 
 def test_only_the_listed_tests_are_left_out_and_a_stale_name_is_refused():

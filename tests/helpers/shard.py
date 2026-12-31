@@ -4,7 +4,12 @@
 
 Every test is in exactly one share. Shares are balanced with the seconds in tests/test_times.json, which lists the
 slow tests only: a test it does not name counts as a quick one, so a new test needs no entry. Neighbours in a file
-stay together where they can, since they often share a module's fixture."""
+stay together where they can, since they often share a module's fixture.
+
+To refresh the seconds, download a CI run's times and give this file the folder:
+
+    gh run download RUN --pattern "times-windows*" --dir out/times
+    python tests/helpers/shard.py out/times"""
 from __future__ import annotations
 
 import json
@@ -97,3 +102,23 @@ class _Record:
     def pytest_sessionfinish(self):
         self.path.parent.mkdir(parents=True, exist_ok=True)
         self.path.write_text(json.dumps(self.rows, indent=0, sort_keys=True), encoding="utf-8")
+
+
+SLOW_S = 2.0  # tests/test_times.json names a test that takes at least this long
+
+
+def recorded(rows: dict[str, float]) -> dict:
+    """What tests/test_times.json holds for these seconds by test."""
+    slow = {name: round(s, 1) for name, s in sorted(rows.items()) if s >= SLOW_S}
+    quick = [s for s in rows.values() if s < SLOW_S]
+    return {"quick_s": round(sum(quick) / max(1, len(quick)), 2), "slow": slow}
+
+
+if __name__ == "__main__":
+    import sys
+
+    found = {}
+    for file in sorted(Path(sys.argv[1]).rglob("*.json")):
+        found.update({name: row["s"] for name, row in json.loads(file.read_text(encoding="utf-8")).items()})
+    TIMES.write_text(json.dumps(recorded(found), indent=1, ensure_ascii=False) + "\n", encoding="utf-8", newline="\n")
+    print(f"{len(found)} tests, {len(recorded(found)['slow'])} of them slow, written to {TIMES}")
