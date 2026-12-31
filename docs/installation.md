@@ -82,6 +82,8 @@ If your shell cannot find the command, try `python -m greenware discover --capab
 python -c "import sys, greenware; print(sys.executable, greenware.__file__)"
 ```
 
+Greenware installs `opencv-python-headless` to compare pictures. It shares the `cv2` module with `opencv-python` and the `opencv-contrib` packages, and they overwrite each other when installed together. `greenware doctor` reports this. Follow [the repair steps](vision.md#if-opencv-does-not-load), or keep Greenware in an environment of its own.
+
 ## Switch an existing install
 
 For a **matching pair** from the same build with identical dependencies, you can replace just the portable package. Close running Greenware processes first. In the environment where the portable wheel already passes `pip check`, install the native wheel matching your system (for example `cp311-abi3-win_amd64.whl` on x86-64 Windows or your architecture’s `cp311-abi3-manylinux_…` wheel on Linux):
@@ -111,6 +113,7 @@ Specify extras on the wheel path as part of the original installation, for examp
 | Task | Python extra | Other requirements |
 | --- | --- | --- |
 | Model, measure, draw and export a basic asset | Base package | Graphics driver for previews |
+| Compare saved pictures | Base package | None |
 | Run the three.js comparison | `three` for Playwright | Installed Chrome. A game using the helper supplies its own compatible `three` package. |
 | Build exact solids | `solids` for Open Cascade | A matching binary dependency for your interpreter |
 | Solve automatic skin weights | `skin` for libigl | Explicit mesh weights can be authored with the base package. |
@@ -180,7 +183,7 @@ greenware discover --capabilities
 
 To use the environment you just synced without activating it, prefix Greenware commands with `uv run --no-sync` from the checkout. The editable installation uses Python by default. Building the [optional native wheel](native-wheel.md) requires a separate Rust toolchain.
 
-The lock file lists prebuilt packages for x86-64 Windows, Apple Silicon macOS, and x86-64 and ARM64 Linux, with two gaps. On an Intel Mac, the locked `cryptography` has no prebuilt package, so uv builds it from source, which needs Rust and OpenSSL. On ARM64 Linux, the optional `xatlas` builds from source, which needs a C++ compiler. The Intel Mac and ARM64 Linux configurations remain unverified.
+The lock file lists prebuilt packages for x86-64 Windows, Apple Silicon macOS, and x86-64 and ARM64 Linux, with three gaps. The locked `opencv-python-headless` has prebuilt packages for macOS 15 and later only. An install without the lock file picks an older OpenCV that supports macOS 13 on Apple Silicon and macOS 14 on Intel. On an Intel Mac, the locked `cryptography` has no prebuilt package, so uv builds it from source, which needs Rust and OpenSSL. On ARM64 Linux, the optional `xatlas` builds from source, which needs a C++ compiler. The Intel Mac and ARM64 Linux configurations remain unverified.
 
 **Apple silicon.** The native wheel passed checks on CPython 3.11, 3.12 and 3.13. The prebuilt xatlas wheel can produce different seams from x86-64 Windows and Linux. A [controlled xatlas source build](uv-portability.md) reproduced the reference charts in the UV regression check. Use that setup when a project needs the same automatic unwrap on each machine. The base package needs no xatlas compiler. Mac editor imports still need verification.
 

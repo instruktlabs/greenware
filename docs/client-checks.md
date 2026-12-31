@@ -7,7 +7,7 @@ python -m greenware doctor
 python -m greenware doctor --smoke
 ```
 
-The first command loads the catalog, shows Python, package and launcher paths, and checks whether Greenware can store build records. A missing optional reader is informational. A different scripts directory is a reason to inspect PATH. The check never executes an unknown launcher. Use `python -m greenware` to keep using that Python even when PATH points elsewhere.
+The first command loads the catalog, shows Python, package and launcher paths, and checks whether Greenware can store build records and whether OpenCV loads. Two OpenCV packages in one environment are [an issue to repair](vision.md#if-opencv-does-not-load). A missing optional reader is informational. A different scripts directory is a reason to inspect PATH. The check never executes an unknown launcher. Use `python -m greenware` to keep using that Python even when PATH points elsewhere.
 
 The optional smoke check runs CLI discovery, builds a small test asset, verifies the resulting GLB by rebuilding it, and decodes the preview in a temporary folder. Run one smoke check at a time on a machine sharing graphics work. Both commands accept `--json`. Keep the report local or remove machine-specific paths before sharing.
 

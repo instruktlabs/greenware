@@ -35,6 +35,16 @@ def _check(_):
     assert _good(tw.every_route("check", bundle=_bundle()))["ok"] is True
 
 
+def _compare_views(_):
+    from PIL import Image
+
+    for name, red in (("a.png", 90), ("b.png", 140)):
+        Image.new("RGB", (32, 24), (red, 80, 70)).save(name)
+    answer = _good(tw.every_route("compare_views", before=lambda: shutil.rmtree("review", ignore_errors=True),
+                                  out="review", pairs={"front": {"before": "a.png", "after": "b.png"}}))
+    assert answer["views"]["front"]["max_delta"] == 50 and len(answer["pictures"]) == len(tw.LAST_IMAGES) == 1
+
+
 def _discover(_):
     assert _good(tw.every_route("discover", query="loft"))["matches"]
 
