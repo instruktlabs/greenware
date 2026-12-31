@@ -13,7 +13,7 @@ from dataclasses import dataclass
 import numpy as np
 
 from greenware._arrays import flags, real, reals, triples, whole
-from greenware._optional import optional
+from greenware._optional import needed_by
 
 __all__ = ["FoldResult", "NormalAgreement", "PatchSamples", "disk_chart", "extract_patch", "normal_agreement",
            "sample_chart", "soften_folds"]
@@ -229,7 +229,9 @@ def disk_chart(positions, triangles, projection):
         raise ValueError(f"triangle {np.flatnonzero(flat)[0] // 3} has no area. Remove it or move its vertices apart")
     free = np.setdiff1d(np.arange(len(p)), boundary)
     if len(free):
-        sparse, linalg = optional("scipy.sparse", "disk_chart"), optional("scipy.sparse.linalg", "disk_chart")
+        with needed_by("disk_chart"):
+            from scipy import sparse
+            from scipy.sparse import linalg
         # A mean value weight is the tangent of half the angle at the vertex, over the edge's length. All are above
         # zero and the circle is convex, which is what keeps every triangle the right way round.
         cos = (d0 * d1).sum(1) / (m0 * m1)
@@ -270,7 +272,9 @@ def sample_chart(uv, triangles, query):
     faces = triples(triangles, "triangles", len(uv))
     q = reals(query, "query", (None, 2))
     corners, a, b, area = _spans(uv, faces)
-    tree = optional("scipy.spatial", "sample_chart").cKDTree(corners.mean(1))
+    with needed_by("sample_chart"):
+        from scipy.spatial import cKDTree
+    tree = cKDTree(corners.mean(1))
     found = np.zeros(len(q), dtype=int)
     best = np.full(len(q), -np.inf)
     weights = np.zeros((len(q), 3))

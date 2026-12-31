@@ -120,6 +120,7 @@ def test_the_original_of_a_placed_copy_is_still_read(workspace, form):
 
 
 def test_an_older_fingerprint_is_refused(workspace):
+    sdk("build", program=BOX, pictures=False)  # check runs a program only once it has been built here
     older = "7b21c7d5695943236961442d00b955cc63482872a1df5c99d468d244dfd9bbb3"  # the box's, in the first form
     folder = _published(workspace, side={"fingerprint": older})
     read_bundle(folder)

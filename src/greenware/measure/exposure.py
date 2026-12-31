@@ -9,7 +9,7 @@ from dataclasses import dataclass
 import numpy as np
 
 from greenware._arrays import real, reals, triples, whole
-from greenware._optional import optional
+from greenware._optional import needed_by
 
 __all__ = ["Exposure", "exposure"]
 
@@ -47,7 +47,9 @@ def exposure(vertices, triangles, sites, normals, *, radius, bias, samples=512):
     if (lengths <= 0).any() or not np.isfinite(lengths).all():
         raise ValueError(f"normals row {np.flatnonzero(~(lengths > 0) | np.isinf(lengths))[0]} has no direction")
     n = n / lengths[:, None]
-    tree = optional("igl", "exposure").AABB()
+    with needed_by("exposure"):
+        import igl
+    tree = igl.AABB()
     tree.init(v, f)
     # A Fibonacci sphere: equal steps in height, each turned by the golden angle.
     i = np.arange(samples, dtype=np.float64)
