@@ -127,8 +127,14 @@ def _refusals(ops):
 
 
 def _register_resources(mcp, *, collection: bool = False) -> None:
-    """Expose live guide overview, every packaged SKILL.md, and every linked reference file over MCP."""
-    from greenware.guide import list_skills, read_skill
+    """Expose live guide overview, every packaged SKILL.md, and every linked reference file over MCP.
+
+    The skills are served twice. The Skills extension (io.modelcontextprotocol/skills) lists them for a client that
+    loads skills itself, under skill://. Any other client reads the same files as greenware://skills/ resources."""
+    from fastmcp.skills import Skill
+    from fastmcp.skills.provider import SkillCatalogProvider
+
+    from greenware.guide import list_skills, read_skill, skill_files
     from greenware.guide.catalog import overview_report
 
     @mcp.resource("greenware://guide/card", name="greenware-grammar-card", mime_type="text/markdown")
@@ -141,7 +147,9 @@ def _register_resources(mcp, *, collection: bool = False) -> None:
     def guide_overview() -> str:
         return json.dumps(overview_report(), indent=2)
 
-    for info in list_skills(collection=collection, specialists=True):
+    offered = list_skills(collection=collection, specialists=True)
+    mcp.add_provider(SkillCatalogProvider([Skill.from_files(skill_files(info.name)) for info in offered]))
+    for info in offered:
         skill_name = info.name
 
         def _make_reader(name: str, rel: str):
