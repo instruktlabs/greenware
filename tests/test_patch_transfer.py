@@ -63,7 +63,7 @@ def test_an_edge_that_steps_back_is_evened_out_and_nothing_turns_over():
     corners = disk_chart(points, faces, plane)[faces]
     a, b = corners[:, 1] - corners[:, 0], corners[:, 2] - corners[:, 0]
     assert (a[:, 0] * b[:, 1] - a[:, 1] * b[:, 0] > 0).all()
-    turn[4:16] = turn[15:3:-1]
+    turn[4:14] = turn[13:3:-1]
     plane[edge] = np.column_stack((np.cos(turn), np.sin(turn)))
     with pytest.raises(ValueError, match="doubles back"):
         disk_chart(points, faces, plane)
