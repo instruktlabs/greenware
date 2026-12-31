@@ -1395,6 +1395,8 @@ def _geom_entries() -> list[dict[str, Any]]:
                 "uvs": "U runs across the strip and V from root to tip by distance.",
                 "blender": "In a checkout, tools/blender_guides.py turns named paths into curves to edit and samples "
                            "them again. See docs/guides.md.",
+                "characters": "example:saltline models hair on two whole characters: saltline/barista.gw.py and "
+                              "saltline/afterglow.gw.py.",
             },
             example="p, faces, uv = geom.ribbon_guide(path, (0, -1, 0), half_width=.01)",
         ),
