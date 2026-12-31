@@ -140,3 +140,5 @@ high-detail mesh and repeat the hard bends after [surface reduction](retopology.
 pose preview and the diagnostic sweep are separate from an authored game clip.
 
 For an engine-by-engine regression with named actions, see [Check an imported bend](playback.md).
+To add a captured or solved motion to a GLB you have already exported, see
+[Put a motion on a rig you already exported](portable-motion.md).

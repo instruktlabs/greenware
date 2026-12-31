@@ -8,6 +8,8 @@ Explore a finished scene, study one component or follow the [optional revision t
 
 For environment checks, compact output and preview commands, see [Check a Greenware client](client-checks.md).
 For curved seams, thickness and backing surfaces, see [Fit a trim piece](fitted-openings.md).
+For a captured motion on an exported rig, with contacts and events, see [Put a motion on a rig](portable-motion.md).
+For an eyelid, a ripple or a dent that joints do badly, see [Add shape keys](shape-keys.md).
 
 | I want to… | Start here | Check before moving on |
 | --- | --- | --- |
@@ -41,13 +43,18 @@ editable program. Keep the source bundle for revisions.
   [surveyor](../examples/surveyor/README.md) for [rigging and animation](rigging.md).
   Check the pose again after [reducing the surface](retopology.md).
 - **Manufactured pieces.** [Exact edges](../examples/solid_edges/README.md) covers fillets
-  and chamfers. For an organic closed mesh, try the [rock study](fairing.md).
+  and chamfers. For an organic closed mesh, try the [rock study](fairing.md). A still
+  GLB from another tool [becomes a program](external-modeling.md).
 - **Materials.** Use [shared dimensions, palettes and textures](family-textures.md) for a
   kit of matching parts. Try the [lantern](glow.md) to inspect a self-lit surface.
 - **Landscapes and vegetation.** Build [Ridge Lake](../examples/ridge_lake/README.md),
   [place objects on slopes](terrain.md) and decide which environment settings to apply
   in the game. [Frostwater](../examples/frostwater/README.md) has a water-level change
-  to check against the bridge and reeds.
+  to check against the bridge and reeds. [Ribbons, leaves and hair cards](guides.md)
+  follow a path from NumPy or Blender.
+- **Crowds.** [Many copies of a few models](instancing.md) covers looks, levels and baked clips.
+  to check against the bridge and reeds. [Blend between far levels](level-blends.md) hides
+  the change of mesh as the camera moves away.
 
 ## Choose a destination
 

@@ -114,6 +114,8 @@ greenware picture --bundle out/ribbon --clay
   metres per key per bone. Both use rest-aligned asset axes. Include intermediate keys on big
   turns. Play by name. `test` is the diagnostic. Check `greenware.read("out/ribbon").clips` and
   sample `.pose("nod", .175)` between keys.
+- A motion made elsewhere goes onto the exported GLB instead, with its contacts and events on one
+  clock. `discover(ids=["technique:portable-motion"])` gives the calls and which frame they use.
 - Run `from greenware.retopology import audit_motion` and `audit_motion(built, substeps=4)` on
   each level with clips. Check `problems` by clip, part and `peak_s`. Fix collapsed and reversed
   triangles. This samples quarter intervals and cannot rule out other folds or clothing contact.
