@@ -680,14 +680,15 @@ def _api_entries() -> list[dict[str, Any]]:
                 "size": "the image's side in texels, a power of two; left out, the smallest that holds the charts",
                 "within": "the share either side of texels_per_metre that measure accepts; outside it, a warning",
                 "mesh_uvs": "'keep' (mesh() parts keep their own UVs) or 'unwrap'",
+                "far_levels": "They use level 0's image, so check past_padding at distance. To preserve a curved rail at "
+                              "full detail, draw it once with m = draw(tube(1.2, .05, bend=40)) and use "
+                              "mesh(m.positions, m.indices, normals=m.normals) as the part shape. This costs more "
+                              "triangles but uses identical geometry at every level.",
             },
-            limits=(f"size from 16 to {LIMITS['texture_dim']:,}; each group in one unwrap(); far levels use level 0's "
-                    "image. Check past_padding at distance. To preserve a curved rail at full detail, draw it once "
-                    "with m = draw(tube(1.2, .05, bend=40)) and use mesh(m.positions, m.indices, normals=m.normals) "
-                    "as the part shape. This costs more triangles but uses identical geometry at every level. "
-                    "A block() or show_from() rule on a selected group, or a parent hiding it at level 0, "
-                    "prevents unwrapping. Supply a map the size of the layout. Needs the unwrap extra (xatlas), "
-                    "whose wheels in the lock are for Windows and Linux x86_64, none for Linux aarch64"),
+            limits=(f"size from 16 to {LIMITS['texture_dim']:,}, and any map the size of the layout; each group in one "
+                    "unwrap(), with no block() or show_from() rule and no parent that hides it at level 0. Needs the "
+                    "unwrap extra (xatlas), whose wheels in the lock are for Windows and Linux x86_64, none for Linux "
+                    "aarch64"),
             example="asset.unwrap(['wall', 'rail'], texels_per_metre=128, size=1024)",
         ),
         _entry(
@@ -1253,10 +1254,10 @@ def _api_entries() -> list[dict[str, Any]]:
                 "params": "params=True lists each PARAMS entry with what it allows, read without running the program",
                 "history": "Read the ledger with source(program='out/bench', history=True). Earlier rows remain in bench.history.json.",
             },
-            limits=(f"Set around from 0 to {AROUND_MAX} lines on each side of a match or line. "
-                    f"All excerpts together can return up to {LIMITS['source_lines']} lines. "
-                    "The first 50 matches have line numbers. With neither find nor line, read the whole "
-                    f"program. Every read has a limit of {LIMITS['source_chars']:,} characters."),
+            limits=(f"around from 0 to {AROUND_MAX} lines on each side; all excerpts together can return up to "
+                    f"{LIMITS['source_lines']} lines, with line numbers for the first 50 matches; the whole program without "
+                    "find or line; "
+                    f"{LIMITS['source_chars']:,} characters a read"),
             example="source('programs/crate.gw.py', find='hinge')",
         ),
         _entry(
@@ -1572,6 +1573,54 @@ def _technique_entries() -> list[dict[str, Any]]:
                            "rigid=foot_l) for hard gear, asset.skin('trousers', over='leg') for clothing",
             },
             example="f_spine = geom.bone_world_frame(f_hips, parent_length=0.12); spine = a.bone('spine', on=hips, length=0.35, role='spine')",
+        ),
+        _entry(
+            "technique:portable-motion",
+            "technique",
+            "A captured or solved motion on an exported rig",
+            "Add a clip, contacts and events to a skinned GLB on one fixed clock, then choose and join takes.",
+            tags=("technique", "animation", "skeleton", "contact", "event", "take", "glb"),
+            aliases=("motion capture", "mocap", "motion matching", "bind_rig", "read_performance"),
+            contract={
+                "when": "Use asset.clip inside a program. Use greenware.motion.interchange for a GLB that is already "
+                        "exported. Retarget the motion to its skeleton first.",
+                "bind": "rig = bind_rig(glb_bytes, asset='robot', revision='3', rest_pose='T'). rig.joints lists each "
+                        "joint's rest rotation and translation relative to its parent. The rig fits these exact bytes.",
+                "tracks": "performance(rig, name, hz=60, rotations=..., translations=..., center=...) maps joint names to "
+                          "one value per tick: whole local transforms in the GLB's frame (metres, +Y up, +Z forward, "
+                          "xyzw), not turns from rest. The root needs both. Add contacts=, phase=, events=, controls=.",
+                "write": "animated_glb(glb_bytes, take) returns a new GLB with the clip and its record in extras. "
+                         "read_performance(glb_bytes, name) checks and returns it, and take.at(tick) gives one moment.",
+                "choose": "greenware.motion.transitions.match(library, query, allowed=..., groups=..., count=3) finds the "
+                          "rows whose features fit best. join(old, new, frames=12, rotations=True) enters the new take "
+                          "from the old pose and speed and keeps its length.",
+                "verify": "Play the written clip in the target engine. Check planted feet again after a join.",
+            },
+            example="take = performance(rig, 'wave', rotations=turns, translations=places, center=places['hips'])\n"
+                    "open('robot_wave.glb', 'wb').write(animated_glb(source, take))",
+        ),
+        _entry(
+            "technique:shape-keys",
+            "technique",
+            "Shape keys on an exported mesh",
+            "Add named morph targets to a GLB, such as an eyelid, a cloth ripple or a dent, and a clip that drives them.",
+            tags=("technique", "animation", "morph", "blend shape", "deformation", "glb"),
+            aliases=("morph targets", "blend shapes", "shape key", "morphed_glb", "unit_morphs"),
+            contract={
+                "when": "Use joints for stiff parts. Finish the mesh first: its vertices must keep their order.",
+                "write": "greenware.motion.morphs.morphed_glb(glb_bytes, node=..., targets=...) returns a new GLB. targets "
+                         "maps each name to one entry per primitive: None or {'POSITION': (n, 3)} with an optional NORMAL "
+                         "and TANGENT. Each is the change from the base, one row per GLB vertex, copies on seams included.",
+                "frame": "The GLB's axes (+Y up, +Z front) in the mesh node's own frame, before joints move it.",
+                "clip": "Give clip=, times= and tracks= together: a weight for every target at every time. A clip the "
+                        "GLB already has gains the weights when its times are the same.",
+                "range": "unit_morphs(targets, tracks) gives the same motion with weights from 0 to 1, for tools such as "
+                         "Blender whose sliders stop there.",
+                "verify": "Look at each target alone at its largest weight, then all together, in the target engine.",
+            },
+            limitations=("A level built with levels(blend=True) is refused.", "Add them to each far level the game loads."),
+            example="open('flag_wave.glb', 'wb').write(morphed_glb(source, node='flag', targets={'ripple': [{'POSITION': "
+                    "change}, None]}, clip='Wave', times=[0, .5, 1], tracks={'ripple': [0, 1, 0]}))",
         ),
         _entry(
             "technique:exact-edges",
@@ -1970,7 +2019,7 @@ def _operation_extras() -> dict[str, dict[str, str]]:
             "example": "matrix(bundle='out/crate', engines=['blender', 'three'])",
         },
         "api:roblox": {
-            "limits": "choose a preview level from 0, use editable=True for all levels, or rojo=True (--rojo) for a single-module unpublished local Play ServerStorage script covering all levels (max 195,000 UTF-8 bytes; rigid or jointed props without bones or base_maps); run needs local Studio",
+            "limits": "a preview level from 0; editable=True has all levels; rojo=True (--rojo) is one local Play ServerStorage script with all levels (max 195,000 UTF-8 bytes; rigid or jointed props without bones or base_maps); run needs local Studio",
             "example": "roblox(bundle='out/crate', editable=True, run=True)",
             "aliases": ("rojo", "studio"),
         },
