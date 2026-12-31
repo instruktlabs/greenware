@@ -1246,6 +1246,27 @@ def _api_entries() -> list[dict[str, Any]]:
             limitations=("It draws nothing: your engine saves the pictures. Its warnings are reasons to look, not faults.",),
         ),
         _entry(
+            "technique:studio",
+            "technique",
+            "Compare two GLB files from any program (experimental)",
+            "Experimental: draw two GLB files from the same cameras under one light, review what changed with qa_run, and find "
+            "the node, material and triangle behind a pixel. One file alone is compared with its own clay.",
+            tags=("technique", "experimental", "visual", "inspect", "glb", "external", "opencv"),
+            aliases=("studio", "compare glb", "glb diff", "reference model", "external glb", "texel", "triangle picking"),
+            contract={
+                "status": "experimental: it can change or go in a later version. Python functions and python -m "
+                          "greenware.measure.studio, with no greenware command and no MCP tool.",
+                "study": "greenware.measure.studio.study('new.glb', 'out', reference='old.glb') writes capture/ with the pictures "
+                         "and review/ as qa_run does. views and held_back are as picture takes them, and at can name a node. "
+                         "turn=180 lights the backs, and hide names materials to leave out.",
+                "pick": "greenware.measure.studio.pick('new.glb', 'out', 1, [[430, 200]]) gives node, mesh, primitive, material, "
+                        "triangle, the place on it and its UV, for a pixel [column, row] of view 1.",
+                "read": "docs/studio.md",
+            },
+            limitations=("Files are drawn still, without clips or shape keys, in Greenware's light and not your engine's.",),
+            example="study('new.glb', 'studies/radio', reference='old.glb')",
+        ),
+        _entry(
             "api:picture",
             "api",
             "picture",
