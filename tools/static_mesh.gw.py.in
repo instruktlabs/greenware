@@ -1,0 +1,45 @@
+# /// script
+# [tool.greenware]
+# inputs = ["parts.json", "arrays.bin"]
+# ///
+"""A still mesh from another tool. tools/glb_bridge.mjs wrote parts.json and arrays.bin: keep the three together."""
+import json
+from pathlib import Path
+
+import numpy as np
+
+from greenware import Asset, mesh
+
+PARAMS = {}
+# glTF is right, up, toward the viewer. A program is right, away from the viewer, up.
+AXES = np.array([[1., 0., 0.], [0., 0., -1.], [0., 1., 0.]])
+
+
+def build(p):
+    here = Path(__file__).parent
+    doc = json.loads((here / "parts.json").read_text(encoding="utf-8"))
+    data = (here / "arrays.bin").read_bytes()
+    a = Asset(doc["asset"])
+    for name, settings in doc["materials"].items():
+        for key, value in settings.items():
+            if isinstance(value, dict):  # a map: where its PNG lies in arrays.bin
+                start, size = value["image"]
+                settings[key] = data[start:start + size]
+        a.material(name, **settings)
+    for part in doc["parts"]:
+        streams = {key: np.frombuffer(data, dtype, count * size, start).reshape(count, size)
+                   for key, (start, count, size, dtype) in part["streams"].items()}
+        world = np.reshape(part["world"], (4, 4)).T  # glTF writes matrices by column
+        turn, place = AXES @ world[:3, :3], AXES @ world[:3, 3]
+        if np.linalg.matrix_rank(turn) < 3:
+            raise ValueError(f"{part['node']!r} is scaled flat: give it a thickness in the source")
+        faces = streams["indices"]
+        if np.linalg.det(turn) < 0:  # a mirrored part would show its inside
+            faces = faces[:, [0, 2, 1]]
+        normals = streams.get("NORMAL")
+        if normals is not None:
+            normals = normals @ np.linalg.inv(turn)
+            normals = normals / np.linalg.norm(normals, axis=1, keepdims=True)
+        a.part(mesh(streams["POSITION"] @ turn.T + place, faces, normals=normals, uv0=streams.get("TEXCOORD_0"),
+                    colors=streams.get("COLOR_0")), group=part["group"], material=part["material"])
+    return a

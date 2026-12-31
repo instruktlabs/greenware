@@ -1388,6 +1388,25 @@ def _geom_entries() -> list[dict[str, Any]]:
             example="path = geom.rounded_path([(0, 0, 0), (0, 0, 0.3), (0.2, 0, 0.3)], 0.08)",
         ),
         _entry(
+            "geom:guides",
+            "geom",
+            "greenware.geom guides",
+            "Strips along your own path, for hair cards, long leaves and trim: ribbon_guide and resample_guide.",
+            tags=("geom", "numpy", "guide", "strip", "hair", "foliage"),
+            aliases=("ribbon_guide", "resample_guide", "hair card", "hair strand", "leaf along a path"),
+            contract={
+                "facing": "normal is the way the strip faces at the first point. It follows the bends from there and "
+                          "twist, in radians at each point, turns it.",
+                "width": "half_width runs from the path to each edge. A strip wider than its bend is refused.",
+                "uvs": "U runs across the strip and V from root to tip by distance.",
+                "blender": "In a checkout, tools/blender_guides.py turns named paths into curves to edit and samples "
+                           "them again. See docs/guides.md.",
+                "characters": "example:saltline models hair on two whole characters: saltline/barista.gw.py and "
+                              "saltline/afterglow.gw.py.",
+            },
+            example="p, faces, uv = geom.ribbon_guide(path, (0, -1, 0), half_width=.01)",
+        ),
+        _entry(
             "geom:profiles",
             "geom",
             "greenware.geom profiles",
@@ -1573,6 +1592,27 @@ def _technique_entries() -> list[dict[str, Any]]:
                            "rigid=foot_l) for hard gear, asset.skin('trousers', over='leg') for clothing",
             },
             example="f_spine = geom.bone_world_frame(f_hips, parent_length=0.12); spine = a.bone('spine', on=hips, length=0.35, role='spine')",
+        ),
+        _entry(
+            "technique:crowds",
+            "technique",
+            "Crowds and other many-copy scenes",
+            "Spread looks over many instances so neighbours differ, and choose each one's level without flicker.",
+            tags=("technique", "crowd", "instance", "population", "variation", "level"),
+            aliases=("instancing", "instanced", "audience", "background characters", "hysteresis", "select_lods"),
+            contract={
+                "looks": "from greenware.crowd import assign, select_lods. assign(places, faces=ids, outfits=ids, "
+                         "repeat_m=1.5, seed=3) gives each place a face, an outfit and a loop phase, with equal faces "
+                         "at least repeat_m metres apart. The ids can name anything, such as species and paint.",
+                "levels": "select_lods(heights_px, [100, 40], previous=levels) gives each copy's level for this frame.",
+                "draw": "The game draws the copies, for example with InstancedMesh in three.js. Offset each copy's "
+                        "clip by its phase.",
+                "bake": "In a checkout, tools/bake_instances.py bakes a clip into textures with a separately installed "
+                        "three-vat. See docs/instancing.md.",
+            },
+            example="cast = assign(seats, faces=['a', 'b', 'c'], outfits=['red', 'blue'], repeat_m=1.5)\n"
+                    "for seat in cast['instances']:\n"
+                    "    print(seat['xyz'], seat['face'], seat['outfit'], seat['phase'])",
         ),
         _entry(
             "technique:portable-motion",
@@ -1867,6 +1907,7 @@ SCENE_METHODS = ("asset", "place", "shared", "targets", "environment")
 # The greenware.geom functions each helper entry describes. Every public helper is in exactly one entry.
 GEOM_HELPERS = {
     "geom:curves": ("arc", "bezier", "catmull_rom", "rounded_path", "parallel_frames"),
+    "geom:guides": ("resample_guide", "ribbon_guide"),
     "geom:profiles": ("profile_rect", "profile_rounded_rect", "profile_circle"),
     "geom:mesh-ops": ("compute_normals", "box_project_uv", "mirror_mesh", "merge_meshes", "srgb_hex", "fill", "surface"),
     "geom:transforms": ("transform_mesh",),
