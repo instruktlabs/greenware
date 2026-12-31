@@ -1,0 +1,74 @@
+"""Run one even share of the suite, and record how long each test took.
+
+    python -m pytest -p helpers.shard --shard 3/10 --times out/times-3.json
+
+Every test is in exactly one share. Shares are balanced with the seconds in tests/test_times.json, which lists the
+slow tests only: a test it does not name counts as a quick one, so a new test needs no entry. Neighbours in a file
+stay together where they can, since they often share a module's fixture."""
+from __future__ import annotations
+
+import json
+from pathlib import Path
+
+import pytest
+
+TIMES = Path(__file__).resolve().parents[1] / "test_times.json"
+PIECES = 6  # a share is filled from about this many runs of neighbouring tests
+
+
+def shares(names: list[str], count: int, times: dict[str, float], quick: float) -> list[list[int]]:
+    """The positions in `names` that each of `count` shares runs. The same on every machine and worker."""
+    cost = [times.get(name, quick) for name in names]
+    most = sum(cost) / count / PIECES
+    runs: list[tuple[float, list[int]]] = []
+    for i, name in enumerate(names):
+        file = name.split("::")[0]
+        if runs and names[runs[-1][1][-1]].split("::")[0] == file and runs[-1][0] + cost[i] <= most:
+            runs[-1] = (runs[-1][0] + cost[i], [*runs[-1][1], i])
+        else:
+            runs.append((cost[i], [i]))
+    filled: list[tuple[float, int, list[int]]] = [(0.0, k, []) for k in range(count)]
+    for seconds, places in sorted(runs, key=lambda run: (-run[0], run[1][0])):
+        filled.sort()
+        total, k, held = filled[0]
+        filled[0] = (total + seconds, k, held + places)
+    return [sorted(held) for _, _, held in sorted(filled, key=lambda share: share[1])]
+
+
+def pytest_addoption(parser):
+    parser.addoption("--shard", help="run share K of N, given as K/N with K from 1")
+    parser.addoption("--times", help="write each test's seconds and outcome to this JSON file")
+
+
+@pytest.hookimpl(trylast=True)
+def pytest_collection_modifyitems(config, items):
+    asked = config.getoption("--shard")
+    if not asked:
+        return
+    k, _, n = asked.partition("/")
+    if not (k.isdigit() and n.isdigit() and 1 <= int(k) <= int(n)):
+        raise pytest.UsageError(f"--shard needs K/N with K from 1 to N, got {asked!r}")
+    known = json.loads(TIMES.read_text(encoding="utf-8")) if TIMES.is_file() else {"quick_s": 1.0, "slow": {}}
+    mine = set(shares([item.nodeid for item in items], int(n), known["slow"], known["quick_s"])[int(k) - 1])
+    config.hook.pytest_deselected(items=[item for i, item in enumerate(items) if i not in mine])
+    items[:] = [item for i, item in enumerate(items) if i in mine]
+
+
+def pytest_configure(config):
+    if config.getoption("--times") and not hasattr(config, "workerinput"):
+        config.pluginmanager.register(_Record(Path(config.getoption("--times"))), "greenware-times")
+
+
+class _Record:
+    def __init__(self, path: Path):
+        self.path, self.rows = path, {}
+
+    def pytest_runtest_logreport(self, report):
+        row = self.rows.setdefault(report.nodeid, {"s": 0.0, "outcome": "passed"})
+        row["s"] = round(row["s"] + report.duration, 3)
+        if report.outcome != "passed":
+            row["outcome"] = report.outcome
+
+    def pytest_sessionfinish(self):
+        self.path.parent.mkdir(parents=True, exist_ok=True)
+        self.path.write_text(json.dumps(self.rows, indent=0, sort_keys=True), encoding="utf-8")
