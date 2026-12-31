@@ -1750,6 +1750,30 @@ def _technique_entries() -> list[dict[str, Any]]:
             example="f_spine = geom.bone_world_frame(f_hips, parent_length=0.12); spine = a.bone('spine', on=hips, length=0.35, role='spine')",
         ),
         _entry(
+            "technique:helper-bones",
+            "technique",
+            "Helper bones that keep a deep joint full",
+            "Stop an elbow, hip or ankle caving in when it bends or twists, and keep clothes and boots on the skin.",
+            tags=("technique", "skeleton", "skinning", "joint", "deformation", "clothing"),
+            aliases=("helper bones", "twist bones", "hip collapse", "volume loss", "boot clips through ankle"),
+            contract={
+                "bones": "Mend the weights first. Then add near and far with bone(): children of the parent, with the "
+                         "child's own at= and toward=, and no role.",
+                "shares": "t is the child's old share and s = 3t. Parent, near, far, child: s <= .5 gives 1-s, s, 0, 0. "
+                          "s >= 2.5 gives 0, 0, 3-s, s-2. Otherwise k = round(s), d = s-k, and k-1, k, k+1 get "
+                          "(.5-d)**2/2, .75-d*d, (.5+d)**2/2.",
+                "layers": "The same shares on skin, clothes, footwear and shadow mesh, by mesh(weights=) or skin(over=). "
+                          "Automatic and smooth weights do not work with helpers.",
+                "motion": "Near and far turn 1/3 and 2/3 of the child's turn from rest. Key them in every clip, and again "
+                          "after a retarget: without tracks they stay at rest, which is worse than none. At a hip, share "
+                          "swing and twist separately.",
+                "verify": "Pose the deepest bend with greenware.read(bundle).pose(clip, t), not the test sweep.",
+            },
+            limitations=("The crease gets tighter and the surface can meet itself.",),
+            example="a.clip('bend', times=[0, 1], rotations={'lower': [rest, q], 'near': [rest, q_third], "
+                    "'far': [rest, q_two_thirds]})",
+        ),
+        _entry(
             "technique:crowds",
             "technique",
             "Crowds and other many-copy scenes",
