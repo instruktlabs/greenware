@@ -1569,6 +1569,31 @@ def _technique_entries() -> list[dict[str, Any]]:
             example="f_spine = geom.bone_world_frame(f_hips, parent_length=0.12); spine = a.bone('spine', on=hips, length=0.35, role='spine')",
         ),
         _entry(
+            "technique:portable-motion",
+            "technique",
+            "A captured or solved motion on an exported rig",
+            "Add a clip, contacts and events to a skinned GLB on one fixed clock, then choose and join takes.",
+            tags=("technique", "animation", "skeleton", "contact", "event", "take", "glb"),
+            aliases=("motion capture", "mocap", "motion matching", "bind_rig", "read_performance"),
+            contract={
+                "when": "Use asset.clip inside a program. Use greenware.motion.interchange for a GLB that is already "
+                        "exported. Retarget the motion to its skeleton first.",
+                "bind": "rig = bind_rig(glb_bytes, asset='robot', revision='3', rest_pose='T'). rig.joints lists each "
+                        "joint's rest rotation and translation relative to its parent. The rig fits these exact bytes.",
+                "tracks": "performance(rig, name, hz=60, rotations=..., translations=..., center=...) maps joint names to "
+                          "one value per tick: whole local transforms in the GLB's frame (metres, +Y up, +Z forward, "
+                          "xyzw), not turns from rest. The root needs both. Add contacts=, phase=, events=, controls=.",
+                "write": "animated_glb(glb_bytes, take) returns a new GLB with the clip and its record in extras. "
+                         "read_performance(glb_bytes, name) checks and returns it, and take.at(tick) gives one moment.",
+                "choose": "greenware.motion.transitions.match(library, query, allowed=..., groups=..., count=3) finds the "
+                          "rows whose features fit best. join(old, new, frames=12, rotations=True) enters the new take "
+                          "from the old pose and speed and keeps its length.",
+                "verify": "Play the written clip in the target engine. Check planted feet again after a join.",
+            },
+            example="take = performance(rig, 'wave', rotations=turns, translations=places, center=places['hips'])\n"
+                    "open('robot_wave.glb', 'wb').write(animated_glb(source, take))",
+        ),
+        _entry(
             "technique:exact-edges",
             "technique",
             "Fillets and chamfers on exact solids",
