@@ -13,6 +13,7 @@ from pydantic import BaseModel, ConfigDict
 
 from greenware.bundle.storage import bad_bundle, bundle_session, file_inventory, path_lock, relative_file, retry_sharing
 from greenware.errors import GreenwareError
+from greenware.links import follows_link
 from greenware.ops.paths import shown
 from greenware.ops.table import operation
 
@@ -61,7 +62,7 @@ def _path(value) -> Path:
     if not str(value).strip():
         raise GreenwareError("BAD_ARGUMENT", "An output folder is empty.", "Give a local folder name.")
     absolute = Path(os.path.abspath(Path(value).expanduser()))
-    if absolute.resolve() != absolute:
+    if follows_link(absolute):
         raise GreenwareError("BAD_ARGUMENT", "The output folder follows a filesystem link.",
                              "Use a local folder without links.")
     return absolute

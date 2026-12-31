@@ -17,6 +17,7 @@ from contextlib import contextmanager
 from pathlib import Path, PureWindowsPath
 
 from greenware.errors import GreenwareError
+from greenware.links import follows_link
 from greenware.scratch import scratch_directory
 
 
@@ -43,7 +44,7 @@ def relative_file(folder: Path, name: str) -> Path:
         raise bad_bundle("a bundle member has an invalid filename")
     root = folder.resolve()
     member = root.joinpath(*parts)
-    if member.resolve() != member:
+    if follows_link(member):
         raise bad_bundle("a bundle member follows a filesystem link")
     return member
 
