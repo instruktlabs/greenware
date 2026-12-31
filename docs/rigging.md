@@ -165,9 +165,12 @@ def build(p):
   share of the shift.
 - With that same rest pose, a game can set the helpers after each animation update in place of baked tracks. A helper's
   local rotation is the slerp from the child's rest rotation to its present one, by 1/3 or 2/3.
-- Retargeting fills only the bones it knows. Work out the helper tracks afterwards, before you call
-  [`performance`](portable-motion.md). After a retarget inside an engine, check that the helpers move.
-- The built-in `test` sweep turns one bone at a time, helpers included, so judge the joint on a clip of your own.
+- Retargeting fills only the bones it knows, so work out the helper tracks afterwards. A take for an exported GLB holds whole
+  local rotations, so use that slerp from the child's rest rotation there, not `part_turn`. If you add helpers to a rig that
+  already has takes, [bind it again and write each take again](portable-motion.md). After a retarget inside an engine, check
+  that the helpers move.
+- The built-in `test` sweep turns each bone alone, helpers included, and then all of them by one angle. Judge the joint on a
+  clip of your own.
 
 **Split swing from twist at a ball joint.** Swing is the shortest turn that takes the bone's rest direction to its new one.
 Twist is what is left, about the bone's length. Take a share of each and apply the twist first. They need not be equal: on
