@@ -1600,7 +1600,7 @@ def _surface_tools_entry() -> dict[str, Any]:
     return _entry(
         "technique:surface-tools",
         "technique",
-        "Pick, reshape and repair a mesh's surface",
+        "Pick, reshape and repair a mesh surface",
         "Find the triangle behind a pixel, pull a surface, carry relief between meshes, mend folds and slivers.",
         tags=("technique", "surface", "repair", "relief", "sliver", "pick"),
         aliases=("surface tools", "pick_surface", "nearest_samples", "edit_surface", "extract_patch", "disk_chart",
