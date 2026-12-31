@@ -199,6 +199,12 @@ to `legacy` and `codemode` set to false to expose individual tools. An upgrade r
 a recognized stock OpenCode 1 entry. Compare a customized configuration with a new sample
 before migrating the Greenware block by hand.
 
+The server also offers the skills itself, through MCP's
+[Skills extension](https://modelcontextprotocol.io/extensions/skills/overview). A client that supports the
+extension lists them without any files in the project. Other clients can read the same files as resources,
+such as `greenware://skills/greenware-author-asset/SKILL.md`. In a project where `init` wrote the skills
+too, a client may show both copies.
+
 Restart the harness and call MCP `discover` with `capabilities` set to true. Check that the answer
 reports the new workspace root. If a client loses a tool or picture, try the
 [local client comparison](harnesses.md).

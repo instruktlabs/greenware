@@ -141,6 +141,7 @@ def test_a_remix_cannot_be_started_through_the_automatic_tools():
                 assert "remix" not in {tool.name for tool in await client.list_tools()}
                 resources = {str(r.uri) for r in await client.list_resources()}
                 assert ("greenware://skills/greenware-remix-asset" in resources) == choice
+                assert ("skill://greenware-remix-asset/SKILL.md" in resources) == choice
     asyncio.run(check())
 
 

@@ -1,6 +1,6 @@
 """M2-09. Run once per adapter in a fresh process and an otherwise empty environment.
 
-Use Python 3.11 or 3.13 with build123d==0.14.0, or cadquery-ocp-novtk==8.0.1.1.0.
+Use Python 3.11 or 3.13 with build123d==0.14.0, or cadquery-ocp-novtk==8.0.1.2.0.
 The kernel branch uses no other modules from the full toolkit. Coordinates are mm.
 """
 

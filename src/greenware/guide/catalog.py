@@ -1842,6 +1842,29 @@ def _technique_entries() -> list[dict[str, Any]]:
                     "change}, None]}, clip='Wave', times=[0, .5, 1], tracks={'ripple': [0, 1, 0]}))",
         ),
         _entry(
+            "technique:camera-match",
+            "technique",
+            "Match a photo's camera, or line up two pictures (experimental)",
+            "Experimental: find where a photo was taken from, by points of known size marked in it, to draw the asset from "
+            "the same place. Or find the move, turn and scale between two flat pictures.",
+            tags=("technique", "experimental", "reference", "camera", "photo", "opencv"),
+            aliases=("camera matching", "photo match", "pnp", "image alignment", "registration", "landmarks"),
+            contract={
+                "status": "experimental: both can change or go in a later version. Python functions only, with no command and "
+                          "no MCP tool.",
+                "fit_pinhole": "greenware.measure.resection.fit_pinhole(points, image, focal=..., principal=...) takes six or "
+                               "more (x, y, z) points not all in one plane, where the photo shows them in pixels from the top "
+                               "left, and the focal length in pixels. It gives center, rotation, translation and residuals.",
+                "view": "eye = center, target = center + rotation[2], up = -rotation[1], fov_deg = 2 * atan(height / 2 / "
+                        "focal) in degrees, for picture(views=[...]). Only an uncropped photo can be repeated.",
+                "similarity": "greenware.measure.landmarks.similarity(source, target) takes the same points in two pictures. It "
+                              "gives matrix, scale and residuals, and warp(image, size) redraws the first over the second.",
+                "verify": "Give a point confidence 0 and read its residual: it had no part in the fit.",
+            },
+            limitations=("You mark the points: nothing finds them. A wrong focal length can still fit closely.",),
+            example="camera = fit_pinhole(corners, marks, focal=2239, principal=(800, 600)); print(camera.center)",
+        ),
+        _entry(
             "technique:exact-edges",
             "technique",
             "Fillets and chamfers on exact solids",
