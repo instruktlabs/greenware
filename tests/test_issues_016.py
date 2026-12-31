@@ -157,17 +157,20 @@ def build(p):
 '''
 
 
-@pytest.fixture(scope="module")
-def crane(tmp_path_factory):
-    folder = tmp_path_factory.mktemp("crane")
+def _crane(folder):
     (folder / "crane.gw.py").write_text(CRANE, encoding="utf-8")
     result = gw.build(program=str(folder / "crane.gw.py"), out=str(folder / "out"), pictures=False)
     return folder / "out" / "crane", result
 
 
-def test_a_build_can_skip_its_pictures(crane):
-    """Public issue 40."""
-    folder, result = crane
+@pytest.fixture(scope="module")
+def crane(tmp_path_factory):
+    return _crane(tmp_path_factory.mktemp("crane"))
+
+
+def test_a_build_can_skip_its_pictures(tmp_path):
+    """Public issue 40. It has a crane of its own, since the other tests here add pictures to the one they share."""
+    folder, result = _crane(tmp_path)
     assert result.pictures == [] and not list(folder.rglob("*.png")) and result.timing_s["pictures"] == 0
     assert "not drawn, as asked" in result.text()
     drawn = gw.build(program=str(folder.parent.parent / "crane.gw.py"), out=str(folder.parent))
