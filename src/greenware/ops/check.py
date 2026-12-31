@@ -126,13 +126,14 @@ class CheckResult(BaseModel):
                 else:
                     lines.append(f"{'moved':<11} {where}: {m.detail}")
                 continue
-            if not m.named and m.value in ("material", "vertices", "COLOR_0 stream"):
+            if not m.named and m.value in ("material", "vertices", "COLOR_0 stream", "TANGENT stream",
+                                           "_NEXT_POSITION stream", "_NEXT_NORMAL stream"):
                 lines.append(f"{'moved':<11} {where}: {m.detail}")
                 continue
             index = not m.named and m.value == "index"
             what = f"{m.moved} of {m.of}" + (" indices" if index else " vertices")
             if m.largest is not None:
-                big = f"{m.largest * 1000:.3g} mm" if not m.named and m.value == "position" else f"{m.largest:.3g}"
+                big = f"{m.largest * 1000:.3g} mm" if not m.named and m.value in ("position", "next_position") else f"{m.largest:.3g}"
                 what += f", largest {big}"
             if m.first is not None:
                 what += f", first {'index' if index else 'vertex'} {m.first}"

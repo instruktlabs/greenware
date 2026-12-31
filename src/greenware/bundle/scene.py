@@ -106,6 +106,11 @@ def placement_translation(at) -> list[float]:
     return [float(at[0]) + 0.0, float(at[2]) + 0.0, -float(at[1]) + 0.0]
 
 
+def _drawn(primitive: dict) -> dict:
+    """A scene's own GLB is full detail only, so it leaves out what each vertex becomes at the next level."""
+    return {k: v for k, v in primitive["attributes"].items() if not k.startswith("_NEXT_")}
+
+
 def scene_glb(scene: str, assets: list[bytes], placements: list[tuple[int, list, list]], names: list[str],
               *, atlases: list[set[str]] | None = None):
     """The scene's GLB, from each distinct asset's level-0 GLB and each placement (asset, at, turn); `names` are the
@@ -147,7 +152,7 @@ def scene_glb(scene: str, assets: list[bytes], placements: list[tuple[int, list,
         # Leave the diagnostic sweep behind. Share authored sampling data across placements. Each view's
         # bytes are laid down in order, each from a 4-byte boundary, as the asset's own GLB lays them.
         read = sorted({i for m in doc.get("meshes", []) for p in m["primitives"]
-                       for i in [p["indices"], *p["attributes"].values()]}
+                       for i in [p["indices"], *_drawn(p).values()]}
                       | {s["inverseBindMatrices"] for s in doc.get("skins", [])}
                       | {s[key] for c in doc.get("animations", [])[1:] for s in c["samplers"]
                          for key in ("input", "output")})
@@ -184,7 +189,7 @@ def scene_glb(scene: str, assets: list[bytes], placements: list[tuple[int, list,
         for mesh in doc.get("meshes", []):
             prims = []
             for p in mesh["primitives"]:
-                moved = {**p, "attributes": {k: accessors[v] for k, v in p["attributes"].items()},
+                moved = {**p, "attributes": {k: accessors[v] for k, v in _drawn(p).items()},
                          "indices": accessors[p["indices"]]}
                 if "material" in p:
                     moved["material"] = materials[p["material"]]

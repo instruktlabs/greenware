@@ -124,6 +124,31 @@ def _indices(data, n):
     return values
 
 
+def reduce_in_steps(jobs, ids, level, done=None):
+    """Reduce each part from the level before it instead of from full detail, for a blend: only then does each
+    level's surface close up into the next one's. The same shares of the full triangles are asked for, and the
+    errors of the steps add up to at most the rule's own. `ids` names each job's part. `done` keeps the last level's
+    result between calls."""
+    from types import SimpleNamespace
+
+    done = {} if done is None else done
+    for step in range(1, level + 1):
+        todo = [(i, mesh, rule) for i, (mesh, rule) in zip(ids, jobs, strict=True) if done.get(i, (0,))[0] < step]
+        if not todo:
+            continue
+        batch = []
+        for i, full, rule in todo:
+            _, mesh, spent, _ = done.get(i, (0, full, 0., None))
+            side = float(np.ptp(full.positions, axis=0).max())
+            batch.append((mesh, SimpleNamespace(
+                simplify=full.triangles * rule.simplify ** step / mesh.triangles,
+                error=max(rule.error - spent / max(side, 1.e-12), 1.e-6))))
+        for (i, _, _), (mesh, error, reason) in zip(todo, reduce_with_reasons(batch, 1), strict=True):
+            done[i] = step, mesh, done.get(i, (0, None, 0.))[2] + error, reason
+    for i in ids:
+        yield done[i][1:]
+
+
 def _gather(mesh, ids, triangles):
     from greenware.draw.mesh import Mesh
 
