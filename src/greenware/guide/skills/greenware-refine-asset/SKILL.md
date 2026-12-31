@@ -93,6 +93,9 @@ Omit `clay` to compare the same views in paint. Glass and cutouts draw solid in 
   see and to undo. [references/editing-and-revisions.md](references/editing-and-revisions.md) has the details of
   reads, rollback and placed-scene compatibility.
 
+**A fault in the surface itself**, such as a dent, a sliver or a dark speck from a turned normal: work from the
+pixel you saw it in, with the experimental tools in [references/surface-tools.md](references/surface-tools.md).
+
 **A placed asset.** Keep the original bundle and its native project together, take the placement name, camera and
 material override from the handoff (or ask for the exact paths of the program, original bundle, saved scene and
 camera record), and write the revised bundle to its own folder.

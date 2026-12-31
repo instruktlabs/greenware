@@ -10,6 +10,9 @@ For environment checks, compact output and preview commands, see [Check a Greenw
 For curved seams, thickness and backing surfaces, see [Fit a trim piece](fitted-openings.md).
 For a captured motion on an exported rig, with contacts and events, see [Put a motion on a rig](portable-motion.md).
 For an eyelid, a ripple or a dent that joints do badly, see [Add shape keys](shape-keys.md).
+To change a mesh at a place you see in a picture, see [Edit a surface from a place you picked](surface-hits.md). For
+thin triangles, folds and details from another mesh, see [Repair a patch of a mesh](surface-patches.md). Both are
+experimental.
 
 | I want to… | Start here | Check before moving on |
 | --- | --- | --- |
@@ -18,6 +21,10 @@ For an eyelid, a ripple or a dent that joints do badly, see [Add shape keys](sha
 | Find a loose part | [Pipit truck](../examples/pipit/README.md) | Check which surfaces touch and how a wheelbase change affects the cargo point. |
 | Connect an agent or move a project | [Workspaces](workspaces.md) | Confirm the active root and targets. Keep local edits when upgrading. |
 | Inspect a received model | [Program trust](program-trust.md) | Use `first_look` on the asset. Decide separately whether to run its code. |
+| See what an edit changed | [Compare two pictures](vision.md) | Draw both with one saved camera. Look at more than one angle. |
+| Review many views or a motion | [Review a set of captures](qa.md) | Keep some views out of sight while you work, then read those first. |
+| Compare GLB files from any program | [Compare two GLB files](studio.md) (experimental) | Move one part, and read which node the changes fall on. |
+| Draw an asset from a photo's camera | [Match a camera](landmarks.md) (experimental) | Hold one marked point back and read its error. |
 | Save a version or remix it | [Collections](collections.md) | Record the reviewed generation. Keep its credit through the next edit. |
 | Deliver without shipping Python | [Game copies](collections.md) and [engine checks](engines.md) | Give the importer the runtime folder. Retain the author bundle for future revisions. |
 | Update an object already in a game | [Rehearse an update](engines.md#rehearse-an-update) | Try a bad revision and a good one. Reopen the saved scene after both. |
