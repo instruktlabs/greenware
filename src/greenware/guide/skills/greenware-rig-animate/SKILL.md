@@ -1,6 +1,6 @@
 ---
 name: greenware-rig-animate
-description: Rig and animate a Greenware asset. Check joints, skin weights, foot slip, loose clothing and imported motion.
+description: Rig and animate any Greenware asset, characters included. Import motion or pose it by hand, and check joints, skin weights, foot slip and loose clothing.
 metadata:
   tool: greenware
   stage: deformation
@@ -117,7 +117,8 @@ greenware picture --bundle out/ribbon --clay
   turns. Play by name. `test` is the diagnostic. Check `greenware.read("out/ribbon").clips` and
   sample `.pose("nod", .175)` between keys.
 - A motion made elsewhere goes onto the exported GLB instead, with its contacts and events on one
-  clock. `discover(ids=["technique:portable-motion"])` gives the calls and which frame they use.
+  clock. Follow [references/imported-motion.md](references/imported-motion.md) to retarget it, review
+  it or pose a short set by hand. `discover(ids=["technique:portable-motion"])` gives the calls.
 - Run `from greenware.retopology import audit_motion` and `audit_motion(built, substeps=4)` on
   each level with clips. Check `problems` by clip, part and `peak_s`. Fix collapsed and reversed
   triangles. This samples quarter intervals and cannot rule out other folds or clothing contact.

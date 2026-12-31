@@ -30,6 +30,7 @@ bend you held out of the reduction. On a detailed character also inspect eyelids
 knuckles, shoulder folds and material edges up close. For a model with far levels,
 cross each boundary in both directions during one action. Match the action time
 between versions. Compare silhouettes, attachments and draw calls in the engine.
+If the swap itself shows, `levels(..., blend=True)` lets an engine slide between levels.
 
 ## Decide which problem you have
 
@@ -135,3 +136,5 @@ Keep the report and source private. Check the licence and give any required cred
 - Set `--max-bytes` for a hard transfer limit. A miss gives the byte count and leaves the
   destination untouched. Rebuild just the costly maps or choose another complete level.
   Never replace a working build with a viewer GLB.
+- To see what the smaller file changed, compare it with the full GLB from the same cameras.
+  `discover(ids=["technique:studio"])` has the experimental Python call.

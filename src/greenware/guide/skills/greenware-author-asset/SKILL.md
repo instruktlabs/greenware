@@ -46,7 +46,7 @@ Use Python, NumPy, Pillow, `greenware.geom` and local modules.
 `timing_s` and group and attachment `measures`. For omitted rows use `measure(..., detail="full")`.
 The default merges by material. Use `merge="group"` for a slot per group with one role in each.
 
-- **Check the shape early.** Match the reference camera and scale. Use a plain material and
+- **Check the shape early.** Match the reference camera (`technique:camera-match`) and scale. Use a plain material and
   `picture(bundle="out/<asset>", clay=True)` for the silhouette. Check spacing from above, the side and below.
   Close unintended sightlines behind openings. Clay hides transparency. Check glass and recessed
   lights in color from a low angle so trim cannot hide them.

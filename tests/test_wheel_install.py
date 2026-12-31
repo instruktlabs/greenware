@@ -29,6 +29,7 @@ REQUIRED_WHEEL_DATA = {
     "greenware/guide/skills/greenware-refine-asset/references/surface-tools.md",
     "greenware/guide/skills/greenware-retopologize/SKILL.md",
     "greenware/guide/skills/greenware-rig-animate/SKILL.md",
+    "greenware/guide/skills/greenware-rig-animate/references/imported-motion.md",
     "greenware/guide/skills/greenware-rig-animate/references/pose-correctives.md",
 }
 
@@ -172,7 +173,7 @@ def test_clean_non_editable_wheel_install_works_outside_repo(tmp_path):
              if path.startswith("greenware/guide/skills/")}
     entries = {path.split("/")[0] for path in files}
     expected = sorted(f"greenware://skills/{name}" for name in files | entries)
-    assert len(expected) == 22
+    assert len(expected) == 23
     assert result["skill_uris"] == expected
     assert result["read_count"] == len(expected)
     assert result["asset"] == "crate" and result["images"] >= 2

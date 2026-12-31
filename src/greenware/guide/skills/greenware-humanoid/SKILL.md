@@ -1,6 +1,6 @@
 ---
 name: greenware-humanoid
-description: Author a clothed humanoid game character with a skeleton, swappable outfits and motion.
+description: Author a clothed humanoid game character with a skeleton and swappable outfits, and check how its body and clothes move together.
 metadata:
   tool: greenware
   stage: deformation
@@ -38,7 +38,8 @@ results in `.greenware/notes.md`, tell the user and try another route if possibl
 1. Start with a neutral turntable, then inspect shoulder raise, elbow flex, fist closure, a walking step and a planted turn. Review the actual exported GLB in the target viewer. Check knees from the side, swing arms against the opposite leg, and follow the support foot through contact and lift.
 2. Verify joint names and weights, bind alignment, texture and material assignments, and slot defaults. For a fixed pose identical across versions, compare framing, the face and hands, and garment clearances.
 3. Keep the detailed build and make an independently reproducible game mesh. Follow [Humanoid retopology and decimation](references/retopology.md) when reducing a skinned character. It covers the exported pose frame, protected contacts, sample selection and the review of a rejected reduction.
-4. Follow [Import and qualify humanoid motion](references/motion.md) for retargeting a motion source to the exported skeleton and reviewing movement, contacts and wardrobe fit on the game character.
+4. Import or pose its motion with `greenware-rig-animate`. Then follow [Review the dressed character in motion](references/motion.md) for clothes, shoulders and hands.
 5. Follow [Cloth, soft tissue and muscle](references/secondary-motion.md) when the character needs movement on top of its skeleton in a real-time player.
+6. For many copies in one scene, `discover(ids=["technique:crowds"])` spreads faces, outfits and clip phases so neighbours differ, and chooses each copy's level.
 
 For focused Greenware examples of binding and gait, open `example:surveyor`. Use `greenware-rig-animate` for explicit skinning and motion checks and `greenware-retopologize` for topology and reduction. In the Saltline workshop, `marks.py` defines the joint landmarks, `figure.py` builds the shared rig, and `redline.gw.py` and `afterglow.gw.py` are the individual character entry points.

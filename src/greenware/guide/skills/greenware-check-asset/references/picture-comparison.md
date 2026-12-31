@@ -27,4 +27,9 @@ greenware compare_views --out reviews/<asset> --before out/<asset>/pictures/befo
 - Report a change with its picture. The numbers do not say whether it was intended, and no value of them means
   that an asset is right: `measure`, `check` and `matrix` answer that.
 
+To compare a render with a photo, find where the photo was taken from first, with
+`discover(ids=["technique:camera-match"])`. To compare two GLB files instead of pictures, such as before and after
+another tool changed one, `discover(ids=["technique:studio"])` draws both from the same cameras under one light.
+Both are experimental Python functions, with no MCP tool.
+
 `discover(ids=["api:compare_views"])` lists every setting. `greenware doctor` explains an OpenCV that does not load.
