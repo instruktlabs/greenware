@@ -164,8 +164,9 @@ def _constant_png(rgba=b"\xff\xff\xff\xff") -> bytes:
     return b"\x89PNG\r\n\x1a\n" + chunk(b"IHDR", ihdr) + chunk(b"IDAT", idat) + chunk(b"IEND", b"")
 
 
-def _import_texture(name: str, png_bytes: bytes, *, srgb: bool, normal=False):
-    """Import or reuse a Texture2D under /Game/Greenware/Textures/ from raw PNG bytes."""
+def _import_texture(name: str, png_bytes: bytes, *, srgb: bool, normal=False, flip=False):
+    """Import or reuse a Texture2D under /Game/Greenware/Textures/ from raw PNG bytes. With `flip`, Unreal turns
+    a normal map's green over as it builds the texture."""
     asset_path = f"{TEX_ROOT}/{name}"
     existing = unreal.EditorAssetLibrary.does_asset_exist(asset_path)
     if existing:
@@ -188,7 +189,7 @@ def _import_texture(name: str, png_bytes: bytes, *, srgb: bool, normal=False):
     compression = unreal.TextureCompressionSettings
     mode = compression.TC_NORMALMAP if normal else compression.TC_MASKS
     if not srgb and (tex.get_editor_property("srgb") or tex.get_editor_property("compression_settings") != mode
-                     or (normal and tex.get_editor_property("flip_green_channel"))):
+                     or (normal and tex.get_editor_property("flip_green_channel") != flip)):
         if existing:
             kind = "tangent normal" if normal else "mask"
             raise ValueError(f"{asset_path} no longer uses Greenware's linear {kind} settings. "
@@ -196,7 +197,7 @@ def _import_texture(name: str, png_bytes: bytes, *, srgb: bool, normal=False):
         tex.set_editor_property("compression_settings", mode)
         tex.set_editor_property("srgb", False)
         if normal:
-            tex.set_editor_property("flip_green_channel", False)
+            tex.set_editor_property("flip_green_channel", flip)
         unreal.EditorAssetLibrary.save_loaded_asset(tex)
     return tex
 
@@ -207,8 +208,10 @@ def _embedded_texture(glb, tex_info: dict | None, *, srgb: bool, normal=False):
         return None
     raw = texture_bytes(glb, tex_info)
     digest = hashlib.sha256(raw).hexdigest()[:16]
-    suffix = "normal" if normal else "srgb" if srgb else "lin"
-    return _import_texture(f"T_Greenware_{digest}_{suffix}", raw, srgb=srgb, normal=normal)
+    # glTF's green points up the picture. Unreal rebuilds the tangents and reads green as down it. The name differs
+    # from the "_normal" of Greenware 0.1.7 and earlier, which kept green as it was, so placed assets keep theirs.
+    suffix = "normal_up" if normal else "srgb" if srgb else "lin"
+    return _import_texture(f"T_Greenware_{digest}_{suffix}", raw, srgb=srgb, normal=normal, flip=normal)
 
 
 def _textured_material(emissive=False, *, normal=False, occlusion=False):
@@ -475,6 +478,9 @@ def role_material(slot: str, gl_material: dict, glb=None):
     if problem:
         raise ValueError(problem)
     look = look_key(glb, gl_material)
+    if "normalTexture" in gl_material:
+        # An instance made by Greenware 0.1.7 or earlier samples a map with its green the other way.
+        look = hashlib.sha256(f"green up {look}".encode()).hexdigest()
     folder = f"{ROOT}/Roles"
     library = unreal.EditorAssetLibrary
     if library.does_asset_exist(path):

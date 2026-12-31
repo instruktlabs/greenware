@@ -202,6 +202,9 @@ def _material(role: str, gl: dict, painted: bool = False, glb=None, *, scene=Fal
     name = role_material_name(role, two_sided)
     mat = bpy.data.materials.get(name)
     look = look_key(glb, gl)
+    if "normalTexture" in gl:
+        # A material made by Greenware 0.1.7 or earlier turns the map's green over.
+        look = hashlib.sha256(f"green up {look}".encode()).hexdigest()
     detailed = "normalTexture" in gl or "occlusionTexture" in gl
     variant = False
     if mat is not None and _made_for(mat) == (role, two_sided):
