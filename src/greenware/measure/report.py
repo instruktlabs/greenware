@@ -412,7 +412,10 @@ def crossings(surfaces, parts, worlds) -> list[dict]:
     pair, as rows of the author's `indices` from 0; `near_m`, the middle of the stretch those two share, in the
     asset's frame; `near_part_m`, the same place in the part's own frame. A row for a part too large to check has
     `checked` false, `triangle_count` and a note: it is not a fault and `build` does not warn of it. The parts that
-    cross come first, then those not checked, each in part order."""
+    cross come first, then those not checked, each in part order.
+
+    A part that crosses itself in more than one separate place also has `place_count`, and `places` with those three
+    and `pairs` for each, the first place first. `places_not_shown` counts any the row leaves out."""
     out = []
     for i in sorted(surfaces):
         if meshed(parts[i].shape) is None:
@@ -423,14 +426,22 @@ def crossings(surfaces, parts, worlds) -> list[dict]:
         row = {"part": i, "group": parts[i].group, "checked": found["checked"]}
         if found["checked"]:
             world = np.asarray(worlds[i], dtype=float)
-            near = np.append(np.asarray(found["near"], dtype=float), 1.0)
-            if surfaces[i].own is not None:  # checked in the mesh's own frame: carry the place out to the part's
-                own = surfaces[i].own[1] @ near
-                near = world @ own
-            else:
-                own = np.linalg.inv(world) @ near
-            row.update(pairs=found["pairs"], triangles=found["triangles"], near_m=_rounded(near[:3]),
-                       near_part_m=_rounded(own[:3]))
+
+            def where(spot):
+                near = np.append(np.asarray(spot["near"], dtype=float), 1.0)
+                if surfaces[i].own is not None:  # checked in the mesh's own frame: carry the place out to the part's
+                    own = surfaces[i].own[1] @ near
+                    near = world @ own
+                else:
+                    own = np.linalg.inv(world) @ near
+                return {"pairs": spot["pairs"], "triangles": spot["triangles"], "near_m": _rounded(near[:3]),
+                        "near_part_m": _rounded(own[:3])}
+
+            row.update(where(found))
+            if found["place_count"] > 1:
+                row.update(place_count=found["place_count"], places=[where(spot) for spot in found["places"]])
+                if more := found["place_count"] - len(found["places"]):
+                    row["places_not_shown"] = more
         else:
             row.update(triangle_count=found["triangle_count"], note=NOT_CHECKED)
         out.append(row)
@@ -461,9 +472,11 @@ def crossing_message(row: dict) -> str:
     verb = "passes" if row["pairs"] == 1 else "pass"
     return (f"part {row['part']} ({row['group']}) crosses itself: {pairs} of its triangles {verb} through each other, "
             f"the first triangles {first} and {second} (rows of indices, from 0) near {place(row['near_m'])} m in the "
-            f"asset's frame, {place(row['near_part_m'])} m in the part's own frame. A closed surface can still do "
-            "this. Look at the part there, and move the points or the path so the surface does not pass through "
-            "itself")
+            f"asset's frame, {place(row['near_part_m'])} m in the part's own frame. "
+            + (f"It does so in {row['place_count']:,} separate places: `places` in measure's self_crossing row gives "
+               "each. " if row.get("place_count") else "") +
+            "A closed surface can still do this. Look at the part there, and move the points or the path so the "
+            "surface does not pass through itself")
 
 
 def more_crossing(measures) -> str:

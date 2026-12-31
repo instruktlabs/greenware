@@ -72,6 +72,8 @@ class DiscoverResult(BaseModel):
             lines = []
             for e in self.entries:
                 lines.append(f"[{e['id']}] {e['name']}: {e['summary']}")
+                if e.get("opened_for"):
+                    lines.append(f"  opened for: {', '.join(e['opened_for'])}")
                 if e.get("signature"):
                     lines.append(f"  signature: {e['signature']}")
                 if e.get("arguments"):
@@ -159,7 +161,8 @@ def discover(
 
     Args:
         query: keywords to search across part kinds, APIs, geom helpers, techniques, guides and example names.
-        ids: exact entry IDs or names (e.g. ['kind:cut', 'api:material']). The first 20 are answered in full; any
+        ids: exact entry IDs or names (e.g. ['kind:cut', 'api:material']), or a function's name such as
+            'geom:remesh', which opens the entry that describes it. The first 20 are answered in full; any
             more are named in omitted_ids, to ask for next.
         kind: kind, api, geom, technique, guide, or example. Use kind='example' to find editable programs
             and ids=['example:gallery/lion'] for their files and copy instructions. source(program=ID) reads the code.

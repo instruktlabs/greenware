@@ -83,6 +83,18 @@ def _normals(positions, indices, normals):
     return normals / np.where(lengths > 0, lengths, 1.)[:, None]
 
 
+def _source_faces(p, normal, f):
+    """Refuse a source with a triangle turned against its own normals. Every candidate is held to the same rule, so
+    none could pass. A triangle with no area faces nowhere, and the reducer may drop it."""
+    from greenware.draw.kinds import _against_normals, faces_with_their_normals
+
+    rows = _against_normals(p, normal, f)
+    if len(rows):
+        a, b, c = p[f[rows]].transpose(1, 0, 2)
+        if (np.linalg.norm(np.cross(b - a, c - a), axis=1) > 1e-18).any():
+            faces_with_their_normals(p, normal, f, {"kind": "mesh", "params": {"normals": True}})
+
+
 def _prepare(positions, indices, *, normals=None, uv0=None, joints, weights, poses,
              fraction=.5, error=.03, pose_weight=10., colors=None, values=None, local_retries=0, pinned=None):
     if isinstance(local_retries, bool) or not isinstance(local_retries, Integral) or not 0 <= local_retries <= 8:
@@ -111,6 +123,7 @@ def _prepare(positions, indices, *, normals=None, uv0=None, joints, weights, pos
         values = {}
     if not isinstance(values, Mapping) or not all(isinstance(k, str) for k in values):
         raise ValueError("values must map names to one number per vertex")
+    _source_faces(p, normal, f)
     base = 5 + (0 if colors is None else colors.shape[1]) + len(values)
     guides = _array("poses", poses, (None, None, None, 4))
     if not len(guides) or guides.shape[2] not in (3, 4) or not guides.shape[1]:
