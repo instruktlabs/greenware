@@ -8,9 +8,9 @@ This page lists what can change in your project when you move to a newer Greenwa
 
 ### Normal maps now follow glTF
 
-A normal map's green channel says how far the surface leans up the picture. Greenware 0.1.7 and earlier read it the
-other way round, so a correct map showed bumps as dents. Now green above 128 leans towards the picture's first row, as
-in other glTF tools.
+A normal map's green channel says how far the surface leans up the picture. In Greenware 0.1.7 and earlier, its own
+pictures, three.js, Blender and Unreal showed green the other way round, so a correct map could turn bumps into dents.
+Now green above 128 leans towards the picture's first row, as in other glTF tools.
 
 This only affects assets with a normal map. It does not change the fingerprint of any other asset.
 
@@ -24,8 +24,8 @@ This only affects assets with a normal map. It does not change the fingerprint o
    The asset gets a new fingerprint, so review it and save it as a new version. A GLB you already exported keeps the
    old direction until you build it again.
 4. **Update the engine helper and import again.** [Get the helpers](installation.md#get-the-engine-helpers) that come
-   with the new version. In Blender and Unreal, an asset you already placed keeps its old material until you import it
-   again. The import makes a new material beside the old one.
+   with the new version. Blender and Unreal make a corrected material beside the old one. In Unreal, copies you already
+   placed keep the old one, so [rehearse the update](engines.md#rehearse-an-update) before you replace them.
 
 We checked the new direction in three.js, Godot, Blender and Unreal static meshes. Unity and skinned meshes in Unreal
 have not been checked yet, so look at those closely.
