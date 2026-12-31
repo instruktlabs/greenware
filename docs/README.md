@@ -14,6 +14,8 @@ To change a mesh at a place you see in a picture, see [Edit a surface from a pla
 thin triangles, folds and details from another mesh, see [Repair a patch of a mesh](surface-patches.md). For
 creases and squeezed joints in a pose, see [Correct a surface in its poses](pose-correctives.md). All three are
 experimental.
+For a captured motion on an exported rig, with contacts and events, see [Put a motion on a rig](portable-motion.md).
+For an eyelid, a ripple or a dent that joints do badly, see [Add shape keys](shape-keys.md).
 
 | I want to… | Start here | Check before moving on |
 | --- | --- | --- |
@@ -61,6 +63,11 @@ editable program. Keep the source bundle for revisions.
   to check against the bridge and reeds. [Ribbons, leaves and hair cards](guides.md)
   follow a path from NumPy or Blender.
 - **Crowds.** [Many copies of a few models](instancing.md) covers looks, levels and baked clips.
+  to check against the bridge and reeds. [Ribbons, leaves and hair cards](guides.md)
+  follow a path from NumPy or Blender.
+- **Crowds.** [Many copies of a few models](instancing.md) covers looks, levels and baked clips.
+  to check against the bridge and reeds. [Blend between far levels](level-blends.md) hides
+  the change of mesh as the camera moves away.
 
 ## Choose a destination
 
