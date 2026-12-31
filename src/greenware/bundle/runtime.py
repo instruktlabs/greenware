@@ -15,6 +15,8 @@ AUTHOR_FIELDS = frozenset({"recipe", "parameters", "params", "families"})
 def pack_glb(doc: dict, binary: bytes) -> bytes:
     js = json.dumps(doc, separators=(",", ":"), sort_keys=True, allow_nan=False).encode("utf8")
     js += b" " * (-len(js) % 4)
+    # glTF wants every chunk to end on four bytes. The buffer's own byteLength stays as the document gives it.
+    binary = bytes(binary) + bytes(-len(binary) % 4)
     return (struct.pack("<5I", 0x46546C67, 2, 28 + len(js) + len(binary), len(js), 0x4E4F534A) + js
             + struct.pack("<II", len(binary), 0x004E4942) + binary)
 
