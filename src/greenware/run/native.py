@@ -278,6 +278,8 @@ def run_program(program: Path, params: dict, *, packages: Path | None = None,
             env["PYTHONPATH"] = os.pathsep.join([str(packages), *filter(None, [env.get("PYTHONPATH")])])
         helpers = [str(Path(d).resolve()) for d in helper_dirs]
         use_reuse = packages is None and os.environ.get("GREENWARE_TEST_REUSE_CHILD") == "1" and os.environ.get("GREENWARE_NO_STANDBY") != "1"
+        if use_reuse:  # pytest renames this for every test, which would make the held worker look out of date
+            env.pop("PYTEST_CURRENT_TEST", None)
         use_standby = not use_reuse and packages is None and os.environ.get("GREENWARE_NO_STANDBY") != "1"
         standby_proc = _take_standby(env) if use_standby else None
         stderr = ""

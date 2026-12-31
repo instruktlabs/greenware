@@ -607,8 +607,6 @@ def _suggest_list(name: str, given: dict, items: list | None) -> list | None:
         # A missing or unreadable bundle has its own refusal on the next call. Its names cannot be checked here.
         if name == "views":
             return items if items and _views_fit(items, Places(), given, "") else example
-        if name == "keep_separate":
-            return example
         return items or example
 
 

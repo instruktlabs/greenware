@@ -157,3 +157,38 @@ def test_reuse_child_recovers_after_dirty_exit_and_timeout(tmp_path, monkeypatch
         assert res["asset"] == "clean"
     finally:
         gw_native._close_standby()
+
+
+MIXED = {
+    "plain": "from greenware import Asset, box\n",
+    "geometry": "from greenware import Asset, box\nfrom greenware import geom\n",
+    "helper": "from greenware import Asset, box\nfrom mixed_helper import SIZE\n",
+    "random": "from greenware import Asset, box\nimport numpy as np\nnp.random.default_rng(1).random()\n",
+    "pictures": "from greenware import Asset, box\nfrom PIL import Image\n",
+}
+
+
+@pytest.mark.parametrize("order", [list(MIXED), list(reversed(MIXED))], ids=["forward", "backward"])
+def test_a_held_worker_records_what_a_cold_child_does_whatever_ran_before(tmp_path, monkeypatch, order):
+    """What one program loaded never shows in the next one's record, and only a new package or a compiled module
+    retires the worker."""
+    (tmp_path / "mixed_helper.py").write_text("SIZE = 0.5\n", encoding="utf-8")
+    programs = {name: _write_program(
+        tmp_path, f"{name}.gw.py", head + f"\n\ndef build(p):\n    a = Asset('{name}')\n"
+        "    a.part(box(0.4, 0.4, 0.4), group='b', material='wood')\n    return a\n") for name, head in MIXED.items()}
+    monkeypatch.setenv("GREENWARE_NO_STANDBY", "1")
+    monkeypatch.delenv("GREENWARE_TEST_REUSE_CHILD", raising=False)
+    cold = {name: gw_native.run_program(program, {}) for name, program in programs.items()}
+    assert "PIL" in cold["pictures"]["_external"] and "PIL" not in cold["geometry"]["_external"]
+
+    monkeypatch.delenv("GREENWARE_NO_STANDBY")
+    monkeypatch.setenv("GREENWARE_TEST_REUSE_CHILD", "1")
+    gw_native._close_standby()
+    try:
+        held = {}
+        for name in [*order, *order]:
+            assert gw_native.run_program(programs[name], {}) == cold[name], name
+            held[name] = gw_native._REUSE is not None
+        assert held == {"plain": True, "geometry": True, "helper": True, "random": False, "pictures": False}
+    finally:
+        gw_native._close_standby()

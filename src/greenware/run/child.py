@@ -166,9 +166,10 @@ def reuse_loop() -> int:
     """Persistent child-process runner for test suites (opt-in via GREENWARE_TEST_REUSE_CHILD=1).
 
     Runs programs one at a time in an isolated child process with PYTHONHASHSEED=0. Pure-Python local
-    modules added by a program are unloaded between jobs; if a program imports any non-stdlib third-party
-    or extension module beyond the baseline, or alters sys.meta_path, the worker exits cleanly after that
-    job so the parent starts a fresh worker with zero stale module state.
+    modules added by a program are unloaded between jobs; if a program imports a package the baseline does not
+    have, or any further extension module, or alters sys.meta_path, the worker exits cleanly after that
+    job so the parent starts a fresh worker with zero stale module state. A further Python module of a package
+    the baseline has (pydantic loads some of its own late) stays: every record names that package already.
     """
     import importlib
     from greenware.run.recipe import observe_local_sources
@@ -185,6 +186,8 @@ def reuse_loop() -> int:
     from greenware.run.recipe import imported_inputs
 
     _, baseline_external = imported_inputs(Path(__file__), previously_loaded)
+    known_external = frozenset(baseline_external)
+    kept = known_external | {"greenware"} | sys.stdlib_module_names
     base_sys_path = list(sys.path)
     base_meta_path = list(sys.meta_path)
     base_env = dict(os.environ)
@@ -230,6 +233,8 @@ def reuse_loop() -> int:
                     if not isinstance(origin, str) or not origin.endswith(".py"):
                         dirty = True
                         break
+                    if top in known_external:  # more of a package every record names already: it stays loaded
+                        continue
                     try:
                         resolved_origin = Path(origin).resolve()
                         if not any(resolved_origin.is_relative_to(d) for d in allowed_dirs):
@@ -240,7 +245,7 @@ def reuse_loop() -> int:
                         break
             if not dirty:
                 for name in added:
-                    if not name.startswith("greenware.") and name != "greenware" and name.partition(".")[0] not in sys.stdlib_module_names:
+                    if name.partition(".")[0] not in kept:
                         sys.modules.pop(name, None)
                 sys.modules.pop("greenware_program", None)
                 importlib.invalidate_caches()

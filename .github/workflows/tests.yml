@@ -1,0 +1,68 @@
+name: Tests
+on:
+  push:
+    branches: [main]
+  pull_request:
+  workflow_dispatch:
+permissions:
+  contents: read
+concurrency:
+  group: tests-${{ github.ref }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+jobs:
+  share:
+    if: github.repository == 'instruktlabs/greenware'
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [ubuntu-24.04, windows-2025]
+        share: [1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12]
+        # Windows takes about twice as long. GitHub runs 20 jobs at once: 12 here, 7 on Linux.
+        exclude:
+          - {os: ubuntu-24.04, share: 8}
+          - {os: ubuntu-24.04, share: 9}
+          - {os: ubuntu-24.04, share: 10}
+          - {os: ubuntu-24.04, share: 11}
+          - {os: ubuntu-24.04, share: 12}
+    env:
+      SHARES: ${{ matrix.os == 'windows-2025' && 12 || 7 }}
+    name: ${{ matrix.os }} ${{ matrix.share }}
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 45
+    defaults:
+      run:
+        shell: bash
+    steps:
+      - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6
+        with:
+          persist-credentials: false
+          fetch-depth: 0  # some tests compare with an earlier commit
+      - uses: actions/setup-node@249970729cb0ef3589644e2896645e5dc5ba9c38 # v6
+        with:
+          node-version: '24'
+          package-manager-cache: false
+      - name: Install a software graphics driver
+        if: runner.os == 'Linux'
+        run: |
+          sudo apt-get update -qq
+          sudo apt-get install -y -qq --no-install-recommends libvulkan1 mesa-vulkan-drivers
+      - name: Install the locked dependencies
+        run: |
+          set -euo pipefail
+          python -m pip install --quiet --only-binary=:all: uv==0.12.17
+          python -m uv sync --locked --python 3.13 --all-extras --all-groups
+          npm ci --ignore-scripts
+      - name: Run this share
+        run: |
+          set -euo pipefail
+          py=.venv/bin/python; [ -x "$py" ] || py=.venv/Scripts/python.exe
+          "$py" -m greenware init --path "$RUNNER_TEMP/prime/ws" > /dev/null
+          (cd "$RUNNER_TEMP/prime/ws" && python -m uv lock --quiet)
+          "$py" -m pytest -p helpers.shard --without-gpu --shard "${{ matrix.share }}/$SHARES" --times out/times/${{ matrix.os }}-${{ matrix.share }}.json -n 4 --dist worksteal --durations 15
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
+        if: always()
+        with:
+          name: times-${{ matrix.os }}-${{ matrix.share }}
+          path: out/times/
+          if-no-files-found: ignore
+          retention-days: 5
