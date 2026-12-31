@@ -1204,9 +1204,10 @@ def _api_entries() -> list[dict[str, Any]]:
                 "files": "overview.png, views.json, and in view-00 and on: change.png (brighter is a larger change, pink is "
                          "covered only before and cyan only after), outlines.png, and crops of before, after and change",
             },
-            limits=f"1 to {MOST_VIEWS} pairs; a picture at most {PICTURE_PIXELS:,} pixels; out is a new folder",
+            limits=f"{MOST_VIEWS} pairs, {PICTURE_PIXELS:,} pixels a picture; out must be new",
             example="compare_views('reviews/door', before='door-a.png', after='door-b.png', "
                     "options={'regions': {'hinge': [40, 60, 80, 120]}})",
+            example_line="compare_views('review', before='a.png', after='b.png')",
             limitations=("It measures pictures, not the asset. A change can be intended, and an unchanged outline can "
                          "hide a change of depth: compare more than one angle.",),
         ),

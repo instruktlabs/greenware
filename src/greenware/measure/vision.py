@@ -15,7 +15,7 @@ from pathlib import Path
 import numpy as np
 
 from greenware.errors import Fault
-from greenware.measure._pictures import named, on_backdrop, opencv, picture_size, read_picture
+from greenware.measure._pictures import named, on_backdrop, opencv, picture_size, read_picture, strongest
 
 THRESHOLD = 18  # a channel must change by this many of 255 for its pixel to count as changed
 TOLERANCE = 12  # how far each channel may be from the background colour and still be background
@@ -194,7 +194,8 @@ def compare(pair: Pair, *, threshold: int = THRESHOLD, regions: dict | None = No
     shared, either = pair.left & pair.right, pair.left | pair.right
     difference = cv.absdiff(pair.before, pair.after)
     difference[~shared] = 0
-    delta = difference.max(axis=2)
+    delta = strongest(cv, pair.before, pair.after)
+    delta[~shared] = 0
     changed = (delta >= threshold) | (pair.left ^ pair.right)
 
     def measured(box) -> dict:

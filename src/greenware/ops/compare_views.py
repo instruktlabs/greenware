@@ -65,7 +65,7 @@ def _views(before, after, pairs, options) -> dict[str, tuple]:
 @operation("compare_views", pictures=True)
 def compare_views(out: str, before: str | None = None, after: str | None = None, pairs: dict | None = None,
                   options: dict | None = None) -> ViewComparison:
-    """Compare two saved pictures of the same view, or up to 16 pairs: which pixels changed, by how much and where.
+    """Compare two saved pictures of one view, or several pairs: what changed, by how much and where.
 
     Both pictures of a pair must be drawn with the same camera at the same size. They can come from Greenware, a
     game engine or any other program. Nothing is redrawn, resized or aligned, and no bundle is read.
@@ -74,7 +74,7 @@ def compare_views(out: str, before: str | None = None, after: str | None = None,
         out: a new folder for the overview, the change pictures, the crops and views.json.
         before: the picture to compare with.
         after: the picture that may have changed.
-        pairs: several views in place of before and after, by name: {"front": {"before": "a.png", "after": "b.png"}}.
+        pairs: up to 16 views in place of before and after, by name: {"front": {"before": "a.png", "after": "b.png"}}.
             A view can carry its own settings beside its two pictures.
         options: settings for every view. regions names boxes to measure, as [x, y, width, height]. alpha=True,
             background=[r, g, b] or masks=[file, file] says what is foreground, and then the outlines are compared
