@@ -141,6 +141,7 @@ h2{font-size:clamp(2.1rem,3.04vw,3.55rem)}
 .games h2{font-size:clamp(2.8rem,5.3vw,6.1rem);margin-top:.43em;line-height:1.01}
 .games-intro{max-width:44ch;margin-top:1.1em;font-size:clamp(1rem,1.365vw,1.54rem);line-height:1.52;letter-spacing:-.022em;color:#374239}
 .game-list{display:grid;grid-template-columns:1fr 1fr;gap:calc(2*var(--gap)) var(--gap);margin-top:clamp(30px,3vw,56px)}
+.games .fine{margin-top:clamp(30px,3vw,56px);max-width:58ch}
 .game{min-width:0}
 .game .picture{position:relative;overflow:hidden;aspect-ratio:16/9;border-radius:clamp(7px,.59vw,13px);background:#152825}
 .game .picture img{object-fit:cover}
