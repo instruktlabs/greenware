@@ -680,14 +680,15 @@ def _api_entries() -> list[dict[str, Any]]:
                 "size": "the image's side in texels, a power of two; left out, the smallest that holds the charts",
                 "within": "the share either side of texels_per_metre that measure accepts; outside it, a warning",
                 "mesh_uvs": "'keep' (mesh() parts keep their own UVs) or 'unwrap'",
+                "far_levels": "They use level 0's image, so check past_padding at distance. To preserve a curved rail at "
+                              "full detail, draw it once with m = draw(tube(1.2, .05, bend=40)) and use "
+                              "mesh(m.positions, m.indices, normals=m.normals) as the part shape. This costs more "
+                              "triangles but uses identical geometry at every level.",
             },
-            limits=(f"size from 16 to {LIMITS['texture_dim']:,}; each group in one unwrap(); far levels use level 0's "
-                    "image. Check past_padding at distance. To preserve a curved rail at full detail, draw it once "
-                    "with m = draw(tube(1.2, .05, bend=40)) and use mesh(m.positions, m.indices, normals=m.normals) "
-                    "as the part shape. This costs more triangles but uses identical geometry at every level. "
-                    "A block() or show_from() rule on a selected group, or a parent hiding it at level 0, "
-                    "prevents unwrapping. Supply a map the size of the layout. Needs the unwrap extra (xatlas), "
-                    "whose wheels in the lock are for Windows and Linux x86_64, none for Linux aarch64"),
+            limits=(f"size from 16 to {LIMITS['texture_dim']:,}, and any map the size of the layout; each group in one "
+                    "unwrap(), with no block() or show_from() rule and no parent that hides it at level 0. Needs the "
+                    "unwrap extra (xatlas), whose wheels in the lock are for Windows and Linux x86_64, none for Linux "
+                    "aarch64"),
             example="asset.unwrap(['wall', 'rail'], texels_per_metre=128, size=1024)",
         ),
         _entry(
@@ -1248,10 +1249,9 @@ def _api_entries() -> list[dict[str, Any]]:
                 "params": "params=True lists each PARAMS entry with what it allows, read without running the program",
                 "history": "Read the ledger with source(program='out/bench', history=True). Earlier rows remain in bench.history.json.",
             },
-            limits=(f"Set around from 0 to {AROUND_MAX} lines on each side of a match or line. "
-                    f"All excerpts together can return up to {LIMITS['source_lines']} lines. "
-                    "The first 50 matches have line numbers. With neither find nor line, read the whole "
-                    f"program. Every read has a limit of {LIMITS['source_chars']:,} characters."),
+            limits=(f"around from 0 to {AROUND_MAX} lines on each side; excerpts up to {LIMITS['source_lines']} lines "
+                    "together, with line numbers for the first 50 matches; the whole program without find or line; "
+                    f"{LIMITS['source_chars']:,} characters a read"),
             example="source('programs/crate.gw.py', find='hinge')",
         ),
         _entry(
@@ -1990,7 +1990,7 @@ def _operation_extras() -> dict[str, dict[str, str]]:
             "example": "matrix(bundle='out/crate', engines=['blender', 'three'])",
         },
         "api:roblox": {
-            "limits": "choose a preview level from 0, use editable=True for all levels, or rojo=True (--rojo) for a single-module unpublished local Play ServerStorage script covering all levels (max 195,000 UTF-8 bytes; rigid or jointed props without bones or base_maps); run needs local Studio",
+            "limits": "a preview level from 0; editable=True has all levels; rojo=True (--rojo) is one local Play ServerStorage script with all levels (max 195,000 UTF-8 bytes; rigid or jointed props without bones or base_maps); run needs local Studio",
             "example": "roblox(bundle='out/crate', editable=True, run=True)",
             "aliases": ("rojo", "studio"),
         },
