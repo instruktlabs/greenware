@@ -2,7 +2,7 @@
 from __future__ import annotations
 
 import sys
-from importlib import import_module
+from contextlib import contextmanager
 
 from greenware.errors import GreenwareError
 
@@ -10,12 +10,17 @@ from greenware.errors import GreenwareError
 PACKAGES = {"scipy": ("SciPy", "scipy>=1.17", "runner"), "igl": ("libigl", "libigl>=2.6", "skin")}
 
 
-def optional(module: str, helper: str):
-    """`module`, or a refusal that names the helper asking for it and the command that installs it here."""
+@contextmanager
+def needed_by(helper: str):
+    """Put a helper's own import statements inside. A missing package is then refused with the name of the helper and
+    the command that installs it here."""
     try:
-        return import_module(module)
-    except ModuleNotFoundError:  # a package that is there and fails to load says so itself
-        name, package, extra = PACKAGES[module.split(".")[0]]
+        yield
+    except ModuleNotFoundError as missing:
+        known = PACKAGES.get((missing.name or "").split(".")[0])
+        if known is None:  # a package that is there and fails to load says so itself
+            raise
+        name, package, extra = known
         raise GreenwareError(
             "MISSING_PACKAGE",
             f"{helper} needs {name} (Greenware's optional extra '{extra}'), which is not installed here.",
