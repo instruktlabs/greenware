@@ -139,4 +139,6 @@ the actual game import and the saved project after a revision. Keep a copy of th
 high-detail mesh and repeat the hard bends after [surface reduction](retopology.md). An offline
 pose preview and the diagnostic sweep are separate from an authored game clip.
 
+For a crease or a squeezed joint that better weights do not mend, see
+[Correct a surface in its poses](pose-correctives.md), which is experimental.
 For an engine-by-engine regression with named actions, see [Check an imported bend](playback.md).

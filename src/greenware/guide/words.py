@@ -241,6 +241,11 @@ WORDS: tuple[tuple[str, tuple[str, ...]], ...] = (
     ("transfer relief", ("technique:surface-tools",)),
     ("repair mesh", ("technique:surface-tools",)),
     ("geodesic", ("technique:surface-tools",)),
+    ("corrective", ("technique:deformation-correctives", "technique:skeletons-and-skinning")),
+    ("candy wrapper", ("technique:deformation-correctives", "technique:skeletons-and-skinning")),
+    ("skin collapses", ("technique:deformation-correctives", "technique:skeletons-and-skinning")),
+    ("skin stretch", ("technique:deformation-correctives", "technique:skeletons-and-skinning")),
+    ("elbow crease", ("technique:deformation-correctives", "technique:skeletons-and-skinning")),
     ("ambient occlusion", ("api:material", "technique:surface-tools")),
     # Materials.
     ("texture", ("api:material", "technique:materials-and-textures")),
