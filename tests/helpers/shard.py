@@ -13,6 +13,7 @@ from pathlib import Path
 import pytest
 
 TIMES = Path(__file__).resolve().parents[1] / "test_times.json"
+NEEDS_GPU = TIMES.with_name("needs_gpu.txt")
 PIECES = 6  # a share is filled from about this many runs of neighbouring tests
 
 
@@ -35,13 +36,37 @@ def shares(names: list[str], count: int, times: dict[str, float], quick: float) 
     return [sorted(held) for _, _, held in sorted(filled, key=lambda share: share[1])]
 
 
+def needs_gpu() -> list[str]:
+    return [line for line in NEEDS_GPU.read_text(encoding="utf-8").splitlines() if line and line[0] != "#"]
+
+
+def without_gpu(names: list[str], listed: list[str]) -> list[int]:
+    """The positions in `names` left once the listed tests are out. A listed name that is not there is an error, so
+    the list cannot go stale unseen."""
+    if gone := sorted(set(listed) - set(names)):
+        raise pytest.UsageError(f"{NEEDS_GPU.name} names tests that were not collected: {', '.join(gone)}")
+    out = set(listed)
+    return [i for i, name in enumerate(names) if name not in out]
+
+
 def pytest_addoption(parser):
+    parser.addoption("--without-gpu", action="store_true",
+                     help=f"leave out the tests {NEEDS_GPU.name} lists, which need a real graphics card")
     parser.addoption("--shard", help="run share K of N, given as K/N with K from 1")
     parser.addoption("--times", help="write each test's seconds and outcome to this JSON file")
 
 
+def pytest_report_header(config):
+    if config.getoption("--without-gpu"):
+        return f"left out of the whole suite: {len(needs_gpu())} tests that need a real graphics card ({NEEDS_GPU.name})"
+
+
 @pytest.hookimpl(trylast=True)
 def pytest_collection_modifyitems(config, items):
+    if config.getoption("--without-gpu"):
+        keep = without_gpu([item.nodeid for item in items], needs_gpu())
+        config.hook.pytest_deselected(items=[item for i, item in enumerate(items) if i not in set(keep)])
+        items[:] = [items[i] for i in keep]
     asked = config.getoption("--shard")
     if not asked:
         return

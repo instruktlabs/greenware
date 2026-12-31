@@ -1,0 +1,19 @@
+# These tests draw on a real graphics card, which GitHub's machines do not have. CI leaves them out with
+# --without-gpu (tests/helpers/shard.py) and says how many. Every local run has them.
+tests/test_picture_camera.py::test_a_close_eye_on_a_large_asset_draws_what_is_in_front_of_it[100-gpu]
+tests/test_picture_camera.py::test_a_close_eye_on_a_large_asset_draws_what_is_in_front_of_it[20-gpu]
+tests/test_picture_camera.py::test_each_mark_is_drawn_where_its_camera_projects_it[auto]
+tests/test_picture_camera.py::test_the_saved_cameras_draw_the_same_picture_again_on_the_gpu
+tests/test_picture_resilience.py::test_worker_failure_policy_on_each_route[crash-gpu-expected1-picture-cli]
+tests/test_picture_resilience.py::test_worker_failure_policy_on_each_route[crash-gpu-expected1-picture-mcp]
+tests/test_picture_resilience.py::test_worker_failure_policy_on_each_route[crash-gpu-expected1-picture-sdk]
+tests/test_picture_resilience.py::test_worker_failure_policy_on_each_route[crash-gpu-expected1-sheet-cli]
+tests/test_picture_resilience.py::test_worker_failure_policy_on_each_route[crash-gpu-expected1-sheet-mcp]
+tests/test_picture_resilience.py::test_worker_failure_policy_on_each_route[crash-gpu-expected1-sheet-sdk]
+tests/test_render_worker.py::test_mcp_reports_a_crashed_worker_and_the_next_call_draws
+tests/test_render_worker.py::test_worker_crash_reports_view_failed_and_recovers_on_retry
+tests/test_see_through.py::test_a_solid_part_in_front_of_glass_is_not_tinted[gpu]
+tests/test_see_through.py::test_an_opaque_material_with_the_same_colour_still_hides[gpu]
+tests/test_see_through.py::test_each_pane_is_drawn_in_its_own_place_whatever_shares_its_material[gpu]
+tests/test_see_through.py::test_what_is_behind_glass_shows_through_it[gpu]
+tests/test_sheet.py::test_custom_sheets_select_actual_views_and_keep_published_generation

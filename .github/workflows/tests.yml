@@ -49,7 +49,7 @@ jobs:
           py=.venv/bin/python; [ -x "$py" ] || py=.venv/Scripts/python.exe
           "$py" -m greenware init --path "$RUNNER_TEMP/prime/ws" > /dev/null
           (cd "$RUNNER_TEMP/prime/ws" && python -m uv lock --quiet)
-          "$py" -m pytest -q -p helpers.shard --shard ${{ matrix.share }}/10 --times out/times/${{ matrix.os }}-${{ matrix.share }}.json -n 4 --dist worksteal --durations 15
+          "$py" -m pytest -p helpers.shard --without-gpu --shard ${{ matrix.share }}/10 --times out/times/${{ matrix.os }}-${{ matrix.share }}.json -n 4 --dist worksteal --durations 15
       - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
         if: always()
         with:

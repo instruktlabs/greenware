@@ -3,7 +3,7 @@ import json
 
 import pytest
 
-from helpers.shard import TIMES, shares
+from helpers.shard import TIMES, needs_gpu, shares, without_gpu
 
 NAMES = [f"tests/test_{f}.py::test_{i}" for f in "abcde" for i in range(40)]
 
@@ -28,3 +28,10 @@ def test_the_recorded_times_are_seconds_by_test():
     if TIMES.is_file():
         known = json.loads(TIMES.read_text(encoding="utf-8"))
         assert known["quick_s"] > 0 and all(s > known["quick_s"] for s in known["slow"].values())
+
+
+def test_only_the_listed_tests_are_left_out_and_a_stale_name_is_refused():
+    assert [NAMES[i] for i in without_gpu(NAMES, NAMES[2:4])] == NAMES[:2] + NAMES[4:]
+    with pytest.raises(pytest.UsageError, match="test_gone"):
+        without_gpu(NAMES, [NAMES[0], "tests/test_a.py::test_gone"])
+    assert len(needs_gpu()) == len(set(needs_gpu())) > 0
