@@ -36,7 +36,7 @@ print(result.text())
 print(result.views["hinge"]["regions"]["pin"]["changed_px"])
 ```
 
-`options` holds settings for every pair, and a pair can carry its own. Setting one to `None` in a pair switches the shared one off. On the command line, put the pairs in a file and give `--pairs '@pairs.json'`. One call takes up to 16 pairs, 8 regions in each and pictures of up to 16,777,216 pixels. `greenware discover --ids api:compare_views` lists every setting.
+`options` holds settings for every pair, and a pair can carry its own. Setting one to `None` in a pair switches the shared one off. On the command line, put the pairs in a file and give `--pairs '@pairs.json'`. For more pairs, data pictures or motion, see [Review a set of captures](qa.md). One call takes up to 16 pairs, 8 regions in each and pictures of up to 16,777,216 pixels. `greenware discover --ids api:compare_views` lists every setting.
 
 ## Choose what counts
 
