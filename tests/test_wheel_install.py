@@ -29,6 +29,7 @@ REQUIRED_WHEEL_DATA = {
     "greenware/guide/skills/greenware-refine-asset/references/surface-tools.md",
     "greenware/guide/skills/greenware-retopologize/SKILL.md",
     "greenware/guide/skills/greenware-rig-animate/SKILL.md",
+    "greenware/guide/skills/greenware-rig-animate/references/pose-correctives.md",
 }
 
 OUTSIDE_SCRIPT = r'''
@@ -166,12 +167,12 @@ def test_clean_non_editable_wheel_install_works_outside_repo(tmp_path):
     assert ".claude/skills/greenware-author-asset/SKILL.md" in result["init_files"]
     assert ".agents/skills/greenware-author-asset/SKILL.md" in result["init_files"]
     # A fresh author workspace exposes three primary and three specialist skills.
-    # Each has both its entry URI and a SKILL.md URI. Nine reference files are linked.
+    # Each has both its entry URI and a SKILL.md URI. Ten reference files are linked.
     files = {path.removeprefix("greenware/guide/skills/") for path in REQUIRED_WHEEL_DATA
              if path.startswith("greenware/guide/skills/")}
     entries = {path.split("/")[0] for path in files}
     expected = sorted(f"greenware://skills/{name}" for name in files | entries)
-    assert len(expected) == 21
+    assert len(expected) == 22
     assert result["skill_uris"] == expected
     assert result["read_count"] == len(expected)
     assert result["asset"] == "crate" and result["images"] >= 2

@@ -105,6 +105,8 @@ greenware picture --bundle out/ribbon --clay
   index the same matrix order. Decode packed weights before use. Test a straight limb, the deepest
   bend, midpoints and moving contact, then recheck after delivery. Measure cross-section loss,
   winding, seam gap, clothing crossings and drift in metres. Preserve a comparison in side view.
+  If good weights still leave a crease or a squeezed joint, the experimental helpers in
+  [references/pose-correctives.md](references/pose-correctives.md) measure it and fit offsets.
 - Fitted clothing follows its weights. For a loose tab use a separate child pivot and
   `greenware.motion.swing(times, parent, pivot=anchor, tip=end, axis=axis)`. Times are seconds.
   Parent matrices are bind-to-posed transforms. Apply the returned angles with `rotate`. Keep the

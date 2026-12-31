@@ -1665,6 +1665,33 @@ def _surface_tools_entry() -> dict[str, Any]:
     )
 
 
+def _deformation_tools_entry() -> dict[str, Any]:
+    from greenware.motion import correctives, folds, guides, stability
+
+    return _entry(
+        "technique:deformation-correctives",
+        "technique",
+        "Measure and correct a surface in its poses",
+        "Measure how a pose stretches a skin, and fit small offsets that open creases and steady thin triangles.",
+        tags=("technique", "deformation", "corrective", "crease"),
+        aliases=("deformation correctives", "corrective shapes", "principal_stretches", "area_change",
+                 "deformation_error", "regional_residuals", "stabilize_offsets", "fit_fold_limits", "fit_guide_bend"),
+        contract={
+            "status": "Experimental: names and results may change between releases.",
+            "import": "from greenware.motion import correctives (or stability, folds, guides). Positions come from "
+                      "motion.deform or greenware.read(bundle).",
+            "measure": _signatures(correctives, "principal_stretches", "area_change", "deformation_error",
+                                   "regional_residuals"),
+            "thin triangles": _signatures(stability, "stabilize_offsets"),
+            "creases": _signatures(folds, "fit_fold_limits"),
+            "strands": _signatures(guides, "fit_guide_bend"),
+            "result": "Offsets per vertex. A bundle does not hold them: add them as shape keys in the engine.",
+        },
+        limitations=("fit_fold_limits needs the runner extra. The refusal gives the command.",),
+        example="stretch = correctives.principal_stretches(rest, posed, faces)  # 1 and 1 where nothing stretched",
+    )
+
+
 def _technique_entries() -> list[dict[str, Any]]:
     from greenware.guide.texture_examples import examples
 
@@ -1915,6 +1942,7 @@ def _technique_entries() -> list[dict[str, Any]]:
             example="a.levels(count=4, trunk='keep', leaves='thin'); a.behaviour('wind', reference_height=5.0)",
         ),
         _surface_tools_entry(),
+        _deformation_tools_entry(),
     ]
 
 

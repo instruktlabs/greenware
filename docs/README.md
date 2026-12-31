@@ -9,7 +9,8 @@ Explore a finished scene, study one component or follow the [optional revision t
 For environment checks, compact output and preview commands, see [Check a Greenware client](client-checks.md).
 For curved seams, thickness and backing surfaces, see [Fit a trim piece](fitted-openings.md).
 To change a mesh at a place you see in a picture, see [Edit a surface from a place you picked](surface-hits.md). For
-thin triangles, folds and details from another mesh, see [Repair a patch of a mesh](surface-patches.md). Both are
+thin triangles, folds and details from another mesh, see [Repair a patch of a mesh](surface-patches.md). For
+creases and squeezed joints in a pose, see [Correct a surface in its poses](pose-correctives.md). All three are
 experimental.
 For a captured motion on an exported rig, with contacts and events, see [Put a motion on a rig](portable-motion.md).
 For an eyelid, a ripple or a dent that joints do badly, see [Add shape keys](shape-keys.md).
