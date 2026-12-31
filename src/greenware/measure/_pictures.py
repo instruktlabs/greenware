@@ -77,6 +77,12 @@ def read_picture(path):
         raise Fault(f"{named(path)} is damaged or cut short", "save or draw that picture again") from None
 
 
+def strongest(cv, a: np.ndarray, b: np.ndarray) -> np.ndarray:
+    """The largest difference of any channel, for each pixel of two RGB pictures. NumPy's max over channels is far slower."""
+    red, green, blue = cv.split(cv.absdiff(a, b))
+    return cv.max(cv.max(red, green), blue)
+
+
 def on_backdrop(image, colour) -> np.ndarray:
     """RGB bytes of a Pillow image laid over one solid colour, as a screen shows straight alpha."""
     from PIL import Image
