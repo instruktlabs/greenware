@@ -46,7 +46,9 @@ editable program. Keep the source bundle for revisions.
 - **Landscapes and vegetation.** Build [Ridge Lake](../examples/ridge_lake/README.md),
   [place objects on slopes](terrain.md) and decide which environment settings to apply
   in the game. [Frostwater](../examples/frostwater/README.md) has a water-level change
-  to check against the bridge and reeds.
+  to check against the bridge and reeds. [Ribbons, leaves and hair cards](guides.md)
+  follow a path from NumPy or Blender.
+- **Crowds.** [Many copies of a few models](instancing.md) covers looks, levels and baked clips.
 
 ## Choose a destination
 
