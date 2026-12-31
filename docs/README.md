@@ -23,6 +23,7 @@ For an eyelid, a ripple or a dent that joints do badly, see [Add shape keys](sha
 | Inspect a received model | [Program trust](program-trust.md) | Use `first_look` on the asset. Decide separately whether to run its code. |
 | See what an edit changed | [Compare two pictures](vision.md) | Draw both with one saved camera. Look at more than one angle. |
 | Review many views or a motion | [Review a set of captures](qa.md) | Keep some views out of sight while you work, then read those first. |
+| Compare GLB files from any program | [Compare two GLB files](studio.md) (experimental) | Move one part, and read which node the changes fall on. |
 | Draw an asset from a photo's camera | [Match a camera](landmarks.md) (experimental) | Hold one marked point back and read its error. |
 | Save a version or remix it | [Collections](collections.md) | Record the reviewed generation. Keep its credit through the next edit. |
 | Deliver without shipping Python | [Game copies](collections.md) and [engine checks](engines.md) | Give the importer the runtime folder. Retain the author bundle for future revisions. |
