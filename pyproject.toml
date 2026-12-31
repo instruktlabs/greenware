@@ -35,7 +35,7 @@ Contributing = "https://github.com/instruktlabs/greenware/blob/main/CONTRIBUTING
 
 [project.optional-dependencies]
 runner = ["scipy>=1.17", "trimesh>=4.10"]
-solids = ["cadquery-ocp-novtk==8.0.1.1.0"]
+solids = ["cadquery-ocp-novtk==8.0.1.2.0"]
 three = ["playwright>=1.65"]
 skin = [
     "libigl>=2.6",
@@ -52,7 +52,7 @@ compare = [
     "pydantic-ai-slim[mcp]==2.77.0",
 ]
 dev = [
-    "cadquery-ocp-novtk==8.0.1.1.0",
+    "cadquery-ocp-novtk==8.0.1.2.0",
     "pytest>=9.2",
     "pytest-xdist>=3.8.0",
     "playwright>=1.65",
