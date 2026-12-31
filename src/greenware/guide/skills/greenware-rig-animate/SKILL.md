@@ -105,7 +105,14 @@ greenware picture --bundle out/ribbon --clay
   index the same matrix order. Decode packed weights before use. Test a straight limb, the deepest
   bend, midpoints and moving contact, then recheck after delivery. Measure cross-section loss,
   winding, seam gap, clothing crossings and drift in metres. Preserve a comparison in side view.
-  If good weights still leave a crease or a squeezed joint, the experimental helpers in
+- Mend a joint in this order: weights, helper bones, corrective offsets. If good weights still cave in
+  at a deep bend or twist, add two helper bones at the joint's pivot, as children of the parent bone,
+  turned 1/3 and 2/3 of the way. `discover(ids=["technique:helper-bones"])` gives the shares. Put them
+  as explicit columns on every layer that crosses the joint, footwear and shadow mesh included. The
+  automatic rules ignore helpers or open the seam. Give the helpers tracks in every clip, also after a
+  retarget: left at rest, they bend worse than no helpers. At a hip or shoulder, share swing and twist
+  separately. The fuller surface can meet itself, so check the crease and add a contact if needed.
+- If a crease or a squeezed joint is still there, the experimental functions in
   [references/pose-correctives.md](references/pose-correctives.md) measure it and fit offsets.
 - Fitted clothing follows its weights. For a loose tab use a separate child pivot and
   `greenware.motion.swing(times, parent, pivot=anchor, tip=end, axis=axis)`. Times are seconds.

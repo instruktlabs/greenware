@@ -103,7 +103,7 @@ between = bend(70) + 70 / 80 * fit.offsets[0]      # a pose the fit has not seen
 
 Here the sharpest fold goes from 125 to 30 degrees, and at a bend of 70, between two of the poses, from 84 to 33. The
 same key does not save this elbow at 100 degrees, where the skin has already folded through itself: change the
-weights or add a bone first.
+weights or add [helper bones](rigging.md#keep-a-deep-bend-full-with-helper-bones) first.
 
 The angle is a goal, so read `after`. Pass only the region around the fold, since time and memory grow with it. Hold
 contacts, seams and creases that belong there. Then look at the poses in between, and for surfaces that now touch.
