@@ -3,8 +3,12 @@
 The caller resolves every view first and sends it here in the GLB's frame (Y up, front +Z). Each view is a dict:
 `eye`, `target`, `up`, then `fov_deg` or `ortho_height`, and `size` as [width, height]. More keys are read when
 present: `parts` (part numbers to draw alone; all parts without it), `ground` (False leaves the ground out), `hold`
-(points the near and far planes must keep in, the thing the view aims at) and `probe` (part numbers: the answer then
-says in `covered` how many pixels those parts cover, hidden parts and parts outside the frame covering none).
+(points the near and far planes must keep in, the thing the view aims at), `probe` (part numbers: the answer then
+says in `covered` how many pixels those parts cover, hidden parts and parts outside the frame covering none), `box`
+(two corners that the sun's shadows and the planes are fitted to in place of the asset's own, so that two assets can
+be drawn alike) and `owners` (True, for a view of every part: the answer then holds in `owners` one little-endian
+uint16 for each pixel, the number of the primitive it shows counted from 1, or 0 for none. A cut-out texture counts
+as solid there).
 Every view comes back with its own pixels and the device that drew it, and the caller composes the sheet. It also
 says how it was drawn: `near` and `far`; `nearest`, the depth of the nearest surface in the frame when that is
 nearer than the near plane would otherwise be; and for a perspective view `depth_step`, [depth, step], how far
@@ -39,6 +43,24 @@ def _joined(meshes):
     return np.concatenate(parts_v), np.concatenate(parts_f)
 
 
+def _owners(gpu, meshes, view, lens, size) -> bytes:
+    """Which primitive each pixel shows, with no blended edges."""
+    from greenware.view.scene import batch
+
+    eye, target = np.asarray(view["eye"], dtype=float), np.asarray(view["target"], dtype=float)
+    solid = []
+    for number, mesh in enumerate(meshes, start=1):
+        points, faces = mesh.vertices[:, :3], mesh.indices.reshape(-1, 3)
+        if not mesh.vertices[0, 15]:  # one-sided: the picture leaves its backs out, and this pass draws both sides
+            a, b, c = points[faces].astype(float).transpose(1, 0, 2)
+            toward = eye - (a if view.get("ortho_height") is None else target)
+            faces = faces[(np.cross(b - a, c - a) * toward).sum(axis=1) > 0]
+        if len(faces):
+            solid.append(gpu.upload(batch(points, mesh.vertices[:, 3:6], faces,
+                                          colour=(number % 256 / 255, number // 256 / 255, 0, 1))))
+    return (gpu.ids(solid, lens, size) + 1).astype("<u2").tobytes()
+
+
 def _draw_views_in_process(bundle, *, level=0, device="auto", views, cell=None):
     from greenware.errors import GreenwareError
     from greenware.view.camera import axes, box_corners, clip_matrix, depth_step, nearest_depth, planes
@@ -51,13 +73,17 @@ def _draw_views_in_process(bundle, *, level=0, device="auto", views, cell=None):
     with drawing(device) as gpu:
         roots = wind_roots(bundle)
         whole = level_mesh(bundle, 0, None, roots)
-        low, high = bounds(whole)
-        centre = (high + low) * 0.5
-        radius = max(float(np.linalg.norm(high - low) * 0.57), 0.0001)
-        ground = float(bundle.bounds()[0][2]) - radius * 0.0002
+
+        def fitted(low, high):
+            """The box, its middle and size, and the sun's shadow camera for it."""
+            centre = (high + low) * 0.5
+            radius = max(float(np.linalg.norm(high - low) * 0.57), 0.0001)
+            return low, high, centre, radius, camera(centre, SUN, radius * 4.0, radius * 1.5)[0]
+
         # The sun's shadow camera is fitted to the whole asset at level 0, whatever the view looks at: a close view
         # of one part keeps the shadows the other parts cast into it.
-        light, _ = camera(centre, SUN, radius * 4.0, radius * 1.5)
+        asset = fitted(*bounds(whole))
+        ground = float(bundle.bounds()[0][2]) - asset[3] * 0.0002
         uploaded = {}
 
         def batches(parts):
@@ -82,6 +108,7 @@ def _draw_views_in_process(bundle, *, level=0, device="auto", views, cell=None):
             if cell is not None:
                 cell(number)
             eye = np.asarray(view["eye"], dtype=float)
+            low, high, centre, radius, light = fitted(*np.asarray(view["box"], dtype=float)) if "box" in view else asset
             scene, corners = list(batches(view.get("parts"))), box_corners(low, high)
             surfaces_drawn = [triangles(view.get("parts"))]
             floors = []
@@ -107,6 +134,8 @@ def _draw_views_in_process(bundle, *, level=0, device="auto", views, cell=None):
                 picture = picture.convert("RGB")  # a custom clear colour includes an alpha channel
             entry = {"size": [width, height], "rgb": picture.tobytes(), "device": dict(gpu.info), "near": near,
                      "far": far, "nearest": nearest}
+            if view.get("owners"):
+                entry["owners"] = _owners(gpu, level_mesh(bundle, level, None, roots), view, lens, (width, height))
             if view.get("ortho_height") is None:
                 # How finely the depth buffer tells surfaces apart at the far side of the asset.
                 deepest = min(far, max(float(-(np.asarray(c) - eye) @ axes(eye, view["target"], view["up"])[2])
