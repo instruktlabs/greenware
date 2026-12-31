@@ -1249,8 +1249,9 @@ def _api_entries() -> list[dict[str, Any]]:
                 "params": "params=True lists each PARAMS entry with what it allows, read without running the program",
                 "history": "Read the ledger with source(program='out/bench', history=True). Earlier rows remain in bench.history.json.",
             },
-            limits=(f"around from 0 to {AROUND_MAX} lines on each side; excerpts up to {LIMITS['source_lines']} lines "
-                    "together, with line numbers for the first 50 matches; the whole program without find or line; "
+            limits=(f"around from 0 to {AROUND_MAX} lines on each side; all excerpts together can return up to "
+                    f"{LIMITS['source_lines']} lines, with line numbers for the first 50 matches; the whole program without "
+                    "find or line; "
                     f"{LIMITS['source_chars']:,} characters a read"),
             example="source('programs/crate.gw.py', find='hinge')",
         ),
