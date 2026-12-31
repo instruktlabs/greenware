@@ -48,6 +48,8 @@ for file in ("old.glb", "new.glb"):
 
 The view is its number in the study, from 1, and a pixel is `[column, row]` from the top left. Each answer names the `node`, `mesh`, `primitive`, `material` and `triangle` by their numbers in the file, with the place on the triangle, in the scene and on the first UV set. If the first UV set has the same place in both files, look at the texture. If the node differs, a part has moved. A pixel of the background has only its `pixel`.
 
+To change the surface at that place, see [Edit a surface from a place you picked](surface-hits.md).
+
 ## What it does not show
 
 - **Motion.** A rig stands as its file leaves it. Clips and shape keys do not play. Save frames from your engine and use [`qa_run`](qa.md).
