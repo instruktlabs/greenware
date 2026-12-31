@@ -9,7 +9,7 @@ from dataclasses import dataclass
 import numpy as np
 
 from greenware._arrays import flags, real, reals, triples, whole
-from greenware._optional import optional
+from greenware._optional import needed_by
 from greenware.measure.patch import _hinges
 
 __all__ = ["FoldFit", "fit_fold_limits"]
@@ -94,7 +94,8 @@ def fit_fold_limits(poses, triangles, weights, movable, *, angle_deg, distance, 
     included = touched[pairs].any(1)
     if not np.any(before[:, included] > angle) or not mix.any():
         return no_change
-    minimize = optional("scipy.optimize", "fit_fold_limits").minimize
+    with needed_by("fit_fold_limits"):
+        from scipy.optimize import minimize
     # A fixed triangle stays in when it shares an edge with one that can move: the fold between them counts.
     use, lr = np.unique(pairs[included], return_inverse=True)
     left, right = lr.reshape(-1, 2).T
