@@ -16,7 +16,7 @@ from pydantic import BaseModel, ConfigDict, Field, JsonValue, model_validator
 from greenware._arrays import reals, whole
 from greenware.bundle.clips import Clip, Track, emit, read_clips
 from greenware.bundle.glb import _Bin
-from greenware.bundle.read import parse_glb
+from greenware.bundle.read import accessor, parse_glb
 from greenware.bundle.runtime import pack_glb
 from greenware.errors import Fault, GreenwareError
 from greenware.record.clips import _track, check_name, check_times
@@ -314,6 +314,18 @@ def animated_glb(source: bytes, motion: Performance) -> bytes:
 _REWRITE = "Write the performance into the source GLB again with animated_glb, or read its saved JSON."
 
 
+def _apart(clip) -> tuple[dict, list[tuple[int, dict]]]:
+    """The clip without its shape weights (motion/morphs.py), and each of those: its node and its sampler."""
+    shaped = [c for c in clip["channels"] if c["target"]["path"] == "weights"]
+    if not shaped:
+        return clip, []
+    gone = {c["sampler"] for c in shaped}
+    kept = [i for i in range(len(clip["samplers"])) if i not in gone]
+    bones = [{**c, "sampler": kept.index(c["sampler"])} for c in clip["channels"] if c not in shaped]
+    return ({**clip, "samplers": [clip["samplers"][i] for i in kept], "channels": bones},
+            [(c["target"]["node"], clip["samplers"][c["sampler"]]) for c in shaped])
+
+
 def read_performance(data: bytes, name: str) -> Performance:
     """The performance `name` from a GLB that animated_glb wrote, checked against the file's own joints and keys."""
     doc, binary = parse_glb(data)
@@ -330,8 +342,9 @@ def read_performance(data: bytes, name: str) -> Performance:
     joints, nodes = _joints(doc, rig.skin)
     if not _same_rest(joints, rig.joints):
         raise Fault(f"the GLB's rest pose is not the one {name!r} was made on", _REWRITE)
+    bones, shaped = _apart(clips[0])
     try:
-        clip, = read_clips(doc, binary, nodes, clips)
+        clip, = read_clips(doc, binary, nodes, [bones])
     except GreenwareError as exc:
         raise Fault(f"the keys of {name!r} are not as animated_glb writes them: {exc.message}", _REWRITE) from None
     tracks = {f"{path}s": {joints[t.joint].name: t.values.tolist() for t in clip.tracks if t.path == path}
@@ -339,4 +352,10 @@ def read_performance(data: bytes, name: str) -> Performance:
     take = Performance.model_validate({**details, **tracks})
     if not np.array_equal(take.times.astype("<f4"), clip.times):
         raise Fault(f"the keys of {name!r} are not on its {take.hz} Hz clock", _REWRITE)
+    for node, sampler in shaped:
+        targets = doc["meshes"][doc["nodes"][node]["mesh"]]["extras"]["targetNames"]
+        weights = accessor(doc, binary, sampler["output"]).reshape(-1, len(targets))
+        for target, row in zip(targets, weights.T):
+            if target in take.controls and not np.array_equal(row, np.asarray(take.controls[target], dtype="<f4")):
+                raise Fault(f"the shape key {target!r} does not follow the control of that name in {name!r}", _REWRITE)
     return take

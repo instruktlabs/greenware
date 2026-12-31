@@ -831,7 +831,7 @@ def _api_entries() -> list[dict[str, Any]]:
             "Declare far levels (2 to 6) with grouped rules for keeping, thinning, folding, dropping and using stand-ins.",
             tags=("far-levels", "performance", "thin", "drop", "stand-in", "fold", "calibration"),
             aliases=("drop", "thin", "far-levels", "stand-in", "show_from", "replaces", "block", "fold", "calibrate",
-                     "card", "crossed cards", "simplify", "decimate", "shared_images"),
+                     "card", "crossed cards", "simplify", "decimate", "shared_images", "blend", "geomorph"),
             contract={
                 "fraction": "With simplify(.5) on a group, each level aims for half the previous triangles. "
                             "Seams and boundaries can stop it early. Set a triangle target for a hard budget.",
@@ -854,6 +854,11 @@ def _api_entries() -> list[dict[str, Any]]:
                              "switch distance uses surface difference instead of full width.",
                 "shared_images": "shared_images=True embeds textures in level 0 only; far levels keep material names "
                                  "for importers to reuse level 0's maps.",
+                "blend": "blend=True stores what each vertex becomes at the next level (_NEXT_POSITION, _NEXT_NORMAL, "
+                         "_NEXT_TEXCOORD_0) on every level before the last or before a crossed card, so an engine can "
+                         "slide one level into the next before the swap. three.js: blendLevels(). sidecar.blend.gap_m "
+                         "says how far each finished blend is from the next level. simplify() then reduces each level "
+                         "from the one before.",
                 "block": "block(2) replaces a dense, static group by one box from level 2 onward if the closed "
                          "parts together occupy at least 85% of the box. The box follows the first part's axes. "
                          "For sparse or moving parts, author a stand-in with show_from(2).",
@@ -1633,6 +1638,29 @@ def _technique_entries() -> list[dict[str, Any]]:
             },
             example="take = performance(rig, 'wave', rotations=turns, translations=places, center=places['hips'])\n"
                     "open('robot_wave.glb', 'wb').write(animated_glb(source, take))",
+        ),
+        _entry(
+            "technique:shape-keys",
+            "technique",
+            "Shape keys on an exported mesh",
+            "Add named morph targets to a GLB, such as an eyelid, a cloth ripple or a dent, and a clip that drives them.",
+            tags=("technique", "animation", "morph", "blend shape", "deformation", "glb"),
+            aliases=("morph targets", "blend shapes", "shape key", "morphed_glb", "unit_morphs"),
+            contract={
+                "when": "Use joints for stiff parts. Finish the mesh first: its vertices must keep their order.",
+                "write": "greenware.motion.morphs.morphed_glb(glb_bytes, node=..., targets=...) returns a new GLB. targets "
+                         "maps each name to one entry per primitive: None or {'POSITION': (n, 3)} with an optional NORMAL "
+                         "and TANGENT. Each is the change from the base, one row per GLB vertex, copies on seams included.",
+                "frame": "The GLB's axes (+Y up, +Z front) in the mesh node's own frame, before joints move it.",
+                "clip": "Give clip=, times= and tracks= together: a weight for every target at every time. A clip the "
+                        "GLB already has gains the weights when its times are the same.",
+                "range": "unit_morphs(targets, tracks) gives the same motion with weights from 0 to 1, for tools such as "
+                         "Blender whose sliders stop there.",
+                "verify": "Look at each target alone at its largest weight, then all together, in the target engine.",
+            },
+            limitations=("A level built with levels(blend=True) is refused.", "Add them to each far level the game loads."),
+            example="open('flag_wave.glb', 'wb').write(morphed_glb(source, node='flag', targets={'ripple': [{'POSITION': "
+                    "change}, None]}, clip='Wave', times=[0, .5, 1], tracks={'ripple': [0, 1, 0]}))",
         ),
         _entry(
             "technique:exact-edges",

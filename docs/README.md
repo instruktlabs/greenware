@@ -9,6 +9,7 @@ Explore a finished scene, study one component or follow the [optional revision t
 For environment checks, compact output and preview commands, see [Check a Greenware client](client-checks.md).
 For curved seams, thickness and backing surfaces, see [Fit a trim piece](fitted-openings.md).
 For a captured motion on an exported rig, with contacts and events, see [Put a motion on a rig](portable-motion.md).
+For an eyelid, a ripple or a dent that joints do badly, see [Add shape keys](shape-keys.md).
 
 | I want to… | Start here | Check before moving on |
 | --- | --- | --- |
@@ -50,6 +51,8 @@ editable program. Keep the source bundle for revisions.
   to check against the bridge and reeds. [Ribbons, leaves and hair cards](guides.md)
   follow a path from NumPy or Blender.
 - **Crowds.** [Many copies of a few models](instancing.md) covers looks, levels and baked clips.
+  to check against the bridge and reeds. [Blend between far levels](level-blends.md) hides
+  the change of mesh as the camera moves away.
 
 ## Choose a destination
 
