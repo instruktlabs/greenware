@@ -41,8 +41,95 @@ print("least area", area_change(rest, bent, faces).min())
 
 The two numbers are the smallest and largest change of length in each triangle. 1 and 1 is no stretch, however far the
 part has moved or turned. Their product is the change of area, so an area that looks right can hide both. Neither
-number sees a triangle turned over or a surface that passes through itself: `greenware.retopology.audit_motion`
-checks a built bundle for the first.
+number sees a triangle turned over or a surface that passes through itself: `greenware.retopology.audit_motion` checks
+a built bundle for the first, and `new_crossings` below finds the second.
+
+## Find lost volume and new crossings
+
+The same elbow, bent further:
+
+```python
+from greenware.measure.posed import new_crossings, posed_volume
+
+joint = abs(rest[:, 2] - .3) < .16                 # all the way round, and well past the bend on both sides
+for degrees in (80, 100, 130):
+    deep = bend(degrees)
+    volume = posed_volume(rest, deep, faces, region=joint)
+    through = new_crossings(rest, deep, faces)
+    print(degrees, "keeps", round(volume.kept, 2), "crossings", len(through.pairs),
+          "in plain view", np.count_nonzero(through.seen >= .1))
+```
+
+| Bend | Volume kept | New crossings | Seen from a tenth of all sides or more |
+| --- | --- | --- | --- |
+| 80 | 0.95 | 0 | 0 |
+| 100 | 0.93 | 26 | 18 |
+| 130 | 0.90 | 44 | 42 |
+
+- **Volume.** The open ends of the region are closed with flat fans, the same way at rest and in the pose. `cuts`
+  should be 2 round a joint, and 1 for a hand or a head. `cut_change` says how much those ends bent: above a few
+  hundredths, the region is too short or goes only part of the way round. Space that the surface fills twice counts
+  twice, so a crossing hides a loss. Read a gain as well as a loss. One number does not say where:
+  `greenware.measure.proportions.girth` does, at one height after another.
+- **Crossings.** Pairs of triangles that already cross at rest are left out. `seen` says from how much of the sphere
+  the middle of each crossing is in plain view. 0 is buried and can stay, and a crease that shows is the one to mend.
+  Openings narrower than about 18 degrees can be missed with the 128 views it takes, so raise `views` for a tight
+  crease, or give the directions of your own cameras. Pass the clothes in the same mesh, since a sleeve hides a fold.
+- **Smoothing does not mend it.** Five rounds of averaging with the neighbours took this elbow's longest stretch at
+  110 degrees from 1.71 to 1.41. They left 28 of its 34 crossings and cost another 12% of the volume.
+
+**Hold each wall on its own side.** The two walls of a crease meet at the plane that halves the bend. Push back
+whatever has gone through it:
+
+```python
+across = rotate([1, 0, 0], 100)[:, 2] + [0, 0, 1]  # from the upper arm's direction halfway to the lower arm's
+across /= np.linalg.norm(across)
+above = rest[:, 2] - .3
+short = .1 * abs(above) - np.sign(above) * ((bend(100) - [0, 0, .3]) @ across)
+held = bend(100) + (np.sign(above) * np.maximum(0, short))[:, None] * across
+print("crossings", len(new_crossings(rest, held, faces, views=0).pairs))
+print("furthest move", np.linalg.norm(held - bend(100), axis=1).max())
+```
+
+No crossing is left, at 100 degrees or at 130. The furthest vertex moves 9 mm and 26 mm. The `.1` keeps the layers in
+their order: a vertex twice as far from the joint stays twice as far from the plane. It works on the posed surface, so
+both walls move together. An engine that adds keys before skinning needs the offsets turned back by each vertex's
+bones.
+
+## Watch the clothes, and find the bones at fault
+
+The sleeve here lies 5 mm off the skin and bends over twice the length:
+
+```python
+from greenware.measure.posed import cloth_drift, inside_out, pulled_apart
+
+sleeve = rest * [1.1, 1.1, 1]
+share = np.clip((rest[:, 2] - .2) / .2, 0, 1)
+worn = deform(sleeve, np.tile([0, 1], (len(rest), 1)), np.column_stack((1 - share, share)),
+              rig.pose({"lower": rotate([1, 0, 0], 80)}))
+drift = cloth_drift(sleeve, worn, rest, bent, faces)
+print("drift p95", round(drift.p95, 3), "worst", round(drift.worst, 3), "m at", sleeve[drift.vertex].round(2))
+
+layers, drawn = np.vstack((faces, faces + len(rest))), np.vstack((bent, worn))
+shows = inside_out(drawn, layers, np.arange(len(drawn)) >= len(rest), views=[[1, 0, 0], [0, 1, 0], [0, -1, 0]])
+print("inside-out cloth in each view", shows.cm2, "cm2")
+
+for pull in pulled_apart(rest, bent, faces, np.tile([0, 1], (len(rest), 1)), weights, names=rig.names, over=1.5):
+    print(pull.bones, pull.edges, "edges, worst", round(pull.worst, 2), "near", pull.at.round(2))
+```
+
+- **Drift.** Each sleeve vertex is compared with where it would be if it were pinned to the skin that was nearest at
+  rest. Here 95% are within 17 mm, and the worst is 21 mm off, in the crease. With the skin's own shares that is 2 and
+  5 mm. Sliding counts as much as lifting off, so look at the place. A wide skirt is not made to follow: leave it out.
+- **Inside-out cloth.** The last view reads 9.5 cm², and that is no fault: it looks into the open cuff. Leave such
+  ends out of `cloth`. Cloth that shows its inside anywhere else has turned over. A strip narrower than `cell`, 3 mm,
+  is caught or missed by chance. Cloth with a modelled inside never shows up here.
+- **Bones at fault.** `pulled_apart` lists the edges that grew too long by the two bones whose shares differ most
+  between their ends, with the place of the worst at rest. Run it on every pose. A pair that belongs together, such as
+  these two, needs a longer hand-over or helper bones. A pair that does not, such as a hand and a thigh, is a stray
+  share to remove.
+- **Bones that do nothing.** `np.bincount(joints.ravel(), weights.ravel(), minlength=len(names))` adds up what each
+  bone carries. One with less than a whole vertex's worth moves nothing you can see, or pulls at a few strays.
 
 ## Compare a correction with the shape you want
 
@@ -131,3 +218,8 @@ split there.
 Compute the normals again for the corrected poses, and play the motion in the engine at the speed it will be seen.
 Look at the start, the reversals and the deepest bend, with and without the correction from the same camera. A
 correction that opens a crease can push the surface through clothing next to it.
+
+- **Drive it by every angle that matters.** A shoulder corrected by the lift of the arm alone is wrong whenever the
+  collarbone is somewhere else at that lift, and that differs between the way up and the way down. Measure both ways.
+- **Pick its region by place, not by bone.** Where a garment's panels meet, vertices of two bones can share one place.
+  Move only the one bone's, and the seam opens. `posed_volume(...).seam` is the widest such opening.

@@ -1060,6 +1060,7 @@ function renderFooter() {
       <span>Made by Instrukt Labs</span>
       <a href="/code/">Code</a>
       <a href="${CONTRIBUTE_URL}" target="_blank" rel="noopener noreferrer">Contribute</a>
+      <a href="https://instruktlabs.com/discord/greenware" target="_blank" rel="noopener noreferrer" aria-label="Join Greenware on Discord">Discord</a>
       <a href="/llms.txt">llms.txt</a>
       <a href="/identity/notices.txt">Credits</a>
       <a href="#content">Back to top ↑</a>
