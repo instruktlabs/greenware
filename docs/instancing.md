@@ -34,9 +34,43 @@ A copy changes level 10% past a threshold unless you set `hysteresis`: with 100,
 returns to level 0 above 110. That stops flicker for a copy that hovers at the threshold. Keep the copies in one order from frame
 to frame. How visible one change is depends on the [levels themselves](runtime-optimization.md), so watch it in both directions.
 
+## A crowd in a few draws
+
+The [bystanders example](../examples/bystanders/README.md) is a whole background crowd to start from: twelve dressed adults, standing and seated, each at three levels. Its README has the commands that build it, pack it and open the page.
+
+The [page](../tools/crowd/page.js) draws them with [crowd.js](../tools/crowd/crowd.js), which you can copy into a three.js game:
+
+- **One draw for each kind of person and level.** Twelve people at three levels are at most 36 draws, however many copies there are.
+- **Twelve numbers for each copy.** They hold its place and turn, a seed, what it does, its size, its pictures and four colours. There is no skeleton.
+- **Motion in the vertex shader.** Each vertex says which limb it belongs to. People sway, look around, clap and raise their arms, and the seed gives each one a different rhythm. A cheer starts near the point you give and reaches people further away later.
+- **Shade in the vertex colours.** It is baked from each person's shape, so no extra shadow pass is needed for the crowd.
+- **Levels by size on screen.** They follow the same rule as `select_lods`. People outside the view are left out, and a list that has not changed is not sent to the graphics card again.
+- **Optional pictures.** [Generated pictures for a crowd](generated-crowd-pictures.md) adds faces and cloth with two small sheets.
+
+`crowd.js` needs three.js r188 and `WebGPURenderer`, which uses WebGL 2 where WebGPU is missing. The older `WebGLRenderer` cannot run its shader. For a game on that renderer, keep the packed file and `choose.js`, and write the same motion as a GLSL shader. In another engine, read the labels from the packed file.
+
+### What it costs
+
+Measured on 31 December 2026 on a laptop in Chrome 158, at 1920 x 1080 with 4 samples. Each value is the middle one of 24 sets of ten frames, in milliseconds for one frame, and the first row is the same scene without the crowd. The page's own `Measure` button repeats it.
+
+| People placed | Camera | In view | Draws | Triangles | GTX 1660 Ti | With pictures | Radeon Vega 10 | With pictures |
+| ---: | --- | ---: | ---: | ---: | ---: | ---: | ---: | ---: |
+| 0 | still | 0 | 0 | 0 | 1.70 | 1.84 | 3.40 | 3.37 |
+| 0 | moving | 0 | 0 | 0 | 1.59 | 1.58 | 3.52 | 3.54 |
+| 200 | still | 129 | 10 | 75,054 | 1.75 | 1.82 | 3.82 | 3.81 |
+| 200 | moving | 109 | 7 | 80,553 | 1.83 | 1.88 | 4.24 | 4.27 |
+| 600 | still | 384 | 16 | 227,080 | 1.98 | 2.06 | 4.45 | 4.51 |
+| 600 | moving | 319 | 8 | 235,624 | 1.76 | 2.00 | 5.31 | 5.54 |
+| 1,400 | still | 899 | 20 | 536,688 | 2.13 | 1.96 | 5.48 | 5.65 |
+| 1,400 | moving | 722 | 9 | 535,501 | 1.96 | 2.08 | 7.06 | 7.08 |
+
+Draws and triangles count the crowd only. On the GTX, the differences are close to the noise between runs. Choosing who is drawn took 0.1 to 0.3 ms of each frame for 1,400 people.
+
+The packed people are 1,007,528 bytes, or 521,018 with gzip. The two sheets of pictures in this test were 70,542 and 213,672 bytes. On the graphics card each takes about 5.6 MB.
+
 ## Bake a clip for thousands of moving copies
 
-An instanced mesh has no skeleton of its own. One answer is to bake the clip into a texture that the vertex shader reads. The
+An instanced mesh has no skeleton of its own. The crowd above moves by rule. To play a clip you made instead, bake it into a texture that the vertex shader reads. The
 separate, MIT-licensed [three-vat](https://github.com/MikeFernandez-Pro/three-vat) does this for three.js. Greenware does not
 include it. From a checkout, with Node installed:
 

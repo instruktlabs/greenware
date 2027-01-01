@@ -227,7 +227,8 @@ export class Crowd {
 
       // Colour: kinds that a game tints, then the vertex's own colour for the rest, both under the baked shade.
       const tints = attribute('tints', 'vec4'), own3 = attribute('colour', 'vec4').rgb, shade = label.w;
-      const tint = select(matter.equal(SKIN), unpack(tints.z), select(matter.equal(HAIR), unpack(tints.w),
+      const skin = unpack(tints.z); // it shows through where hair is thin, at the hairline
+      const tint = select(matter.equal(SKIN), skin, select(matter.equal(HAIR), mix(unpack(tints.w), skin, label.z),
         select(matter.equal(TOP), unpack(tints.x), unpack(tints.y))));
       const fixed = matter.equal(INNER).or(matter.greaterThan(BOTTOM + .5));
       vColour.assign(select(fixed, own3, tint.mul(shade)));

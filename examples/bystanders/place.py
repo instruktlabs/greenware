@@ -1,6 +1,6 @@
 """Decide who stands or sits where, what they wear and what they do, and write it for a game to load.
 
-    python place.py crowd.json [--people 1200] [--faces faces.json] [--garments garments.json]
+    python place.py crowd.json [--people 1000] [--faces faces.json] [--garments garments.json]
 
 Places are in metres with +Y up, as in glTF, and `yaw` turns about +Y from facing +Z. Pass the records that
 `pictures.py fit` wrote to give everybody a picture of a face and of their clothes.
@@ -100,5 +100,6 @@ if __name__ == "__main__":
     given = parser.parse_args()
     sheets = [json.loads(f.read_text(encoding="utf-8")) if f else None for f in (given.faces, given.garments)]
     crowd = arrange(given.people, *sheets)
+    Path(given.out).parent.mkdir(parents=True, exist_ok=True)
     Path(given.out).write_text(json.dumps({"schema": 1, "people": crowd}, separators=(",", ":")), encoding="utf-8")
     print(f"{given.out}: {len(crowd)} people")

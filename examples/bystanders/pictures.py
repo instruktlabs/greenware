@@ -49,10 +49,44 @@ def subject(tile):
     edge = max(2, wide // 60)
     rim = np.vstack([lab[:edge].reshape(-1, 3), lab[:high // 3, :edge].reshape(-1, 3), lab[:high // 3, -edge:].reshape(-1, 3)])
     plain = np.median(rim, 0)
-    noise = np.percentile(np.linalg.norm(rim - plain, axis=1), 80)
-    mask = (np.linalg.norm(lab - plain, axis=2) > max(14, noise * 3)).astype(np.uint8)
+    noise = np.percentile(np.linalg.norm(rim - plain, axis=1), 60)
+    mask = (np.linalg.norm(lab - plain, axis=2) > max(14, noise * 4)).astype(np.uint8)
     mask = cv2.morphologyEx(mask, cv2.MORPH_OPEN, np.ones((3, 3), np.uint8))
     return cv2.morphologyEx(mask, cv2.MORPH_CLOSE, np.ones((7, 7), np.uint8)).astype(bool), noise
+
+
+def head(tile):
+    """The whole head, without gaps where skin or a grey beard is as grey as the background."""
+    mask = subject(tile)[0].astype(np.uint8)
+    count, parts, about, _ = cv2.connectedComponentsWithStats(mask)
+    if count > 1:
+        mask = parts == 1 + np.argmax(about[1:, cv2.CC_STAT_AREA])
+    return (np.maximum.accumulate(mask, 1) & np.maximum.accumulate(mask[:, ::-1], 1)[:, ::-1]).astype(bool)
+
+
+def hair_tone(tile, tone, middle, apart):
+    """The usual colour above the brows that is neither skin nor background. A bald head gives its own skin."""
+    x, y, r = middle[0], middle[1], apart
+    part = np.s_[:max(1, int(y - r * .6)), max(0, int(x - r * .8)):int(x + r * .8)]
+    lab = cv2.cvtColor(tile, cv2.COLOR_BGR2LAB).astype(float)
+    skin = cv2.cvtColor(np.uint8([[np.clip(tone, 0, 255)]]), cv2.COLOR_BGR2LAB)[0, 0].astype(float)
+    shown = cv2.erode(subject(tile)[0].astype(np.uint8), np.ones((5, 5), np.uint8))[part] > 0
+    # Hue tells white hair from light skin, and lightness tells dark hair from dark skin. Shaded skin is neither.
+    unlike = np.linalg.norm((lab[part] - skin) * (.35, 1.6, 1.6), axis=2)[shown]
+    if (unlike > 18).sum() <= len(unlike) * .08:
+        return tone
+    return np.median(tile[part][shown][unlike >= max(18, np.percentile(unlike, 60))], 0)
+
+
+def carry(colours, weight, reach):
+    """Colours smoothed where `weight` has them, and carried on from there, from near places first."""
+    total, known = np.zeros_like(colours), np.zeros(weight.shape)
+    for step in range(5):
+        near = cv2.GaussianBlur(weight, (0, 0), reach * 2 ** step)
+        here = np.clip(near * 4, 0, 1) * (1 - known)
+        total += cv2.GaussianBlur(colours * weight[..., None], (0, 0), reach * 2 ** step) / np.maximum(near, 1e-6)[..., None] * here[..., None]
+        known += here
+    return (total + 1e-6 * colours) / (known + 1e-6)[..., None]
 
 
 def check(tiles, kind):
@@ -62,7 +96,7 @@ def check(tiles, kind):
         mask, noise = subject(tile)
         high, wide = mask.shape
         said = []
-        if noise > 9:
+        if noise > 7:
             said.append("the background is not plain: ask for one flat colour with no shadow")
         if mask.mean() < .12:
             found.append((n, [*said, "almost nothing stands out from the background: ask for a plainer one"]))
@@ -178,22 +212,32 @@ def face(tile, row, n, side):
     where = middle[:, None, None] + across[:, None, None] * x + down[:, None, None] * y
     out = cv2.remap(tile, where[0].astype(np.float32), where[1].astype(np.float32), cv2.INTER_LINEAR,
                     borderMode=cv2.BORDER_REPLICATE)
-    # The tone of the cheeks and the lower forehead is the tone of the neck, the ears and the hands as well.
-    skin = np.vstack([out[int(side * a):int(side * b), int(side * c):int(side * d)].reshape(-1, 3)
-                      for a, b, c, d in ((.52, .64, .26, .38), (.52, .64, .62, .74), (.26, .32, .4, .6))])
-    tone = np.median(skin, 0)
-    mask, _ = subject(tile)
-    crown = np.flatnonzero(mask[:, int(np.clip(middle[0], 0, tile.shape[1] - 1))])
-    top = int(crown[0]) if len(crown) else 0
-    band = tile[top + 2: top + 2 + max(3, int(apart * .28)), int(middle[0] - apart * .5):int(middle[0] + apart * .5)]
-    hair = np.median(band.reshape(-1, 3), 0)
-    # Show the middle of the face, and let it fade into the plain tone before the hairline, the ears and the jaw.
-    oval = np.hypot((u - .5) / .36, (v - .60) / np.where(v < .60, .42, .40))
-    inner = cv2.erode(mask.astype(np.uint8), np.ones((9, 9), np.uint8)).astype(np.float32)
-    inner = cv2.GaussianBlur(inner, (0, 0), tile.shape[1] / 90)
-    inner = cv2.remap(inner, where[0].astype(np.float32), where[1].astype(np.float32), cv2.INTER_LINEAR)
-    show = (1 - soft(oval, .72, 1.)) * soft(inner, .5, 1.)
-    mixed = out * show[..., None] + tone * (1 - show[..., None])
+    mask = head(tile)
+    # The part to keep is the middle of the face: no ears, no hair, and not the sides, where the light falls away.
+    away = cv2.distanceTransform(np.pad(mask, 1).astype(np.uint8), cv2.DIST_L2, 5)[1:-1, 1:-1] / apart
+    away = cv2.remap(away.astype(np.float32), where[0].astype(np.float32), where[1].astype(np.float32), cv2.INTER_LINEAR)
+    oval = np.hypot((u - .5) / np.interp(v, (.42, .73, .93), (.30, .25, .17)), np.where(v < .56, (v - .56) / .42, (v - .56) / .36))
+    keep = (1 - soft(oval, .8, 1.)) * soft(away, .08, .26)
+    lab = cv2.cvtColor(out, cv2.COLOR_BGR2LAB).astype(float)
+    cheeks = np.vstack([lab[int(side * .5):int(side * .62), int(side * c):int(side * d)].reshape(-1, 3) for c, d in ((.28, .4), (.6, .72))])
+    unlike = np.linalg.norm((lab - np.median(cheeks, 0)) * (.6, 1, 1), axis=2)
+    # Hair over the forehead goes too, with a little room around it. Brows start lower down.
+    stray = cv2.dilate(cv2.GaussianBlur(unlike, (0, 0), side / 170), np.ones((side // 18, side // 18), np.uint8))
+    keep *= 1 - soft(stray, 14, 24) * (1 - soft(v, .22, .27))
+    # One tone for the whole head, the neck and the hands: the usual one of the skin that is kept.
+    bare = keep * (1 - soft(unlike, 16, 34))
+    tone = np.array([np.median(out[..., k][bare > .6]) for k in range(3)])
+    hair = hair_tone(tile, tone, middle, apart)
+    # Take out the slow change of the studio's light, which would end as a dark rim. Beard, brows and lips do not count
+    # as light: there the change comes from the skin around them.
+    slow = carry(out / tone, bare, side * .05)
+    even = out / np.clip(slow, .55, 1.6) ** .85
+    # Outside that part, carry the colours at its edge outwards and let them settle into the tone. Nothing ends in a line.
+    wide = carry(even, keep, side * .02)
+    settle = np.clip(cv2.GaussianBlur((keep > .5).astype(np.float32), (0, 0), side * .045) * 2, 0, 1)[..., None]
+    mixed = even * keep[..., None] + (wide * settle + tone * (1 - settle)) * (1 - keep[..., None])
+    show = soft(settle[..., 0], .0, .25)
+    mixed = mixed * show[..., None] + tone * (1 - show[..., None])
     return np.dstack([mixed, show * 255]), {"skin": linear(tone[::-1]).round(4).tolist(), "hair": linear(hair[::-1]).round(4).tolist()}
 
 

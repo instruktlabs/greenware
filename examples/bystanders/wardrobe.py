@@ -132,7 +132,7 @@ def head_rows(y):
     return [row((1.464 + y, 1.488 + y), .057, -.04, .06, new=True, follow=.15, **head),
             row((1.506 + y, 1.53 + y), .053, -.04, .062, follow=.5, level=1, **head),
             row((1.519 + y, 1.56 + y), .051, -.06, .066, follow=.85, name="throat", **head),
-            row((1.517 + y, 1.575 + y), .054, -.094, .074, follow=1., square=2.0, name="chin", **head),
+            row((1.5225 + y, 1.575 + y), .054, -.092, .074, follow=1., square=2.0, name="chin", **head),
             row((1.537 + y, 1.59 + y), .063, -.1, .082, follow=1., level=1, name="jaw", **head),
             row((1.562 + y, 1.605 + y), .069, -.099, .09, follow=1., level=0, name="mouth", **head),
             row((1.588 + y, 1.62 + y), .073, -.1, .096, follow=1., name="nose", **head),
@@ -147,11 +147,11 @@ def head_rows(y):
 NOSE = {"nose": .021, "cheek": .013, "eyes": .003, "mouth": .004, "brow": .002}
 
 
-def features(points, r, n):
-    """Push the nose, chin and ears out of the head's rows."""
+def features(points, r, n, ears=True):
+    """Push the nose and the ears out of the head's rows."""
     points = points.copy()
     points[0, 1] -= NOSE.get(r["name"], 0.) * (1. if n > 8 else .55)
-    if n >= 16 and r["name"] in ("nose", "cheek", "eyes"):
+    if ears and n >= 16 and r["name"] in ("nose", "cheek", "eyes"):
         out = {"nose": .008, "cheek": .013, "eyes": .012}[r["name"]]
         for k, side in ((n // 4 + 1, 1), (3 * n // 4 - 1, -1)):
             points[k] += (side * out, .004, 0)
@@ -186,7 +186,7 @@ def arm(surface, start, side, look, detail, seated, skin, inner):
             at, way = shoulder + upper * share * 2, upper / np.linalg.norm(upper)
             if share < .1:  # leave the armhole sideways, then turn down
                 early = share < .05
-                at = at + ((.008, 0, .001) if early else (.025, 0, -.004))
+                at = at + ((.008, 0, .001) if early else (.020 + loose * .8, 0, -.004))
                 way = way * (.5 if early else .8) + out * (1.2 if early else 1.1)
             else:  # clear of the ribs
                 at = at + (np.interp(share, (.21, .32, .42, .5), (.026, .014, .004, 0)), 0, 0)
@@ -309,7 +309,7 @@ def skull(y, level=0):
     return Mold(head_rows(y)[3:], level, (0., .004, 1.755 + y))
 
 
-def hair(style, level, y, colour):
+def hair(style, level, y, colour, skin):
     if style == "bald":
         return []
     piece = Surface()
@@ -319,7 +319,7 @@ def hair(style, level, y, colour):
     place, middle = skull(y).at, np.array((0., .006, 1.655 + y))
     thick = {"crop": .007, "short": .013, "curls": .03, "bob": .017, "bun": .009, "long": .015}[style]
     # Where the hair starts, in rows above the chin: nape, behind the ear, over it, temple, forehead.
-    hangs = {"bob": 1.515, "long": 1.385}.get(style)
+    hangs = {"bob": 1.515, "long": 1.425}.get(style)
     line = np.interp(ahead, [-1, -.35, .1, .55, 1], [4.4, 4.4, 5.4, 7.15, 7.35] if hangs else [1.6, 2.2, 5., 7.15, 7.35])
     steps = {0: (0, .12, .35, .62, .86), 1: (0, .25, .72), 2: (0, .35, .75)}[level]
     top, last = 10., None
@@ -328,9 +328,15 @@ def hair(style, level, y, colour):
     # What hangs down starts from the ears back. In front it stays on the hairline.
     hang = ease(-ahead, -.42, .1)[:, None] * bool(hangs)
 
+    # Some skin shows through along the hairline, so that it is not a hard line. Hanging hair stays full.
+    thin = np.where(hang[:, 0] > 0, 0., (.35, .28, .2)[level])
+    edge = {**label, "front": thin, "tint": colour + (skin - colour) * thin[:, None]}
+
     def grown(share):
         base = place(turn, line + (top - line) * share)
         by = thick * np.maximum(hang * .75, ease(share, -.05, .4)) + (.0025, .0075, .011)[level]
+        if level == 0 and share == 0:  # close to the skin in front, so that no dark step shows there
+            by = np.where(hang[:, 0] > 0, by[:, 0], .0012)[:, None]
         return base, base + (base - middle) / np.linalg.norm(base - middle, axis=1)[:, None] * by
 
     if hangs:
@@ -341,7 +347,7 @@ def hair(style, level, y, colour):
             points = start + (low - start) * share * hang
             if wide == .8:
                 points[:, :2] += (low - points)[:, :2] * hang * (1 - share)
-            now = piece.add(points, **label)
+            now = piece.add(points, **edge)
             if last is not None:
                 piece.bridge(last, now)
             last = now
@@ -351,11 +357,11 @@ def hair(style, level, y, colour):
             wave = np.sin(turn * 5 + k * 2.1) * np.sin(k * 1.7 + 1)
             points += (points - middle) * (.045 * wave * share ** .5)[:, None]
             points[:, 2] += .008 * share
-        now = piece.add(points, **label)
-        if last is None:
-            inside = piece.add(base + (middle - base) * .14, **label)
+        now = piece.add(points, HAIR, HEAD, 1., thin * (k == 0), colour + (skin - colour) * thin[:, None] * (k == 0))
+        if last is None and level:
+            inside = piece.add(base + (middle - base) * .14, **edge)
             piece.bridge(inside, now)
-        else:
+        elif last is not None:
             piece.bridge(last, now)
         last = now
     piece.cap(last, to=(0., .004, 1.755 + y + thick * .7 + (.0025, .0075, .011)[level]))
@@ -458,8 +464,9 @@ def trim(top, level, y, rows, inner, seated):
     if top == "shirt" and level < 2:
         pieces.append(collar_band(-.012, .024, .018, .02))
     if top == "dungarees":
-        pieces.append(strip([chest.front(np.linspace(-1, 1, 5) * np.interp(z - y, (1.115, 1.2, 1.325), (.124, .112, .102)),
-                                         np.full(5, z), .004) for z in chest.heights(1.115 + y, 1.325 + y)], BOTTOM))
+        along = np.array((-1, -.82, -.5, 0, .5, .82, 1) if fine else (-1, -.7, 0, .7, 1))
+        pieces.append(strip([chest.front(along * np.interp(z - y, (1.115, 1.2, 1.325), (.124, .112, .102)),
+                                         np.full(len(along), z), .0075) for z in chest.heights(1.115 + y, 1.325 + y)], BOTTOM))
         if level < 2:
             at = {name: k for k, name in enumerate(chest.names)}
             pit, top_row, yoke = at["armpit"], at["shoulder"], at["yoke"]
@@ -468,7 +475,7 @@ def trim(top, level, y, rows, inner, seated):
             for side in (1, -1):
                 middle = np.array([chest.at(side * turn, k) for turn, k in path])
                 out = middle - (0, .012, 1.30 + y)
-                middle += out / np.linalg.norm(out, axis=1)[:, None] * .009
+                middle += out / np.linalg.norm(out, axis=1)[:, None] * (.012 if fine else .015)
                 pieces.append(strip([m + np.array([(-.015, 0, 0), (.015, 0, 0)]) for m in middle], BOTTOM))
     if top == "hoodie" and level < 2:
         turn = np.linspace(-.72, .72, 9 if fine else 5) * np.pi
@@ -493,7 +500,7 @@ def person(name, level):
     for r in rows:
         if r["matter"] in (SKIN, INNER):
             r["tint"] = tones[r["matter"]]
-    ids, holes, last = trunk(body, rows, detail, features)
+    ids, holes, last = trunk(body, rows, detail, lambda p, r, n: features(p, r, n, style not in ("bob", "long")))
     body.cap(last, (.007, .007, .02)[level])
     if lower in ("skirt", "dress"):
         body.cap(ids["lowest"][::-1])
@@ -502,7 +509,7 @@ def person(name, level):
         arm(body, hole, side, look, detail, seated, tones[SKIN], tones[INNER])
     pieces = [("body", body), ("body", shoes(level, seated, build == "slim", tones[SHOE]))]
     pieces += [("body", p) for p in body.extras + trim(top, level, y, rows, tones[INNER], seated)]
-    pieces += [("hair", p) for p in hair(style, level, y, tones[HAIR])]
+    pieces += [("hair", p) for p in hair(style, level, y, tones[HAIR], tones[SKIN])]
     pieces += [("face", p) for p in face(level, y, tones[SKIN], tones[HAIR] * .8)]
     out = []
     for kind, piece in pieces:

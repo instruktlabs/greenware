@@ -60,7 +60,8 @@ editable program. Keep the source bundle for revisions.
   the change of mesh as the camera moves away.
   to check against the bridge and reeds. [Ribbons, leaves and hair cards](guides.md)
   follow a path from NumPy or Blender.
-- **Crowds.** [Many copies of a few models](instancing.md) covers looks, levels and baked clips.
+- **Crowds.** [Many copies of a few models](instancing.md) covers looks, levels, baked clips and a
+  crowd example with its costs. [Generated pictures](generated-crowd-pictures.md) gives background people faces and cloth.
 
 ## Choose a destination
 

@@ -101,6 +101,15 @@
       "terminal.py",
       "viaduct.gw.py"
     ],
+    "bystanders": [
+      "README.md",
+      "body.py",
+      "pack.py",
+      "people.gw.py",
+      "pictures.py",
+      "place.py",
+      "wardrobe.py"
+    ],
     "dove": [
       "README.md",
       "bajada.gw.py",
@@ -381,6 +390,15 @@
       "description": "A field worker with a removable vest, swinging badge and two named actions.",
       "edit": "Change height or stride, then check the Walk and Signal clips with verify.py.",
       "note": "A small rig for learning how to swap clothing and preserve a walk cycle."
+    },
+    {
+      "id": "example:bystanders",
+      "title": "Bystanders",
+      "entry": "bystanders/people.gw.py",
+      "tags": ["asset", "technique", "crowd", "audience", "spectator", "people", "person", "human", "seated", "clothes", "clothing", "instancing", "far-levels"],
+      "description": "Twelve low-cost dressed adults, standing and seated, for a background crowd that one material tints and moves.",
+      "edit": "Set only to cardigan for one person. Change a row of LOOKS in wardrobe.py for other clothes, hair or colours.",
+      "requires": ["skin"]
     },
     {
       "id": "example:aurora_pass/summit",
