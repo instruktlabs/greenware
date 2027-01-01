@@ -66,10 +66,9 @@ def test_a_half_ring_takes_as_few_pieces_as_its_bend_allows(within):
 
 
 def test_no_other_choice_of_points_gives_fewer_or_closer():
-    rng = np.random.default_rng(4)
-    for _ in range(6):
-        path = np.cumsum(rng.uniform(-.01, .03, (8, 3)), axis=0)
-        radii = rng.uniform(.01, .016, 8)
+    for k in range(6):
+        mixed = np.sin(np.arange(32.).reshape(8, 4) ** 2 + 7 * k)  # uneven bends, the same on every system
+        path, radii = np.cumsum(.01 + .02 * mixed[:, :3], axis=0), .013 + .003 * mixed[:, 3]
 
         def worst(stops):
             far = 0

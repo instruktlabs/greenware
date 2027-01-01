@@ -45,7 +45,7 @@ print(len(pieces), "capsules")      # 8
 - The tips stop at the ends of the path. So the rim of a flat end stays bare by up to 0.41 of the radius. Use
   `round_ends=True` for a bar with round ends.
 - `fit_boxes(path, (width, height), within=...)` does the same for a strap, a curb or an arch. Give it the `up` and
-  `closed` you gave `sweep()`.
+  `closed` you gave `sweep()`. It knows nothing of `twist=` or `turn=`. For `scale=`, give a size for each point.
 - `fill_outline(outline, thickness, within=..., axis="+z")` fills a flat plate that
   `loft([outline], thickness, axis=...)` draws. An L takes two boxes and a U three. It finds few boxes, though not
   always the fewest. It knows no holes.
