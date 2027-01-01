@@ -211,8 +211,9 @@ take = performance(rig, "walk", **tracks, center=tracks["translations"]["hips"],
                    phase=steps.phase.tolist())
 ```
 
-The hips stand in for the centre of mass here. Give a better one if the game uses it. `joint_tracks` takes any motion
-written for `asset.clip`, with one sample per tick.
+The hips stand in for the centre of mass here. Give a better one if the game uses it. The take walks on the spot, so
+move it by `steps.travel` a loop as well. Both functions use 60 samples a second unless you give another `hz`, and it
+must be the same for both. `joint_tracks` takes any motion written for `asset.clip`, with one sample per tick.
 
 ## Make it look alive
 
@@ -221,8 +222,8 @@ These came from comparing takes in a fighting game. Greenware does the first thr
 - **Lift the heel late.** A heel that rises early lets the knee straighten twice in one step.
 - **Change the point the foot rolls about only while the sole is flat.** At any other angle the foot jumps.
 - **Move the free foot in one arc.** Do not level it in mid-air, and do not steer it by whichever sole point is lowest.
-- **Let the chest answer late.** Ribs and arms that turn a few hundredths of a second after the pelvis look less like
-  clockwork. `trunk` only cancels the pelvis, so add this yourself.
+- **Let the chest answer late.** Ribs and arms that turn a moment after the pelvis look less like clockwork. `trunk`
+  only cancels the pelvis, so add this yourself.
 - **Watch what peaks together.** Hips, chest and arms that all rise at once make a carried object surge twice a loop.
 - **Turn from the top.** Look first, then the shoulders, then the hips. The first foot to leave the floor takes the new
   direction. Do not spin a shoe that carries weight.

@@ -212,6 +212,49 @@ def test_the_pelvis_and_chest_do_what_the_controls_say():
     np.testing.assert_allclose(poses[:, 1, :3, :3], np.tile(np.eye(3), (len(poses), 1, 1)), atol=1e-12)
 
 
+@pytest.mark.parametrize("knee", [.3, .7])
+def test_a_long_thigh_or_a_long_shin_still_gets_the_bend_it_was_planned(knee):
+    rig, legs = figure()
+    pivots = rig.pivots.copy()
+    pivots[[rig.names.index("left_shin"), rig.names.index("right_shin")], 2] = knee
+    rig = Skeleton(rig.names, rig.parents, pivots)
+    made, poses = walked(rig, legs)
+    for side, leg in legs.items():
+        np.testing.assert_allclose(bends(rig, poses, leg), made.knees[side], atol=1e-6)
+        assert made.knees[side].max() < 150
+
+
+def test_between_the_samples_a_planted_sole_drifts_by_as_much_as_the_page_says():
+    said = re.search(r"([\d.]+) mm at 60 samples a second and ([\d.]+) mm at 30", PAGE)
+    for hz, most in zip((60, 30), map(float, said.groups())):
+        found = []
+        for hip in (.55, .93, 1.12):
+            rig, legs = figure(hip=hip)
+            made, _ = walked(rig, legs, hz=hz)
+            count = len(made.times) - 1
+            at = np.arange(8 * count + 1) / 8
+            left = np.minimum(at.astype(int), count - 1)
+            share = (at - left)[:, None]
+            # A player's blend: straight for a shift, and the short way round for a turn.
+            shifts = {k: v[left] * (1 - share) + v[left + 1] * share for k, v in made.translations.items()}
+            spins = {}
+            for name, q in made.rotations.items():
+                a, b = q[left], q[left + 1]
+                angle = np.arccos(np.clip((a * b).sum(axis=1, keepdims=True), -1, 1))
+                near = angle < 1e-9
+                size = np.where(near, 1, np.sin(angle))
+                spins[name] = (np.where(near, 1 - share, np.sin((1 - share) * angle) / size) * a
+                               + np.where(near, share, np.sin(share * angle) / size) * b)
+            phase = at / count
+            poses = posed(rig, spins, shifts, phase[:, None] * made.travel)
+            for name, (bone, point) in soles(legs["left"]).items():
+                track = seen(rig, poses, bone, point)
+                home = track[np.argmin(np.abs(phase - .2))]
+                down = phase <= .4 if name == "heel" else (phase >= .08) & (phase <= .6)
+                found.append(1000 * np.linalg.norm(track[down] - home, axis=1).max())
+        assert max(found) <= most and max(found) > .8 * most
+
+
 def test_another_up_and_front_give_the_same_walk():
     rig, legs = figure()
     onto = np.array([[1., 0, 0], [0, 0, 1], [0, -1, 0]])  # +Y up, front +Z
@@ -231,6 +274,7 @@ def test_another_up_and_front_give_the_same_walk():
     ({"pace": 400, "step": .3, "hz": 30}, "Give hz=54 or more"),
     ({"width": 1.9}, r"at any step\. Bring width"),
     ({"step": 0}, "step must be a finite number, above 0"),
+    ({"lift": .5}, r"the left knee would fold by \d+ degrees .* Lower lift"),
     ({"bend": 0}, "bend must be a finite number, 2 or more"),
     ({"strike": 60}, "strike must be a finite number"),
     ({"front": (0, 1, 0)}, "not on the figure's left"),

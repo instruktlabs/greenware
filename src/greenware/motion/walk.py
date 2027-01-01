@@ -22,11 +22,12 @@ __all__ = ["Leg", "Walk", "joint_tracks", "walk"]
 
 # When each thing happens, in parts of one foot's cycle from its heel strike. These are choices that give a plain,
 # unhurried walk, not measurements. A foot is down for about 60% of a cycle and both are down for about 10% at a time
-# (Pirker and Katzenschlager 2017, doi:10.1007/s00508-016-1096-4).
+# (Pirker and Katzenschlager 2017, pmc.ncbi.nlm.nih.gov/articles/PMC5318488).
 FLAT, RISE, OFF = .08, .40, .60  # the sole lies flat, the heel leaves the floor, the toe leaves the floor
 UNDER = .25  # the ankle passes under the hip
 TOP = .26  # the pelvis is highest, and again half a cycle later
 NATURAL = .7  # an easy step, as a share of the height of the hips
+FOLDED = 150.  # a knee bent further than this is refused, in degrees
 GRAVITY = 9.81
 
 
@@ -408,6 +409,10 @@ def walk(rig: Skeleton, *, pelvis: str, left: Leg, right: Leg, step=None, pace=N
         air = plan.free(own[~down], height)
         pitch[~down], toes[~down], ankle[~down] = air[:3]
         knees[side] = plan.bend(plan._reach(own, ankle, height)[1])
+        if knees[side].max() > FOLDED:
+            raise ValueError(f"the {side} knee would fold by {knees[side].max():.0f} degrees as its foot comes "
+                             f"forward, and over {FOLDED:.0f} is refused. Lower lift or push, or give the thigh and "
+                             "the shin more equal lengths")
         contacts[f"{side}_heel"], contacts[f"{side}_toe"] = own <= RISE, (own >= FLAT) & down
         joints = [rig.pivots[rig.names.index(name)] for name in (leg.thigh, leg.shin, leg.foot)]
         upper, lower, foot, tips = np.empty((4, count, 3, 3))
