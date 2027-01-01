@@ -1,10 +1,14 @@
 """Lashes and stitches that follow the triangle under their root."""
+from pathlib import Path
+import re
+
 import numpy as np
 import pytest
 
 from greenware.motion import rotate
 from greenware.motion.attach import attach_to_surface
 
+PAGE = Path(__file__).resolve().parents[1] / "docs/lashes-and-hair.md"
 ONE = np.array([[0., 0, 0], [1, 0, 0], [0, 1, 0]])
 TRI = np.array([[0, 1, 2]])
 
@@ -182,3 +186,47 @@ def test_the_answer_keeps_its_own_copy_of_the_rest_pose():
     held = attach_to_surface(points, TRI, root, max_distance=.2)
     points[:], root[:] = 7, 7
     np.testing.assert_allclose(held.pose(ONE)[0], [[.2, .5, .1]], atol=1e-15)
+
+
+def test_the_guide_runs_and_its_figures_hold(capsys):
+    names: dict = {}
+    for block in re.findall(r"```python\n(.*?)```", PAGE.read_text(encoding="utf-8"), re.S):
+        exec(block, names)
+    assert capsys.readouterr().out
+    rest, change, middle, length = (names[n] for n in ("lashes", "change", "middle", "length"))
+    weights = np.linspace(0, 1, 101)
+    straight = [length(rest + w * change) / length(rest) for w in weights]
+    curved = [length(rest + w * change + 4 * w * (1 - w) * middle) / length(rest) for w in weights]
+    assert np.abs(np.array(straight) - 1).max() == pytest.approx(.02994, abs=1e-4)
+    assert np.abs(np.array(curved) - 1).max() == pytest.approx(.000114, abs=2e-6)
+    lids = names["lids"]
+    lid_change, lid_middle = names["two_keys"](lids(0), lids(.5), lids(1))
+    assert .0125 - np.linalg.norm(lids(0) + lid_change / 2, axis=1).min() == pytest.approx(.00043, abs=1e-5)
+    blink = [lids(0) + w * lid_change + 4 * w * (1 - w) * lid_middle for w in weights]
+    assert min(np.linalg.norm(lid, axis=1).min() for lid in blink) > .01249
+    shares = names["root_weights"](np.random.default_rng(3).dirichlet(np.ones(7), 450))
+    assert ((shares > 0).sum(axis=1) == 4).all() and np.allclose(shares.sum(axis=1), 1)
+    assert np.ptp(shares.reshape(30, 5, 7), axis=1).max() == 0
+    at_rest, stretched, kept = names["pieces"]
+    assert stretched.sum() / at_rest.sum() == pytest.approx(1.104, abs=1e-3)
+    assert (stretched / at_rest).max() == pytest.approx(1.189, abs=1e-3)
+    np.testing.assert_allclose(kept, at_rest)
+
+
+def test_the_bare_scalp_is_counted_on_the_scalp_alone():
+    """Half a square of scalp under a strip reads a half, and hair beside the head or behind it covers nothing."""
+    names: dict = {"np": np}
+    blocks = re.findall(r"```python\n(.*?)```", PAGE.read_text(encoding="utf-8"), re.S)
+    exec(next(block for block in blocks if "def bare" in block), names)
+    head, faces = sheet(n=3, size=.1)
+    grows = np.ones(len(faces), bool)
+    half = np.array([[-.05, -.01, .01], [.049, -.01, .01], [.049, .11, .01], [-.05, .11, .01]])  # between two points
+    pair = np.array([[0, 1, 2], [0, 2, 3]])
+
+    def bare(hair, mark=grows):
+        return names["bare"](head, faces, mark, hair, pair, (0, 0, 1))
+
+    assert bare(half) == pytest.approx(.5, abs=.011)
+    assert bare(half + [.2, 0, 0]) == bare(half - [0, 0, .02]) == 1
+    left = head[faces].mean(axis=1)[:, 0] < .05
+    assert bare(half, left) < .05 and bare(half, ~left) > .95
