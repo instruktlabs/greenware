@@ -9,11 +9,19 @@ Explore a finished scene, study one component or follow the [optional revision t
 For environment checks, compact output and preview commands, see [Check a Greenware client](client-checks.md).
 For curved seams, thickness and backing surfaces, see [Fit a trim piece](fitted-openings.md).
 For a captured motion on an exported rig, with contacts and events, see [Put a motion on a rig](portable-motion.md).
+For a fast move that loses its shape between keys, see
+[How many keys a fast move needs](portable-motion.md#how-many-keys-a-fast-move-needs).
+For feet that slide, joints that catch and jumps that float, see [Check a clip](motion-checks.md). It is experimental.
 For an eyelid, a ripple or a dent that joints do badly, see [Add shape keys](shape-keys.md).
+For lashes on a moving lid, layered hair and seams that stay sharp up close, see
+[Lashes, brows, hair and fine marks](lashes-and-hair.md). It is experimental.
 To change a mesh at a place you see in a picture, see [Edit a surface from a place you picked](surface-hits.md). For
 thin triangles, folds and details from another mesh, see [Repair a patch of a mesh](surface-patches.md). For
-creases and squeezed joints in a pose, see [Correct a surface in its poses](pose-correctives.md). All three are
-experimental.
+creases and squeezed joints in a pose, lost volume, skin that passes through itself and clothes that leave the body, see
+[Correct a surface in its poses](pose-correctives.md). All three are experimental.
+To compare contact shapes with the drawn surface, clear a door through its whole swing, fit colliders along a bend or
+work out a mass, see [Check that things fit](fit-checks.md). It is experimental.
+For a room whose lights never move, see [Bake light into a texture](baked-light.md).
 
 | I want to… | Start here | Check before moving on |
 | --- | --- | --- |
@@ -28,6 +36,8 @@ experimental.
 | Compare GLB files from any program | [Compare two GLB files](studio.md) (experimental) | Move one part, and read which node the changes fall on. |
 | Draw an asset from a photo's camera | [Match a camera](landmarks.md) (experimental) | Hold one marked point back and read its error. |
 | Make many people from one figure | [Figure families](../src/greenware/guide/skills/greenware-humanoid/references/figure-families.md) | Build one new person. Look at the face from three sides, at least 900 pixels tall. |
+| Break a prop in two | [Broken pieces](broken-pieces.md) (experimental) | Look at both broken ends. Check each piece has its own collider. |
+| Build a folder of programs | [Build many at once](authoring.md#build-a-folder-of-programs) (experimental) | Read the refused rows. The others are built. |
 | Save a version or remix it | [Collections](collections.md) | Record the reviewed generation. Keep its credit through the next edit. |
 | Deliver without shipping Python | [Game copies](collections.md) and [engine checks](engines.md) | Give the importer the runtime folder. Retain the author bundle for future revisions. |
 | Update an object already in a game | [Rehearse an update](engines.md#rehearse-an-update) | Try a bad revision and a good one. Reopen the saved scene after both. |

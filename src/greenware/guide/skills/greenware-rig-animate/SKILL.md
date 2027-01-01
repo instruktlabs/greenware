@@ -118,6 +118,11 @@ greenware picture --bundle out/ribbon --clay
   automatic rules ignore helpers or open the seam. Give the helpers tracks in every clip, also after a
   retarget: left at rest, they bend worse than no helpers. At a hip or shoulder, share swing and twist
   separately. The fuller surface can meet itself, so check the crease and add a contact if needed.
+- Spread a forearm's or upper arm's twist along the limb, not at the wrist or elbow. `part_turn(turns, 0, axis=along,
+  twist=1/3)` from `greenware.motion.shares` is a roll bone's part, and `turn_shares` weights the skin by distance.
+- After each change, run `greenware.measure.posed` on the deepest poses: volume kept, new crossings and whether they
+  show, inside-out cloth, drift of the clothes, and which two bones pull the skin apart.
+  `discover(ids=["technique:posed-surface"])` has the calls.
 - If a crease or a squeezed joint is still there, the experimental functions in
   [references/pose-correctives.md](references/pose-correctives.md) measure it and fit offsets.
 - Fitted clothing follows its weights. For a loose tab use a separate child pivot and
@@ -132,6 +137,9 @@ greenware picture --bundle out/ribbon --clay
 - A motion made elsewhere goes onto the exported GLB instead, with its contacts and events on one
   clock. Follow [references/imported-motion.md](references/imported-motion.md) to retarget it, review
   it or pose a short set by hand. `discover(ids=["technique:portable-motion"])` gives the calls.
+- Measure a clip before you call it done. `discover(ids=["technique:motion-checks"])` gives foot travel in each stance,
+  one-frame catches with their joint and time, and whether a jump falls. Name the landings you meant.
+- When an added layer of motion ends, fade it to exactly zero before the base motion takes over, or the joint jumps.
 - Run `from greenware.retopology import audit_motion` and `audit_motion(built, substeps=4)` on
   each level with clips. Check `problems` by clip, part and `peak_s`. Fix collapsed and reversed
   triangles. This samples quarter intervals and cannot rule out other folds or clothing contact.

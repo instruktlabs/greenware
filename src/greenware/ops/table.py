@@ -533,6 +533,10 @@ def _suggest_list(name: str, given: dict, items: list | None) -> list | None:
         from greenware.guide.catalog import resolve_ids
 
         return items if items and not resolve_ids(items)[1] else example
+    if name == "programs":
+        from greenware.ops.build_many import named
+
+        return items if named(items) else example
     if name == "grid":
         from greenware.view.asks import checked_grid
 

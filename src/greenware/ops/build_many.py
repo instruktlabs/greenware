@@ -155,6 +155,16 @@ def _asked(programs: list[str] | None, out: str) -> list[Path]:
     return list(by)
 
 
+def named(items: list[str] | None) -> bool:
+    """Whether every one of these names a program that is there, so that a next step may show them."""
+    from greenware.errors import GreenwareError
+
+    try:
+        return bool(items) and all(path.is_file() for item in items for path in _matches(item))
+    except (GreenwareError, OSError, ValueError):
+        return False
+
+
 def _already_there(made, program: Path, out: str, pictures: bool) -> tuple[Path, list[str]] | None:
     """The folder that already holds what this build would write, and any warning from recording the build; or None, to
     build it. It is judged on the program that has just run and on every byte in the folder, never on file times."""
