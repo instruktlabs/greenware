@@ -62,12 +62,14 @@ The default merges by material. Use `merge="group"` for a slot per group with on
 - **Relief.** Try a linear RGB tangent map with positive Y up as `normal_map`. Test a grazing light on
   the seams. Use one linear image for both `occlusion_map` and `mr_map` when it carries occlusion in
   red, roughness in green and metallic in blue. Keep light and shadow out of the sRGB base color.
-- **A missed target.** The build fails with `TARGET_FAILED` and leaves the last good bundle as it was, so a miss
-  never passes for a good asset. What it drew goes to `out/<asset>.failed/` with its sheet, so you can see where the
-  excess or the gap is, with `picture`, `measure` and `read`, then adjust the shape. Ask before changing targets.
+- **A missed target.** The build fails with `TARGET_FAILED` and keeps the last good bundle. What it drew goes to
+  `out/<asset>.failed/` with its sheet. Look there with `picture`, `measure` and `read`, then adjust the shape. Ask
+  before changing targets.
   `check` and `matrix` refuse that folder, and the next build that meets its targets clears what Greenware wrote there.
-- **Joints.** Closed parts whose boxes overlap can still have daylight between them, so a joint is seen from a clean
-  side and measured, and where a bracket holds two parts apart, the bracket's pieces are what to measure.
+- **Joints.** Closed parts whose boxes overlap can still have daylight between them. Look at a joint from a clean
+  side and measure it. Where a bracket holds two parts apart, measure the bracket's pieces.
+- **Breaking and fitting** have experimental helpers: a solid snapped in two, colliders along a bend, a door's
+  clearance. `discover(ids=["technique:broken-pieces", "technique:fit-checks"])`.
 - **Selecting parts.** `measure`'s `gap` takes two parts: a group name that names one part in the whole asset, or a
   part id as a string (from 0, in part order; `<asset>.parts.json` maps them), each drawn at the level asked.
   `picture`'s `parts` take group names, drawing every part of each, and refuse a part id; `sheet`'s `parts` take
@@ -83,7 +85,7 @@ The default merges by material. Use `merge="group"` for a slot per group with on
   `mesh(..., weights={"base": 1-t, "flap": t})` with one share per vertex in the NumPy array `t`.
   Define both bones. Set `on=base` for placement and omit this group from `skin()`. Up to four positive
   shares may sum to one per vertex. Inspect both sides of seams with `read(bundle).part("cloth")`,
-  including a simplified far level. Compare its `joints` and `weights` and look at the bend in the target.
+  a far level too. `greenware-rig-animate` has the rest.
 - **A part that crosses itself** (`crosses itself`) names its first two triangles and the place, in the asset's
   frame and the part's own: move those points. Touching parts, a part folded flat and a face given twice do not
   warn. `checked: false` is a part too large to check, a note; smaller `mesh()` parts let it be checked.
@@ -113,7 +115,10 @@ full result:
 greenware discover --ids kind:sweep api:attach
 greenware build --program programs/<asset>.gw.py --params '{"lid": 0.05}'
 greenware sheet --bundle out/<asset> --sides front left --parts lid
+greenware build_many --programs programs/props
 ```
+
+`build_many` goes on past a refused program: read its rows.
 
 Windows PowerShell 5.1 strips the quotes inside JSON, so there each is written `\"`; PowerShell 7 and bash take the
 lines as shown.
@@ -121,7 +126,7 @@ lines as shown.
 ## A complete program
 
 A lidded box: two closed parts, a declared material, a hinge with a durable key, an attachment point and a box
-collider. It builds with no warnings.
+collider.
 
 ```python
 from greenware import Asset, box, hinge
@@ -143,7 +148,6 @@ def build(p):
     return a
 ```
 
-
 `part(..., at=...)` moves the part's origin and its sockets; `box(..., at=...)` moves only the geometry inside it.
 The lid's box is lifted half its thickness, so its top and the handle are at lid-local Z = `p.lid`; the handle faces
 lid-local +Z with +Y up (`turn=` takes Euler angles, `facing=` a direction in the owning part). The `key=` keeps the
@@ -159,9 +163,8 @@ Values a family of assets shares are declared once, `SKIER = declare.family("ski
 and each program writes `PARAMS = {**SKIER, ...}`; replacing one of them for one asset builds with a warning.
 Once a program declares one, `build(program, extremes=12)` (`--extremes 12` on the command line) builds the defaults
 and each value alone at its limits and `suggest` ends (or each option), into `out/<name>.extremes/`: one row each,
-  naming a build that fails or misses a target, and one sheet at one scale. Each row shows the default and
-  alternatives from whichever of front, right or above shows the most change. Look at the sheet
-before calling a range done.
+  naming a build that fails or misses a target, and one sheet at one scale. Look at
+the sheet before calling a range done.
 
 `greenware measure --bundle out/lidded_box --gap 0 1` (over MCP `{"bundle": "out/lidded_box", "gap": ["0", "1"]}`,
 ids as strings) gives 0.002 m: clearance for a moving lid, a failed contact for a fixed support.
@@ -198,7 +201,6 @@ next: sheet takes bundle, sides, distances, parts, values, device, wind, clay. d
 $ greenware sheet --bundle out/lidded_box --sides front
 ```
 
-
 Read the message and the `next:` line together. The message names the fault, and
 a refusal raised inside your own program names it there with the file and line.
 For winding errors, check the named triangles and their neighbors before flipping a whole surface.
@@ -209,7 +211,7 @@ For winding errors, check the named triangles and their neighbors before flippin
   GLB's under `gltf`. Do not mix them.
   `greenware.read(bundle)` gives each part in the asset's frame. An attachment point takes its
   part's frame moved to `at`, and its front is its own `-Y`.
-- **Derived coordinates** from shared dimension variables stay right when a dimension changes; nudged literals do not.
+- **Derived coordinates** from shared dimension variables stay right when one changes; nudged literals do not.
 - **Booleans** take any closed shapes and one another's results, never a ribbon. A tool flush with a face leaves a
   float32 skin, so it overshoots by 1-2 mm.
 - **Materials.** An undeclared name draws gray and warns. Shared materials keep `draw_calls` low. Names differing only

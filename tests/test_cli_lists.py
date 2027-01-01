@@ -111,8 +111,9 @@ def test_a_bare_string_for_a_list_is_refused_by_the_sdk(op_name, param):
         assert refused.value.next.startswith(
             "give overlays a list of text, for example overlays=['attachments', 'colliders']. "
         )
-    elif param in ("sides", "engines", "targets"):
-        choices = {"sides": ["front", "left"], "engines": ["blender", "three"], "targets": ["three", "blender"]}[param]
+    elif param in ("sides", "engines", "targets", "programs"):
+        choices = {"sides": ["front", "left"], "engines": ["blender", "three"], "targets": ["three", "blender"],
+                   "programs": ["programs/box.gw.py", "programs/crate.gw.py"]}[param]
         assert refused.value.next.startswith(f"give {param} a list of text, for example {param}={choices!r}. ")
     else:
         assert f"{param}=['kind:box']" in refused.value.next

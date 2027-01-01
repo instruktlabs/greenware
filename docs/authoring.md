@@ -83,6 +83,44 @@ With MCP, call `build` with `{"program":"programs/stool.gw.py","params":{"height
 Read its `bundle` field and pass that value to `measure` and `check`. Inspect the returned PNG or
 open `studies/stool/sheet.png`.
 
+## Build a folder of programs
+
+`build_many` builds many programs in one call. Greenware loads once for all of them, and a program that is
+refused does not stop the rest. It is experimental: names and results may change between releases.
+
+```sh
+greenware build_many --programs programs/props
+greenware build_many --programs "programs/props/*.gw.py" programs/stool.gw.py --out studies
+```
+
+In Python the first is `greenware.build_many(programs=["programs/props"])`, and over MCP it is `build_many` with
+`{"programs":["programs/props"]}`. Give files, folders or patterns. A folder gives the programs directly in
+it. Leave `programs` out to build every program directly in `programs/`.
+
+The answer has one row for each program, in the order asked, and the totals:
+
+| Status | What happened |
+|---|---|
+| `built` | The bundle was written, as a `build` of that program alone writes it. |
+| `unchanged` | `out/<asset>/` already held what a build would write, so nothing was drawn or written. |
+| `refused` | The row has the error and the next step a `build` of it alone gives. The last good bundle stays. |
+
+`ok` is false when any program was refused, and the command line then exits with code 2. A row counts a build's
+warnings. Build that program alone to read them. A report over its limit leaves out unchanged rows first and
+names them in `not_shown`.
+
+Programs run one at a time. When they are independent of each other, set `GREENWARE_SCENE_JOBS` to 2, 3 or 4 to
+run that many side by side, [as a scene does](terrain.md). Drawing still goes one bundle at a time. A
+run you stop leaves every finished bundle whole, and the next run finds those unchanged.
+
+What it does not do:
+
+- An unchanged program still runs, because only its result shows that nothing changed. The drawing, the
+  measuring, the pictures and the writing are what it saves. A scene is always built.
+- Every program is built with its own defaults. For other values, use `build` with `params`.
+- Two programs that write the same `out/<asset>/` are refused before anything runs. Build one of them in another call
+  with its own `out`.
+
 ## Inspect the shape in clay
 
 Try a blockout while the large forms are still cheap to change. In the stool program above,

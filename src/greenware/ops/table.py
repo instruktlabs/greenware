@@ -214,13 +214,14 @@ LIST_EXAMPLES = {
     "grid": [2, 3], "overlays": ["attachments", "colliders"],
     "targets": ["three", "blender"], "use": ["three", "unreal"],
     "keep_separate": ["glass", "trim"],
+    "programs": ["programs/box.gw.py", "programs/crate.gw.py"],
 }
 LEFT_OUT = {"engines": "the workspace's declared targets", "sides": "every side", "distances": "the far levels' own distances",
             "parts": "every part", "values": "every named value", "ids": "the grammar card",
             "gap": "the asset's own measures", "views": "then give cameras",
             "grid": "the sheet kind's own layout", "overlays": "no overlays",
             "targets": "no external readers", "use": "the targets as they are",
-            "keep_separate": "no materials kept apart"}
+            "keep_separate": "no materials kept apart", "programs": "every program in programs/"}
 
 
 def _cli_value(value) -> str:
@@ -532,6 +533,10 @@ def _suggest_list(name: str, given: dict, items: list | None) -> list | None:
         from greenware.guide.catalog import resolve_ids
 
         return items if items and not resolve_ids(items)[1] else example
+    if name == "programs":
+        from greenware.ops.build_many import named
+
+        return items if named(items) else example
     if name == "grid":
         from greenware.view.asks import checked_grid
 
@@ -701,7 +706,7 @@ def operation(name: str, *, pictures: bool = False, mcp: bool = True, targets: t
 
 def load_all(*, collection: bool = False) -> dict[str, Op]:
     """Authoring operations, plus the collection tools when requested."""
-    from greenware.ops import build, check, compare_views, discover, importers, init, matrix, measure, picture, qa_run, roblox, sheet, source, update  # noqa: F401
+    from greenware.ops import build, build_many, check, compare_views, discover, importers, init, matrix, measure, picture, qa_run, roblox, sheet, source, update  # noqa: F401
 
     if collection:
         from greenware.ops import checkout, export, first_look, library, remix  # noqa: F401
