@@ -143,7 +143,8 @@ def row_text(row: dict) -> str:
     kind = row["kind"]
     if kind in ("number", "whole"):
         kind += f" {row['lowest']} to {row['highest']}" + (f", step {row['step']}" if "step" in row else "") + (
-            f" {row['unit']}" if "unit" in row else "")
+            f" {row['unit']}" if "unit" in row else "") + (
+            f", {row['suggest'][0]} to {row['suggest'][1]} suggested" if "suggest" in row else "")
     elif kind == "choice":
         kind += " of " + ", ".join(repr(o) for o in row["options"])
     said = [f"{row['name']:<12} {kind}"]

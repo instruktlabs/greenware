@@ -52,6 +52,29 @@ def test_importing_motion_is_taught_in_one_skill():
     assert not lines & set(character["references/motion.md"].splitlines())
 
 
+def test_the_figure_family_example_warns_outside_its_suggestion_and_its_measure_finds_the_fold(workspace):
+    from greenware.measure.patch import region_bends
+
+    text = skill_files("greenware-humanoid")["references/figure-families.md"]
+    assert "references/figure-families.md" in read_skill("greenware-humanoid")
+    program = text.split("```python\n")[1].split("```")[0]
+
+    def bend(**params):
+        result = sdk("build", program="programs/mask.gw.py", text=program, params=params)
+        assert not result.get("error"), result
+        part, = read(Path(result["bundle"])).parts
+        x, _, z = part.positions.T
+        cheek = (abs(abs(x) - .036) < .015) & (abs(z + .02) < .02)
+        found = region_bends(part.positions, part.indices, {"cheek": cheek}, height=.0002)["cheek"].bend_deg
+        return found, [w for w in result["warnings"] if "suggested" in w]
+
+    good, quiet = bend()
+    inside, still_quiet = bend(cheek=.004)
+    outside, warned = bend(cheek=.012)
+    assert quiet == still_quiet == [] and len(warned) == 1 and "cheek is 0.012" in warned[0]
+    assert inside < good + 2 and outside > good + 4, (good, inside, outside)
+
+
 def test_worked_rig_and_reflow_examples_can_be_inspected_after_build(workspace):
     for name in sorted(WORKED):
         program = read_skill(name).split("```python\n")[1].split("```")[0]

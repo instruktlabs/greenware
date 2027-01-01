@@ -644,7 +644,7 @@ def build(program: str, params: dict | None = None, out: str = "out", text: str 
     from greenware.bundle.write import add_pictures, write_bundle
     from greenware.view.sheets import review
     from greenware.errors import GreenwareError
-    from greenware.declare import family_warnings
+    from greenware.declare import family_warnings, suggestion_warnings
     from greenware.levels.showing import far_level_notes
     from greenware.measure.report import build_warnings, cut_by_size, material_share, report_files
     from greenware.ops import revisions, trust as trusted
@@ -702,6 +702,7 @@ def build(program: str, params: dict | None = None, out: str = "out", text: str 
     notes += far_level_notes(record, [lv.sizes for lv in levels], side, max(
         hi - lo for lo, hi in zip(measures.levels[0]["bounds_m"]["min"], measures.levels[0]["bounds_m"]["max"])))
     family = family_warnings(ran.parameters)
+    notes += suggestion_warnings(ran.parameters)
     started = perf_counter()
     info, _, drawn = review(scene) if pictures else ({}, None, {})
     add_pictures(bundle, drawn)

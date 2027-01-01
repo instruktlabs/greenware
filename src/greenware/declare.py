@@ -173,7 +173,7 @@ def _option_key(value: Any):
     return ("other", repr(value))
 
 
-def _ranged(kind: str, default, lowest, highest, step, unit, describe) -> Declared:
+def _ranged(kind: str, default, lowest, highest, step, unit, describe, suggest) -> Declared:
     ok = _whole if kind == "whole" else _number
     what = "whole numbers" if kind == "whole" else "finite numbers"
     for label, v in (("lowest", lowest), ("highest", highest), ("default", default)):
@@ -196,6 +196,18 @@ def _ranged(kind: str, default, lowest, highest, step, unit, describe) -> Declar
         allows["step"] = step
     if unit is not None:
         allows["unit"] = _text("a unit", unit, UNIT_CHARS)
+    if suggest is not None:
+        if not isinstance(suggest, (list, tuple)) or len(suggest) != 2 or not all(ok(v) for v in suggest):
+            raise BadDeclaration(f"{_call(kind)}'s suggest must be two {what}, (from, to), not {_shown(suggest)}")
+        first, last = suggest
+        if not lowest <= first <= last <= highest:
+            raise BadDeclaration(f"{_call(kind)} suggests {_shown(first)} to {_shown(last)}, which is not a range "
+                                 f"within {_shown(lowest)} to {_shown(highest)}")
+        if not first <= default <= last:
+            raise BadDeclaration(f"{_call(kind)}'s default, {_shown(default)}, is outside the {_shown(first)} to "
+                                 f"{_shown(last)} it suggests", "suggest a range that holds the default, then build "
+                                 "again")
+        allows["suggest"] = [first, last]
     made = Declared(kind, default, allows, _text("a description", describe, DESCRIBE_CHARS))
     if (fault := made.fault(default)) is not None:
         raise BadDeclaration(f"{_call(kind)}'s default, {_shown(default)}, {fault}: it allows "
@@ -204,15 +216,17 @@ def _ranged(kind: str, default, lowest, highest, step, unit, describe) -> Declar
 
 
 def number(default: float, lowest: float, highest: float, *, step: float | None = None, unit: str | None = None,
-           describe: str | None = None) -> Declared:
-    """A real number from lowest to highest, such as a height in metres; with a step, only the steps from lowest."""
-    return _held("number", default, lambda: _ranged("number", default, lowest, highest, step, unit, describe))
+           describe: str | None = None, suggest: tuple[float, float] | None = None) -> Declared:
+    """A real number from lowest to highest, such as a height in metres; with a step, only the steps from lowest. A
+    value outside the (from, to) you suggest still builds, with a warning."""
+    return _held("number", default, lambda: _ranged("number", default, lowest, highest, step, unit, describe, suggest))
 
 
 def whole(default: int, lowest: int, highest: int, *, step: int | None = None, unit: str | None = None,
-          describe: str | None = None) -> Declared:
-    """A whole number from lowest to highest, such as a count of leaves; with a step, only the steps from lowest."""
-    return _held("whole", default, lambda: _ranged("whole", default, lowest, highest, step, unit, describe))
+          describe: str | None = None, suggest: tuple[int, int] | None = None) -> Declared:
+    """A whole number from lowest to highest, such as a count of leaves; with a step, only the steps from lowest. A
+    value outside the (from, to) you suggest still builds, with a warning."""
+    return _held("whole", default, lambda: _ranged("whole", default, lowest, highest, step, unit, describe, suggest))
 
 
 def choice(default: Any, options: list, *, describe: str | None = None) -> Declared:
@@ -469,6 +483,18 @@ def family_warnings(table: dict | None, skip: set | frozenset = frozenset()) -> 
         lines.append(line)
         used += len(line)
     return lines
+
+
+def suggestion_warnings(table: dict | None) -> list[str]:
+    """The build's one warning for values outside the range their declarations suggest, naming at most three."""
+    said = [f"{k} is {_shown(row['value'])} and {_shown(row['suggest'][0])} to {_shown(row['suggest'][1])} is suggested"
+            for k, row in ((table or {}).get("params") or {}).items()
+            if "suggest" in row and not row["suggest"][0] <= row["value"] <= row["suggest"][1]]
+    if not said:
+        return []
+    more = f", and {len(said) - 3} more in the sidecar" if len(said) > 3 else ""
+    return [f"PARAMS outside the suggested range: {', '.join(said[:3])}{more}. It is built as given. Look closely at "
+            "what these values shape"]
 
 
 def family_mismatches(assets: list[tuple[str, dict | None]]) -> list[str]:

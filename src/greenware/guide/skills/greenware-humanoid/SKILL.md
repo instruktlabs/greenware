@@ -20,6 +20,7 @@ results in `.greenware/notes.md`, tell the user and try another route if possibl
 
 - Start with a neutral T-pose and a table of joint centres. Check body height, shoulder and hip width, limb lengths and stance against the character brief before adding surface detail. Use the same table for the body, garment fit and collision shapes.
 - Keep one editable figure program that emits the body, head, hands, hair and outfit groups. Keep proportions, materials and slot choices editable independently. Use a clothed default build for gallery renders and downloadable models.
+- For more than one person, follow [Make many people from one figure](references/figure-families.md) before you add the second. It covers what belongs in the shared base, suggested ranges for the controls, and how to check a finished face.
 - Work in metres at the Greenware API boundary. When porting a Z-up model to Three.js, check a known landmark and the facing direction after import. For a Greenware model facing −Y, `(x, y, z)` maps to `(x, z, -y)`. A built GLB already has the basis conversion, so load it in its exported frame.
 - Keep the joint hierarchy and humanoid roles stable across variants. Convert geometry into the bind space of the bone it is attached to. Preserve ordered loops on both sides of the shoulder, elbow, hip, knee and wrist. Use a smooth weight ramp around each pivot, with up to four normalized influences per vertex. Keep the left and right limb weights local to their respective chains.
 

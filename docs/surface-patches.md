@@ -61,6 +61,25 @@ print("turned over:", got.opposed, "worst angle:", np.nanmax(got.angle_deg))
 that a normal points through, which happens on narrow ones beside a sharp edge and is not always a fault. Mend what
 made the bad normal where you can: computing all normals again also rounds your hard edges.
 
+## Measure how sharply an area bends
+
+A change that suits one shape can put a crease in the next. Measure the same area on a shape you trust and on the new one.
+
+```python
+from greenware.measure.patch import region_bends
+
+smooth, grid = sheet(41)
+dented = smooth.copy()
+dented[:, 2] += .02 * np.exp(-(dented[:, 0] / .006) ** 2)
+area = {"middle": abs(smooth[:, 0]) < .03}
+before, after = (region_bends(p, grid, area, height=.0002)["middle"] for p in (smooth, dented))
+print("bend", before.bend_deg, "->", after.bend_deg, "sharpest at", after.at)
+```
+
+`bend_deg` is the angle that 99 in 100 edges stay under, so one stray edge does not decide it. `height` leaves out
+triangles that are nearly a line, whose direction means nothing. It compares shapes. It does not know which creases
+belong there.
+
 ## Open a fold that is too sharp
 
 ```python

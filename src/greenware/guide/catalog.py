@@ -1062,13 +1062,16 @@ def _api_entries() -> list[dict[str, Any]]:
             "PARAMS",
             "Declare what a PARAMS value allows with `from greenware import declare`, so a value outside it is refused "
             "at build, never clamped, and the sidecar lists each one; a plain value still works. A family's shared "
-            "values are declared once. Compare the ends of each range with build(program, extremes=12).",
+            "values are declared once. suggest= on a number warns outside what usually looks right, and builds. Compare "
+            "the ends of each range with build(program, extremes=12).",
             tags=("authoring", "program", "parameters"),
             aliases=("declared parameters", "slider", "range", "shared values", "palette"),
             contract={
                 "default": "what a plain value was: build(p) sees it, and params= at build replaces it",
                 "step": "enforced: a value off the steps from lowest is refused, and a highest off them is a bad "
                         "declaration. A value within a millionth of a step is taken and built as given, not moved",
+                "suggest": "(from, to) on a number or whole, within its range and around its default. A value outside it "
+                           "is built as given, with a warning",
                 "options": "text, numbers, True or False, at most 64. 1 and 1.0 are one option; True and 1 are two",
                 "family": "SKIER = declare.family('skier', ...) in a module beside the programs; each program writes "
                           "PARAMS = {**SKIER, ...}, and its sidecar records the family's module, digest and values. "
@@ -1646,7 +1649,7 @@ def _surface_tools_entry() -> dict[str, Any]:
         "Find the triangle behind a pixel, pull a surface, carry relief between meshes, mend folds and slivers.",
         tags=("technique", "surface", "repair", "relief", "sliver", "pick"),
         aliases=("surface tools", "pick_surface", "nearest_samples", "edit_surface", "extract_patch", "disk_chart",
-                 "sample_chart", "normal_agreement", "soften_folds", "condition_slivers", "fairing_mask",
+                 "sample_chart", "normal_agreement", "region_bends", "soften_folds", "condition_slivers", "fairing_mask",
                  "diffuse_field", "exposure"),
         contract={
             "status": "Experimental: names and results may change between releases.",
@@ -1655,6 +1658,7 @@ def _surface_tools_entry() -> dict[str, Any]:
             "pick": _signatures(picking, "pick_surface"),
             "pull": _signatures(sculpt, "nearest_samples", "edit_surface"),
             "carry relief": _signatures(patch, "extract_patch", "disk_chart", "sample_chart"),
+            "compare a variant": _signatures(patch, "region_bends"),
             "mend": "; ".join((_signatures(patch, "normal_agreement", "soften_folds"),
                                _signatures(slivers, "condition_slivers"), _signatures(fairing, "fairing_mask"))),
             "values": "; ".join((_signatures(diffusion, "diffuse_field"), _signatures(exposure, "exposure"))),
@@ -1772,6 +1776,27 @@ def _technique_entries() -> list[dict[str, Any]]:
             limitations=("The crease gets tighter and the surface can meet itself.",),
             example="a.clip('bend', times=[0, 1], rotations={'lower': [rest, q], 'near': [rest, q_third], "
                     "'far': [rest, q_two_thirds]})",
+        ),
+        _entry(
+            "technique:figure-families",
+            "technique",
+            "Many people from one figure",
+            "Vary faces and bodies from one base without folds, ridges or patches that the first person never had.",
+            tags=("technique", "character", "face", "variation", "humanoid"),
+            aliases=("character creator", "many characters", "different faces", "different bodies", "body types"),
+            contract={
+                "base": "Put each correction in the shared base by vertex, never under one person's name. Keep a good "
+                        "feature whole and let others choose it: the average of two can fold.",
+                "place": "Put folds, hairlines and detail maps at landmarks of the head they are on. Store colours as a "
+                         "ratio to the skin or hair they were painted for.",
+                "controls": "Move each control to both ends and measure the finished shape. Give the few that fold a "
+                            "suggest= range, and leave the others free.",
+                "check": "patch.region_bends(positions, triangles, {'nose': flags}, height=.0002) on the new person and "
+                         "on one who looks right.",
+                "guide": "references/figure-families.md in the greenware-humanoid skill",
+            },
+            limitations=("region_bends finds folds, not a poor likeness. Look at each head at 900 pixels or more.",),
+            example="PARAMS = {'cheek': declare.number(0.0, -0.01, 0.012, unit='m', suggest=(-0.004, 0.004))}",
         ),
         _entry(
             "technique:crowds",

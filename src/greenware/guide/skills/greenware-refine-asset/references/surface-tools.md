@@ -11,6 +11,7 @@ signature. One that needs an optional package says so and gives the install comm
 | A dent, a bump or a gap at a pixel | `picking.pick_surface`, then `sculpt.edit_surface` |
 | A dark speck on a smooth area | `patch.normal_agreement`, which lists normals that point into the surface |
 | A crease that should not be there | `patch.soften_folds` |
+| A variant that may fold where the original does not | `patch.region_bends`, on both |
 | Triangles that are nearly a line | `slivers.condition_slivers` |
 | A detail that another mesh has | `patch.extract_patch`, `disk_chart`, `sample_chart` |
 | A mask or offset with a hard border | `diffusion.diffuse_field` |

@@ -15,8 +15,8 @@ import numpy as np
 from greenware._arrays import flags, real, reals, triples, whole
 from greenware._optional import needed_by
 
-__all__ = ["FoldResult", "NormalAgreement", "PatchSamples", "disk_chart", "extract_patch", "normal_agreement",
-           "sample_chart", "soften_folds"]
+__all__ = ["FoldResult", "NormalAgreement", "PatchSamples", "RegionBend", "disk_chart", "extract_patch",
+           "normal_agreement", "region_bends", "sample_chart", "soften_folds"]
 
 
 def _sides(faces):
@@ -24,8 +24,9 @@ def _sides(faces):
     return faces[:, [[0, 1], [1, 2], [2, 0]]].reshape(-1, 2)
 
 
-def _hinges(faces, count):
-    """The two triangles at each shared edge. Refuses an edge with a third triangle, or two that face opposite ways."""
+def _joined(faces, count):
+    """The two sides that meet at each shared edge, as rows of `_sides`. Refuses an edge with a third triangle, or two
+    triangles that face opposite ways."""
     sides = _sides(faces)
     code = np.sort(sides, axis=1) @ [count, 1]
     order = np.argsort(code, kind="stable")
@@ -40,6 +41,12 @@ def _hinges(faces, count):
         k = turned[0]
         raise ValueError(f"triangles {a[k] // 3} and {b[k] // 3} face opposite ways at the edge {_edge(sides, a[k])}. "
                          "Swap two corners of the one that is turned over")
+    return a, b
+
+
+def _hinges(faces, count):
+    """The two triangles at each shared edge, under the same refusals."""
+    a, b = _joined(faces, count)
     return np.column_stack((a // 3, b // 3))
 
 
@@ -160,6 +167,51 @@ def normal_agreement(positions, triangles, normals):
     through = (direction[faces] * facing[:, None]).sum(axis=2) < -1e-10
     return NormalAgreement(angle, np.flatnonzero(valid & (cosine < -1e-10)), np.flatnonzero(~valid),
                            np.argwhere(good[:, None] & through), np.flatnonzero(~good))
+
+
+@dataclass(frozen=True)
+class RegionBend:
+    """How sharply the edges of one region bend, in degrees: 0 on a flat surface. `bend_deg` is what most of them stay
+    under, and `sharpest_deg` is the one at the place `at`."""
+
+    bend_deg: float
+    sharpest_deg: float
+    at: np.ndarray
+    edges: int
+
+
+def region_bends(positions, triangles, regions, *, height, share=0.99):
+    """Measure the finished form of named regions, to hold a new variant against one that is known to look right.
+
+    `regions` gives each name a flag per vertex. An edge counts when both its ends are in the region. Triangles that
+    stand less than `height` tall are left out, since rounding alone can turn their normals. `share` of the edges bend
+    no more than `bend_deg`, so one stray edge does not decide it. Nothing is changed.
+    """
+    p = reals(positions, "positions", (None, 3))
+    faces = triples(triangles, "triangles", len(p))
+    height = real(height, "height", least=0)
+    share = real(share, "share", above=0, most=1)
+    if not isinstance(regions, dict) or not regions:
+        raise TypeError("regions must be a dict such as {'nose': flags}, with one flag for each vertex")
+    corners = p[faces]
+    cross = np.cross(corners[:, 1] - corners[:, 0], corners[:, 2] - corners[:, 0])
+    size = np.linalg.norm(cross, axis=1)
+    longest = np.linalg.norm(np.roll(corners, -1, axis=1) - corners, axis=2).max(axis=1)
+    tall = (size > 0) & (size >= height * longest)
+    faces, normal = faces[tall], cross[tall] / size[tall, None]
+    a, b = _joined(faces, len(p))
+    ends = _sides(faces)[a]
+    bend = np.rad2deg(np.arccos((normal[a // 3] * normal[b // 3]).sum(axis=1).clip(-1, 1)))
+    found = {}
+    for name, chosen in regions.items():
+        rows = np.flatnonzero(flags(chosen, f"regions[{name!r}]", (len(p),))[ends].all(axis=1))
+        if not len(rows):
+            raise ValueError(f"region {name!r} holds no edge between two triangles at least {height:g} tall. Select "
+                             "more vertices, or lower height")
+        k = rows[bend[rows].argmax()]
+        found[name] = RegionBend(float(np.quantile(bend[rows], share)), float(bend[k]), p[ends[k]].mean(axis=0),
+                                 len(rows))
+    return found
 
 
 def extract_patch(positions, triangles, selected):
