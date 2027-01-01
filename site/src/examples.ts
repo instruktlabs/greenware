@@ -17,7 +17,7 @@ const studies:Record<string,string>={}
 const showcases:Record<string,string>={'example:gallery/tides':'tides','example:berth':'aurelian','example:saltline':'saltline','example:dove':'dove','example:bystanders':'crowd'}
 if (__FIGURE__) showcases['example:pumpvault']='bane'
 const featured=['example:gallery/tides','example:berth',...(__FIGURE__?['example:pumpvault']:[]),'example:saltline','example:dove',
-  'example:aurelian',...(__FIGURE__?['example:bane']:[]),'example:saltline/redline','example:saltline/afterglow','example:dove/joshua','example:gallery/armillary','example:dove/kestrel','example:gallery/griffin','example:dove/culvert','example:gallery/lion','example:dove/scrub','example:surveyor','example:pipit']
+  'example:aurelian',...(__FIGURE__?['example:bane']:[]),'example:saltline/redline','example:saltline/afterglow','example:dove/joshua','example:gallery/armillary','example:dove/kestrel','example:gallery/griffin','example:dove/culvert','example:gallery/lion','example:dove/scrub','example:bystanders','example:surveyor','example:pipit']
 const rank=(r:Entry)=>featured.includes(r.id)?featured.indexOf(r.id):featured.length
 const subject:Record<string,string>={tides:'Solar clock',...(__FIGURE__?{bane:'Bane · Fan art'}:{}),aurelian:'Aurelian',saltline:'Explore and spar',dove:'Ride or walk',crowd:'1,400 people, live'}
 let sources:Promise<Record<string,string>>|undefined

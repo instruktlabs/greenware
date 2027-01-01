@@ -25,6 +25,7 @@ We dedicate our rights in the following original 3D assets, including their orig
 | Ridge Lake | The hillside, lake, trail refuge and spruce |
 | Pipit, Walking surveyor and Trail stop bench | The mail truck, the field worker and the bench |
 | Solid edges | The portable work light and the visitor station |
+| Bystanders | The twelve background people and their clothes |
 
 You can copy, modify, combine, sell or redistribute this art without credit. If you want to credit the project, “Made with Greenware by Instrukt Labs” is welcome.
 

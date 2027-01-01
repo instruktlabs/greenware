@@ -72,20 +72,22 @@ try {
   else {
     let crowd = null, now = 0;
     const pictured = Boolean(sheets.faces || sheets.garments);
-    /** Draw the first `many` people. They are in no order, so a part of the list is also a mixed crowd. */
-    const fill = (many, pictures) => {
+    const count = () => { // the people are in no order, so the first of them are also a mixed crowd
+      crowd.limit(Number($('people').value));
+      $('many').textContent = crowd.count.toLocaleString();
+    };
+    const fill = () => {
       if (crowd) { scene.remove(crowd.group); crowd.dispose(); }
-      crowd = new Crowd(file, people.slice(0, many), pictures ? sheets : {});
+      window.crowd = crowd = new Crowd(file, people, $('pictures').checked ? sheets : {});
       scene.add(crowd.group);
-      $('many').textContent = many.toLocaleString();
-      window.crowd = crowd;
+      count();
     };
     Object.assign($('people'), { max: people.length, value: people.length });
     Object.assign($('pictures'), { checked: pictured, disabled: !pictured });
-    const refill = () => fill(Number($('people').value), $('pictures').checked);
-    $('people').oninput = $('pictures').onchange = refill;
+    $('people').oninput = count;
+    $('pictures').onchange = fill;
     $('choose').hidden = false;
-    refill();
+    fill();
     const controls = new OrbitControls(camera, renderer.domElement);
     const go = (view) => { controls.target.set(...look(camera, VIEWS[view])); controls.update(); };
     const fit = () => {
@@ -123,7 +125,7 @@ try {
         [since, frames, busy] = [ms, 0, 0];
       }
       const s = crowd.seen;
-      $('seen').textContent = `${s.people.toLocaleString()} of ${crowd.look.length.toLocaleString()} people in view, `
+      $('seen').textContent = `${s.people.toLocaleString()} of ${crowd.count.toLocaleString()} people in view, `
         + `${s.draws} draws, ${s.triangles.toLocaleString()} triangles`;
       document.body.dataset.ready = 'yes';
     });

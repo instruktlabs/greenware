@@ -37,12 +37,15 @@ async function start() {
   controls.maxDistance = 60
 
   let crowd, now = 0, touring = false, began = 0, lastCheer = 0
-  const fill = () => { // the list is in no order, so its first part is a mixed crowd too
+  const count = () => { // the list is in no order, so its first part is a mixed crowd too
+    crowd.limit(Number($('people').value))
+    $('many').textContent = crowd.count.toLocaleString('en')
+  }
+  const fill = () => {
     if (crowd) { scene.remove(crowd.group); crowd.dispose() }
-    const many = Number($('people').value)
-    crowd = new Crowd(file, everyone.slice(0, many), $('pictures').checked ? sheets : {})
+    crowd = new Crowd(file, everyone, $('pictures').checked ? sheets : {})
     scene.add(crowd.group)
-    $('many').textContent = many.toLocaleString('en')
+    count()
   }
   const cheer = () => { crowd.cheer(now, FOCUS); lastCheer = now }
   const tour = on => { touring = on; began = now; $('tour').setAttribute('aria-pressed', String(on)) }
@@ -55,7 +58,8 @@ async function start() {
   }
 
   Object.assign($('people'), { max: everyone.length, value: small ? 600 : everyone.length })
-  $('people').oninput = $('pictures').onchange = fill
+  $('people').oninput = count
+  $('pictures').onchange = fill
   $('cheer').onclick = cheer
   $('near').onclick = () => visit('close')
   $('far').onclick = () => visit('far')

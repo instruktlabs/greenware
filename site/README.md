@@ -108,7 +108,7 @@ Call `reflect` whenever the main camera's layers change. Check the result in Mod
 node scripts/stage-crowd.mjs ../out/crowd/people.glb ../out/crowd/crowd.json
 ```
 
-This writes two files to `public/models/` and their names and digests to `src/data/crowd.json`. Commit that record. The same programs give the same files, so a rebuild without a change leaves it as it is.
+This writes two files to `public/models/` and their names and digests to `src/data/crowd.json`. Commit that record. If nothing changed, a rebuild on the same system gives the same two files and leaves the record as it is.
 
 ## Update a work
 
