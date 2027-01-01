@@ -425,6 +425,26 @@ def check(browser, url, out, mobile):
         assert not errors, errors
         assert not [(p,s) for p,s in requests if s>=400],requests
         assert len(set(p for p,s in requests if p.endswith('.glb.gz')))==6
+        # The background crowd draws, follows its controls and leaves the page alone.
+        page.goto(url + "/examples/#item/example%3Abystanders", wait_until="networkidle")
+        assert find("#complete").get_attribute("href") == "/crowd/"
+        find("#complete").click()
+        page.wait_for_function("document.body.dataset.ready && document.querySelector('#view').textContent")
+        assert page.evaluate("document.body.dataset.ready") in ("webgpu", "webgl"), errors
+        seen = lambda: page.evaluate("crowdPage.seen()")
+        crowd = seen()
+        assert crowd["people"] > 100 and crowd["draws"] <= 36, crowd
+        snap("32-crowd")
+        find("#people").fill("50")
+        page.wait_for_function("crowdPage.seen().people <= 50")
+        assert find("#many").text_content() == "50"
+        find("#pictures").uncheck()
+        find("#near").click()
+        find("#tour").click()
+        assert find("#tour").get_attribute("aria-pressed") == "true"
+        find("#far").click()
+        assert find("#tour").get_attribute("aria-pressed") == "false"
+        row("crowd")
         # Verify branded 404 route and no-JS usability on / and /code/aurelian/.
         resp_404 = page.goto(url + "/missing-example-route", wait_until="networkidle")
         assert resp_404 is not None and resp_404.status == 404

@@ -4,6 +4,7 @@ Background people look far better with a picture of a face and of the cloth they
 
 Greenware does not make pictures and does not call an image service. Use any image tool you have, including one built into your coding agent. If you have none, the crowd still works:
 
+- **Use the two sheets in [tools/crowd/pictures](../tools/crowd/pictures/README.md).** They have thirteen faces and eight garments, made with the steps below.
 - **Leave the pictures out.** The example draws plain faces and plain clothes by default.
 - **Give the two prompts below to a person** who has an image tool, and ask for the files.
 - **Use pictures you already have the rights to**, or draw the tiles yourself. They go through the same steps.

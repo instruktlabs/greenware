@@ -1,0 +1,39 @@
+{
+ "schema": 1,
+ "kind": "garments",
+ "picture": "garments.webp",
+ "columns": 4,
+ "rows": 2,
+ "tiles": [
+  {
+   "shape": "jacket"
+  },
+  {
+   "shape": "hoodie"
+  },
+  {
+   "shape": "shirt"
+  },
+  {
+   "shape": "blazer"
+  },
+  {
+   "shape": "jumper"
+  },
+  {
+   "shape": "cardigan"
+  },
+  {
+   "shape": "dungarees"
+  },
+  {
+   "shape": "dress"
+  }
+ ],
+ "source": {
+  "made_with": "codex-cli 0.174.0, image_gen",
+  "prompt": "One wide picture, 3:2, holding eight separate product photographs of clothing, in an exact grid of 4 columns and 2 rows. Every tile is the same size and touches its neighbours. No gaps, lines, frames, text, labels or logos.\n\nEach tile shows the front of one upper-body garment, worn by an invisible person: no skin, neck, head or hands. It is seen squarely from the front, upright and symmetrical, filling most of its tile. The sleeves hang down at the sides, slightly away from the body. The collar is near the top of the tile and the hem or waist near the bottom. All eight are at the same scale and in the same place.\n\nRow 1, left to right: a zipped rain jacket with a stand-up collar; a hooded sweatshirt with a front pocket and drawstrings; a buttoned shirt with a pointed collar; a two-button blazer over a plain round-neck top.\nRow 2, left to right: a chunky cable-knit round-neck jumper; a buttoned cardigan over a plain top; a denim bib with shoulder straps over a T-shirt; a plain dress with a round neck and a belt at the waist.\n\nAll cloth is neutral grey of about the same middle brightness, with no colour at all. Folds, seams, stitches, buttons and zips are clear. Flat, even, white light with only soft shading in the folds. One plain, evenly lit, pure green background behind every garment.\n",
+  "date": "2026-12-31",
+  "rights": "Made for Greenware with an image generator. Any rights we have in it are given up under CC0 1.0. See LICENSING.md."
+ }
+}

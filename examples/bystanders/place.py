@@ -3,10 +3,12 @@
     python place.py crowd.json [--people 1000] [--faces faces.json] [--garments garments.json]
 
 Places are in metres with +Y up, as in glTF, and `yaw` turns about +Y from facing +Z. Pass the records that
-`pictures.py fit` wrote to give everybody a picture of a face and of their clothes.
+`pictures.py fit` wrote to give everybody a picture of a face and of their clothes. The file then says where those
+records are, seen from its own folder.
 """
 import argparse
 import json
+import os
 from pathlib import Path
 from random import Random
 
@@ -100,6 +102,13 @@ if __name__ == "__main__":
     given = parser.parse_args()
     sheets = [json.loads(f.read_text(encoding="utf-8")) if f else None for f in (given.faces, given.garments)]
     crowd = arrange(given.people, *sheets)
-    Path(given.out).parent.mkdir(parents=True, exist_ok=True)
-    Path(given.out).write_text(json.dumps({"schema": 1, "people": crowd}, separators=(",", ":")), encoding="utf-8")
+    folder = Path(given.out).resolve().parent
+    folder.mkdir(parents=True, exist_ok=True)
+    try:
+        pictures = {k: Path(os.path.relpath(f.resolve(), folder)).as_posix()
+                    for k, f in (("faces", given.faces), ("garments", given.garments)) if f}
+    except ValueError:  # Windows has no relative path between two drives
+        raise SystemExit(f"Keep the picture sheets on the same drive as {given.out}, so that a page can load both") from None
+    Path(given.out).write_text(json.dumps({"schema": 1, "pictures": pictures, "people": crowd}, separators=(",", ":")),
+                               encoding="utf-8")
     print(f"{given.out}: {len(crowd)} people")

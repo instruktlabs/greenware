@@ -91,6 +91,8 @@ export default defineConfig({
     __WORKSHOPS_URL__: JSON.stringify(workshops ? '/library/workshops.json' : '/library/studies.json'),
     __FIGURE__: JSON.stringify(mode.figure),
   },
+  // The crowd page shares its drawing code with tools/crowd. That code must use this folder's three.js, and only one.
+  resolve: { dedupe: ['three'] },
   server: { host: '127.0.0.1' },
   preview: { host: '127.0.0.1' },
   build: {
@@ -104,10 +106,13 @@ export default defineConfig({
         index: 'index.html',
         ...(localStudies || workshops ? { dove: 'dove/index.html' } : {}),
         saltline: 'saltline/index.html',
+        crowd: 'crowd/index.html',
         explorer: 'examples/index.html',
         gallery: 'gallery/index.html',
         code: 'src/code.ts',
       },
+      // Both renderers use this. In a file of its own, it never joins our code.
+      output: { codeSplitting: { groups: [{ name: 'three.core', test: /three[\\/]build[\\/]three\.core\.js$/ }] } },
     },
   },
   plugins: [
@@ -122,7 +127,7 @@ export default defineConfig({
     {
       name: 'greenware-pages',
       transformIndexHtml(html, ctx) {
-        const page = /^\/(examples|gallery|saltline|dove)\//.exec(ctx.path)?.[1]
+        const page = /^\/(examples|gallery|saltline|crowd|dove)\//.exec(ctx.path)?.[1]
         if (page) return enrichPageHtml(html, page, mode)
         return enrichHomeHtml(html, mode)
       },
@@ -190,6 +195,15 @@ export default defineConfig({
             throw Error('Staged file changed ' + file)
           emit('models/' + file, data)
           emit('models/' + file + '.gz', gzipModel(data))
+        }
+        for (const [kind, { file, bytes, sha256 }] of Object.entries(JSON.parse(read('src/data/crowd.json')))) {
+          if (!/^[a-f0-9]{64}$/.test(sha256) || file !== 'crowd-' + sha256.slice(0, 12) + (kind === 'people' ? '.glb' : '.json'))
+            throw Error('Review the staged filename and hash for the crowd')
+          const data = read('public/models/' + file)
+          if (data.length !== bytes || createHash('sha256').update(data).digest('hex') !== sha256)
+            throw Error('Staged file changed ' + file)
+          emit('models/' + file, data)
+          if (kind === 'people') emit('models/' + file + '.gz', gzipModel(data))
         }
         const allowed = [
           'identity/sprout.webp', 'identity/sprout.svg', 'identity/notices.txt',

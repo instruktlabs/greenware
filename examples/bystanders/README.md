@@ -12,11 +12,11 @@ The shade needs Greenware's `skin` extra. From the checkout root:
 npm ci
 greenware build --program examples/bystanders/people.gw.py
 python examples/bystanders/pack.py out/people out/crowd/people.glb
-python examples/bystanders/place.py out/crowd/crowd.json --people 1000
+python examples/bystanders/place.py out/crowd/crowd.json --people 1000 --faces tools/crowd/pictures/faces.json --garments tools/crowd/pictures/garments.json
 python -m http.server 8790
 ```
 
-Then open `http://localhost:8790/tools/crowd/`. The [page](../../tools/crowd/page.js) shows the crowd in three.js and can measure it. [Many copies of a few models](../../docs/instancing.md#a-crowd-in-a-few-draws) has the numbers and explains how the drawing works. A copy of this folder from `greenware examples --copy` builds and packs, but the page is only in the checkout.
+Then open `http://localhost:8790/tools/crowd/`. The [page](../../tools/crowd/page.js) shows the crowd in three.js, lets you change how many people there are, and can measure it. Leave out `--faces` and `--garments` for plain faces and clothes. [Many copies of a few models](../../docs/instancing.md#a-crowd-in-a-few-draws) has the numbers and explains how the drawing works. A copy of this folder from `greenware examples --copy` builds and packs, but the page is only in the checkout.
 
 To see one person in more detail, build with `--params '{"only":"cardigan"}'`.
 
@@ -45,13 +45,17 @@ The packed file holds one mesh for each person and level, called `shirt.0` to `s
 
 ## Add pictures of faces and clothes
 
-Pictures are optional. Without them, the eyes, brows and mouth are small coloured shapes and the clothes are plain. They can come from any image tool, or be pictures you have the rights to. With no image tool, leave them out, or hand the request to a person who has one.
+Pictures are optional. Without them, the eyes, brows and mouth are small coloured shapes and the clothes are plain.
+
+The checkout has two sheets to start with, in [tools/crowd/pictures](https://github.com/instruktlabs/greenware/tree/main/tools/crowd/pictures): thirteen faces and eight garments. A copy of this folder does not include them, so download them from there.
+
+Your own can come from any image tool, or be pictures you have the rights to. With no image tool, leave them out, or hand the request to a person who has one.
 
 1. Get one sheet of invented adult faces in an even grid: facing the camera, level, in flat light, hair away from the face, on one plain background. Get one sheet of eight grey garments in two rows of four, in the order jacket, hoodie, shirt, blazer, jumper, cardigan, dungarees, dress, on plain green.
 2. `python pictures.py check faces.png --kind faces --grid 4 4` names the tiles to make again. Look at the faces yourself too, and replace any that resembles a real person.
 3. `python pictures.py mark faces.png --kind faces --grid 4 4 --out marks` draws rulers. Read the eyes, nose, mouth and chin from them and write the numbers in `marks.json`.
 4. `python pictures.py fit faces.png --kind faces --marks marks/marks.json --source source.json --out fitted` lines the faces up, takes out the studio's light and blends the edges into one skin tone. The record in `source.json` says what made the sheet and why you may use it.
-5. Pass the results to `place.py` with `--faces` and `--garments`, and look at the heads from close up and from the side.
+5. Pass the two JSON files to `place.py` with `--faces` and `--garments`. It writes their places into `crowd.json`, so keep them where they are. Then look at the heads from close up and from the side.
 
 [Generated pictures for a crowd](https://github.com/instruktlabs/greenware/blob/main/docs/generated-crowd-pictures.md) has prompts you can copy and what to look for.
 

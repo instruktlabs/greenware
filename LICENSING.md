@@ -30,6 +30,10 @@ You can copy, modify, combine, sell or redistribute this art without credit. If 
 
 **Exclusions.** Bane and other third-party characters, supplied references, brand marks including the Sprout logo and the cast emblem of it in `examples/mark/`, and the presentation films and audio are outside this dedication. Bane is fan art of a third-party character. His model and the program in `examples/bane/` are also outside the Apache License, and we claim no license over them. It is not affiliated with or endorsed by the character’s owner, and the rights in the character belong to its owner. The character is separate from the Pump Vault environment and from Dove Wash, where the site can show him as the rider. A screenshot or movie containing the character does not become CC0 through the environment. We cannot grant permissions over another party’s rights. See the [CC0 summary](https://creativecommons.org/publicdomain/zero/1.0/).
 
+## Generated pictures
+
+The two sheets in [`tools/crowd/pictures/`](tools/crowd/pictures/README.md) hold faces of invented adults and the fronts of eight garments. An image generator made them from written prompts. The JSON file beside each sheet has the prompt. We dedicate any rights we have in them under [CC0 1.0 Universal](CC0-1.0.txt).
+
 ## Bundled components
 
 Third-party components keep their own terms. Check the files that accompany the corresponding distribution.

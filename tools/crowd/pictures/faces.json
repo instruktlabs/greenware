@@ -1,0 +1,84 @@
+{
+ "schema": 1,
+ "kind": "faces",
+ "picture": "faces.webp",
+ "columns": 4,
+ "rows": 4,
+ "tiles": [
+  {
+   "skin": [0.2918, 0.15, 0.1046],
+   "hair": [0.011, 0.0097, 0.011]
+  },
+  {
+   "skin": [0.5089, 0.2874, 0.2384],
+   "hair": [0.1683, 0.1221, 0.1046]
+  },
+  {
+   "skin": [0.5271, 0.2961, 0.2195],
+   "hair": [0.0137, 0.0123, 0.0123]
+  },
+  {
+   "skin": [0.4564, 0.2462, 0.1714],
+   "hair": [0.0116, 0.0103, 0.011]
+  },
+  {
+   "skin": [0.4678, 0.2423, 0.1714],
+   "hair": [0.0331, 0.0273, 0.0284]
+  },
+  {
+   "skin": [0.5972, 0.3564, 0.2961],
+   "hair": [0.117, 0.0529, 0.0252]
+  },
+  {
+   "skin": [0.1559, 0.0844, 0.063],
+   "hair": [0.1912, 0.1651, 0.1651]
+  },
+  {
+   "skin": [0.4969, 0.2789, 0.2051],
+   "hair": [0.0242, 0.0194, 0.0194]
+  },
+  {
+   "skin": [0.5711, 0.3564, 0.2705],
+   "hair": [0.0423, 0.0382, 0.0382]
+  },
+  {
+   "skin": [0.3515, 0.1714, 0.107],
+   "hair": [0.0242, 0.0212, 0.0222]
+  },
+  {
+   "skin": [0.5841, 0.3467, 0.2918],
+   "hair": [0.0666, 0.0452, 0.0343]
+  },
+  {
+   "skin": [0.5149, 0.2831, 0.1946],
+   "hair": [0.0212, 0.0176, 0.0185]
+  },
+  {
+   "skin": [0.552, 0.3095, 0.2384],
+   "hair": [0.0194, 0.0168, 0.0168]
+  },
+  {
+   "skin": [0.5583, 0.3372, 0.2747],
+   "hair": [0.4735, 0.4072, 0.3968]
+  },
+  {
+   "skin": [0.5271, 0.2874, 0.2016],
+   "hair": [0.0232, 0.0212, 0.0232]
+  },
+  {
+   "skin": [0.3613, 0.1779, 0.1195],
+   "hair": [0.0482, 0.0395, 0.0395]
+  }
+ ],
+ "source": {
+  "made_with": "codex-cli 0.174.0, image_gen",
+  "prompt": "One square picture holding sixteen separate head-and-neck photographs of invented adults, in an exact grid of 4 columns and 4 rows. Every tile is the same size and touches its neighbours. No gaps, lines, frames, text or numbers.\n\nEvery head faces the camera squarely, upright, at the same size and in the same place in its tile: the pupils lie on one level line a little above the middle of the tile, the chin is well inside the tile, and there is clear space around the whole head. Mouth closed and relaxed. Eyes open, looking at the camera.\n\nThe sixteen are ordinary, clearly different people aged 25 to 70 with many skin tones, face shapes and backgrounds mixed through every row. Rows 1 and 2 are men, some with short beards or stubble. Rows 3 and 4 are women. All hair is short or tied back, away from the face and ears. No glasses, hats, earrings, hands, or strong make-up. Nobody looks like a famous person.\n\nFlat, even, white light from all sides. No shadows on the face, no shine, no colour cast. One plain mid-grey background behind everyone. Natural skin detail, sharp, like a plain identity photograph.\n",
+  "date": "2026-12-31",
+  "rights": "Made for Greenware with an image generator. Any rights we have in it are given up under CC0 1.0. See LICENSING.md.",
+  "shows": "invented adults"
+ },
+ "groups": {
+  "broad": [0, 2, 3, 5, 7],
+  "slim": [8, 9, 10, 11, 12, 13, 14, 15]
+ }
+}
