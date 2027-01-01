@@ -217,16 +217,17 @@ def _in_scene(error, program: str, shared: dict):
                           f"{'it' if len(lacking) == 1 else 'them'} out of scene.shared()")
 
 
-def _independent(asked, run):
-    """Run only this batch. Return in placement order and stop before launching more on an error."""
+def _independent(asked, run, *, who="A scene", order="first-placement order"):
+    """Run only this batch. Return in placement order and stop before launching more on an error. `build_many` runs
+    its programs here too, in the order given."""
     import os
 
     jobs = os.environ.get("GREENWARE_SCENE_JOBS", "1")
     if jobs not in {"1", "2", "3", "4"}:
         from greenware.errors import GreenwareError
 
-        raise GreenwareError("BAD_ARGUMENT", "A scene can run one to four asset programs at a time.",
-                             "Unset GREENWARE_SCENE_JOBS to use first-placement order, or give an integer from 1 to 4.")
+        raise GreenwareError("BAD_ARGUMENT", f"{who} can run one to four asset programs at a time.",
+                             f"Unset GREENWARE_SCENE_JOBS to use {order}, or give an integer from 1 to 4.")
     if jobs == "1" or len(asked) == 1:
         for key, values in asked.items():
             yield key, values, run(key, values)
