@@ -82,7 +82,7 @@ If your shell cannot find the command, try `python -m greenware discover --capab
 python -c "import sys, greenware; print(sys.executable, greenware.__file__)"
 ```
 
-Greenware installs `opencv-python-headless` to compare pictures. It shares the `cv2` module with `opencv-python` and the `opencv-contrib` packages, and they overwrite each other when installed together. `greenware doctor` reports this. Follow [the repair steps](vision.md#if-opencv-does-not-load), or keep Greenware in an environment of its own.
+Greenware installs `opencv-python-headless` to compare pictures. It shares the `cv2` module with `opencv-python` and the `opencv-contrib` packages, and they overwrite each other when installed together. `greenware doctor` reports this. [Licensing](../LICENSING.md#packages-installed-with-greenware) lists the terms of the libraries that come with it. Follow [the repair steps](vision.md#if-opencv-does-not-load), or keep Greenware in an environment of its own.
 
 ## Switch an existing install
 
@@ -95,7 +95,7 @@ python -m pip check
 greenware discover --capabilities
 ```
 
-Check that native functions are active. For a different release or changed dependencies, use the normal install route in a new environment.
+Check that native functions are active. For a different release or changed dependencies, use the normal install route in a new environment. The [upgrade notes](upgrading.md) say what a newer release changes in your assets.
 
 An existing workspace can still refer to the previous wheel. From its parent folder, run `greenware workspace --path my-models`. If it reports an outdated `pyproject.toml`, review the other proposed updates, then run
 

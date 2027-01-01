@@ -25,6 +25,7 @@ def _restricted_windows_process() -> bool:
 def _loose_scratch(program: Path, name: str) -> Path:
     """Only the operator's private state can supply inherited access for a loose file."""
     from greenware.errors import GreenwareError
+    from greenware.links import follows_link
     from greenware.ops.revisions import workspace_of
     from greenware.ops.trust import _record
 
@@ -33,7 +34,7 @@ def _loose_scratch(program: Path, name: str) -> Path:
         owner = record.parent.resolve()
         # The operator may choose "scratch" as the build record's filename.
         root = owner / ("run-scratch" if record.name.casefold() == "scratch" else "scratch")
-        if (root.is_relative_to(program.resolve().parent) or root.resolve() != root
+        if (root.is_relative_to(program.resolve().parent) or follows_link(root)
                 or workspace_of(root / name) is not None):
             raise ValueError("unsafe scratch parent")
         root.mkdir(parents=True, exist_ok=True)

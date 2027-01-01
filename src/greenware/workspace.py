@@ -15,6 +15,7 @@ from pydantic import BaseModel
 from greenware import __version__
 from greenware.bundle.storage import path_lock
 from greenware.errors import GreenwareError
+from greenware.links import follows_link
 from greenware.ops.init import HARNESSES, _greenware_source, _project_name, _pyproject, _relative_source, _templates
 from greenware.ops.paths import shown
 from greenware.ops.revisions import MARKER
@@ -60,7 +61,7 @@ def _invalid(note):
 
 
 def _read(path: Path):
-    if path.resolve() != path or path.is_symlink():
+    if follows_link(path) or path.is_symlink():
         raise _invalid(f"{path.name} follows a link. Use plain workspace folders and files.")
     if not os.path.lexists(path):
         return None
