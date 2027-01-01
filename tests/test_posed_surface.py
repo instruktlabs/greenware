@@ -5,8 +5,10 @@ from pathlib import Path
 import numpy as np
 import pytest
 
+from greenware.measure import posed as posed_module
 from greenware.measure.posed import cloth_drift, inside_out, new_crossings, posed_volume, pulled_apart
 from greenware.motion import Skeleton, deform, rotate
+from greenware.motion.correctives import principal_stretches
 from greenware.motion.shares import turn_shares
 
 GUIDE = (Path(__file__).parents[1] / "docs" / "pose-correctives.md").read_text(encoding="utf-8")
@@ -76,6 +78,17 @@ def test_a_twisted_joint_keeps_the_mean_square_of_its_radius(steps, kept):
     assert found.cut_change == pytest.approx(0, abs=1e-9)
 
 
+def test_a_region_half_way_round_the_limb_gives_itself_away():
+    points, faces = limb()
+    near = abs(points[:, 2] - .3) < .1501
+    bent = elbow(points, 45, 1)
+    half = posed_volume(points, bent, faces, region=near & (points[:, 1] > -.001))
+    assert half.kept > 1.5 and half.cuts == 1 and half.cut_change > .1  # no such gain, and one cut where two belong
+    assert posed_volume(points, bent, faces, region=near).cut_change == pytest.approx(0, abs=1e-9)
+    short = posed_volume(points, bent, faces, region=abs(points[:, 2] - .3) < .0301)
+    assert short.cuts == 2 and short.cut_change > .05
+
+
 def test_a_seam_is_welded_at_rest_and_its_opening_is_told():
     points, faces = box((.1, .1, .1))
     split, own = points[faces].reshape(-1, 3), np.arange(36).reshape(-1, 3)
@@ -121,6 +134,16 @@ def test_one_triangle_through_another_is_one_crossing_with_its_place_and_length(
     assert new_crossings(apart, apart, faces).at_rest == 0
 
 
+@pytest.mark.parametrize("lean", [30, 45, 70])
+def test_a_crossing_at_a_slant_has_its_length_in_metres(lean):
+    apart, faces = sheets(.5)
+    through, _ = sheets(0)
+    through[3:] = through[3:] @ rotate([1, 0, 0], lean).T  # about the line it shares with the flat one
+    place = rotate([1, 2, 3], 40)
+    found = new_crossings(apart, .3 * through @ place.T + [5, 0, 1], faces)
+    assert found.length == pytest.approx([.03]) and np.allclose(found.at, [[5, 0, 1]])
+
+
 def poked():
     """A box that stands 4 cm above a larger one at rest, and has sunk 4 cm into its top in the pose."""
     rest, faces = together(box((.4, .4, .2)), box((.1, .1, .1), (.03, .02, .19)))
@@ -154,6 +177,12 @@ def test_an_elbow_passes_through_itself_only_when_it_bends_far():
     assert len(deep.pairs) > 20 and deep.seen.max() > .1
     halfway = rotate([1, 0, 0], 140)[:, 2] + [0, 0, 1]  # the two walls meet at the plane that halves the bend
     assert abs((deep.at - [0, 0, .3]) @ halfway).max() < .001 and abs(deep.at[:, 0]).max() < .05
+
+
+def test_a_surface_too_crowded_to_compare_is_refused_and_not_called_clean(monkeypatch):
+    monkeypatch.setattr(posed_module, "crossing_pairs", lambda faces: None)
+    with pytest.raises(ValueError, match="too many triangles lie close together at rest.*Pass a smaller area"):
+        new_crossings(*sheets(.5)[:1] * 2, sheets(0)[1])
 
 
 def test_what_new_crossings_refuses():
@@ -281,3 +310,61 @@ def test_the_guide_runs_and_says_what_its_code_measures():
     assert np.linalg.norm(names["held"] - bend(100), axis=1).max() == pytest.approx(.009, abs=.0005)
     assert (names["drift"].p95, names["drift"].worst) == pytest.approx((.017, .021), abs=.0005)
     assert names["shows"].cm2 == pytest.approx([0, 0, 9.5], abs=.3)
+
+
+def test_the_guide_is_right_about_smoothing_a_wider_bend_and_a_sleeve_with_the_skins_own_shares():
+    names = {}
+    exec(compile(re.findall(r"^```python\n(.*?)^```", GUIDE, re.M | re.S)[0], "pose-correctives.md", "exec"), names)
+    rest, bend, faces, weights, rig = (names[key] for key in ("rest", "bend", "faces", "weights", "rig"))
+    region = abs(rest[:, 2] - .3) < .16
+
+    def told(posed):
+        return (len(new_crossings(rest, posed, faces, views=0).pairs), principal_stretches(rest, posed, faces).max(),
+                posed_volume(rest, posed, faces, region=region).kept)
+
+    rough = smooth = bend(110).reshape(31, 24, 3)
+    for _ in range(5):  # half way to the mean of the neighbours, the two end rings held along the limb
+        beside = np.roll(smooth, 1, axis=1) + np.roll(smooth, -1, axis=1)
+        mean = smooth.copy()
+        mean[1:-1] = (beside[1:-1] + smooth[:-2] + smooth[2:]) / 4
+        smooth = smooth + .5 * (mean - smooth)
+    before, after = told(rough.reshape(-1, 3)), told(smooth.reshape(-1, 3))
+    assert before[:2] == (pytest.approx(34, abs=2), pytest.approx(1.71, abs=.01))
+    assert after[:2] == (pytest.approx(28, abs=2), pytest.approx(1.41, abs=.01))
+    assert before[2] - after[2] == pytest.approx(.12, abs=.005)
+
+    across = rotate([1, 0, 0], 130)[:, 2] + [0, 0, 1]
+    across /= np.linalg.norm(across)
+    above = rest[:, 2] - .3
+    short = .1 * abs(above) - np.sign(above) * ((bend(130) - [0, 0, .3]) @ across)
+    held = bend(130) + (np.sign(above) * np.maximum(0, short))[:, None] * across
+    assert not told(held)[0] and short.max() == pytest.approx(.026, abs=.0005)
+
+    sleeve = rest * [1.1, 1.1, 1]
+    worn = deform(sleeve, np.tile([0, 1], (len(rest), 1)), weights, rig.pose({"lower": rotate([1, 0, 0], 80)}))
+    drift = cloth_drift(sleeve, worn, rest, bend(80), faces)
+    assert (drift.p95, drift.worst) == pytest.approx((.002, .005), abs=.0005)
+
+
+def test_the_rigging_guide_is_right_about_the_belly_and_the_belt():
+    """An oval trunk 30 cm wide and 22 deep. The belt ends at .04 and the ribs begin at .24."""
+    z, around = np.meshgrid(np.linspace(-.1, .46, 71), np.arange(48) * 2 * np.pi / 48, indexing="ij")
+    trunk = np.column_stack((.15 * np.cos(around.ravel()), .11 * np.sin(around.ravel()), z.ravel()))
+    k = np.arange(70 * 48)
+    side = k // 48 * 48 + (k + 1) % 48
+    faces = np.vstack((np.column_stack((k, side, side + 48)), np.column_stack((k, side + 48, k + 48))))
+    rig = Skeleton(("pelvis", "chest"), (None, "pelvis"), [[0, .05, .1]] * 2)  # the belly is at y = -.11
+    belly = (trunk[:, 1] < -.1) & (trunk[:, 2] > .041)
+
+    def bent(degrees, start, end):
+        posed = deform(trunk, np.tile([0, 1], (len(trunk), 1)), turn_shares((trunk[:, 2] - start) / (end - start), 1),
+                       rig.pose({"chest": rotate([1, 0, 0], degrees)}))
+        return 1000 * (posed[belly, 2].min() - .04), posed
+
+    dropped, folded = bent(50, .06, .14)
+    above, spread = bent(50, .04, .24)
+    assert dropped == pytest.approx(-37, abs=.5) and len(new_crossings(trunk, folded, faces, views=0).pairs) > 20
+    assert above > 0 and not len(new_crossings(trunk, spread, faces, views=0).pairs)
+    assert principal_stretches(trunk, spread, faces).min() == pytest.approx(.25, abs=.03)
+    assert bent(60, .04, .24)[0] < 0
+    assert .16 * np.radians(50) == pytest.approx(.14, abs=.001)

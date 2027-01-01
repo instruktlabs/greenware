@@ -28,9 +28,10 @@ SAMPLES = 4_000_000  # places in one picture
 class PosedVolume:
     """`rest` and `posed` are the volumes in cubic metres, and `kept` is the second over the first.
 
-    `cuts` counts the ends that were closed. `cut_change` is the most any of those ends changed in the pose, as a share
-    of its radius: far from 0, the cut runs through the bend itself and the answer depends on where it was made. `seam`
-    is how far two vertices that share a place at rest come apart.
+    `cuts` counts the ends that were closed: two round an elbow, and one for a hand. `cut_change` is how far a vertex of
+    such an end moved against the rest of it, at most, as a share of its radius. Above a few hundredths a cut runs
+    through the bend or along the limb, and `kept` means little. `seam` is how far two vertices that share a place at
+    rest come apart.
     """
 
     rest: float
@@ -70,9 +71,7 @@ def posed_volume(bind, posed, triangles, *, region=None) -> PosedVolume:
     if region is not None:
         faces, rims = _closed(faces, len(rest))
         cuts = len(rims)
-        for rim in rims:
-            before, after = (np.linalg.norm(p[rim] - p[rim].mean(axis=0), axis=1) for p in (rest, now))
-            change = max(change, float(abs(after - before).max() / before.max()))
+        change = max((_bent(rest[rim], now[rim]) for rim in rims), default=0.0)
         rest, now = (np.vstack((p, *(p[rim].mean(axis=0) for rim in rims))) for p in (rest, now))
     try:
         size = _signed(rest, faces)
@@ -83,6 +82,14 @@ def posed_volume(bind, posed, triangles, *, region=None) -> PosedVolume:
                          "its triangles face outwards")
     left = _signed(now, faces)
     return PosedVolume(size, left, left / size, cuts, change, seam)
+
+
+def _bent(before, after) -> float:
+    """How far points are from having moved as one rigid piece: the most at any of them, as a share of their radius."""
+    a, b = before - before.mean(axis=0), after - after.mean(axis=0)
+    u, _, v = np.linalg.svd(a.T @ b)
+    turn = u @ np.diag([1, 1, np.sign(np.linalg.det(u @ v))]) @ v  # the best turn (Kabsch)
+    return float(np.linalg.norm(a @ turn - b, axis=1).max() / np.linalg.norm(a, axis=1).max())
 
 
 def _signed(points, faces) -> float:

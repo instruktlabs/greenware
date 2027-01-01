@@ -66,9 +66,10 @@ for degrees in (80, 100, 130):
 | 100 | 0.93 | 26 | 18 |
 | 130 | 0.90 | 44 | 42 |
 
-- **Volume.** The open ends of the region are closed with flat fans, the same way at rest and in the pose.
-  `cut_change` says how much those ends changed: far from 0, the region is too short. Space that the surface fills
-  twice counts twice, so a crossing hides a loss. Read a gain as well as a loss. One number does not say where:
+- **Volume.** The open ends of the region are closed with flat fans, the same way at rest and in the pose. `cuts`
+  should be 2 round a joint, and 1 for a hand or a head. `cut_change` says how much those ends bent: above a few
+  hundredths, the region is too short or goes only part of the way round. Space that the surface fills twice counts
+  twice, so a crossing hides a loss. Read a gain as well as a loss. One number does not say where:
   `greenware.measure.proportions.girth` does, at one height after another.
 - **Crossings.** Pairs of triangles that already cross at rest are left out. `seen` says from how much of the sphere
   the middle of each crossing is in plain view. 0 is buried and can stay, and a crease that shows is the one to mend.

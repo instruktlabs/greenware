@@ -263,9 +263,9 @@ the hip joint to 92% on one, and from 47% to 93% on the other.
 joint times the turn in radians. With the joint 16 cm behind the belly, 50 degrees take away 14 cm. Hand over within 8
 cm and there is not enough skin to take it from: on a plain oval trunk the belly dropped 37 mm below the top of the
 belt and through itself. Begin at the belt's upper edge instead, with everything under the belt on the pelvis alone,
-and end at the lower ribs. Over those 20 cm the same bend kept the belly above the belt, with no crossing. At 60
-degrees even that was too short. Then turn more at the hips, or add a [correction](pose-correctives.md) that is driven
-by the bend and eases in before that.
+and end at the lower ribs. Over those 20 cm the same bend kept the belly above the belt, with no crossing, though it
+squeezed the front to a quarter of its length at the worst place. At 60 degrees even that was too short. Then turn
+more at the hips, or add a [correction](pose-correctives.md) that is driven by the bend and eases in before that.
 
 **Know what it costs.** A fuller joint has less room, so its surface can now meet itself and its crease is tighter.
 In a spinning kick, with the leg swung back and twisted, visible inside-out cloth rose from 0.98 to 1.66 cm² on one
