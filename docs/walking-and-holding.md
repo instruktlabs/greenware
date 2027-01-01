@@ -11,7 +11,7 @@ functions are experimental, so their names and results may change between releas
 
 ## A complete example
 
-Save this as `porter.gw.py` and run `greenware build porter.gw.py`. It is a plain jointed figure with three clips: a
+Save this as `porter.gw.py` and run `greenware build --program porter.gw.py`. It is a plain jointed figure with three clips: a
 walk, the same walk with a pole in both hands, and a pole that goes from two hands to one.
 
 ```python
@@ -77,6 +77,7 @@ def hand_over(count=91):
 
 def build(p):
     a = Asset("porter")
+    a.material("leather", base_color=(.16, .08, .04), roughness=.7)
     bones = {}
     for name, (parent, at) in BONES.items():
         bones[name] = a.bone(name, on=bones.get(parent), at=np.subtract(at, BONES[parent][1] if parent else 0))
@@ -92,7 +93,7 @@ def build(p):
         for name, end, width in (("thigh", "shin", .11), ("shin", "foot", .08), ("upper", "lower", .07),
                                  ("lower", "hand", .06)):
             limb(f"{side}_{name}", BONES[f"{side}_{end}"][1], width)
-        for name, size, at in (("foot", (.08, .18, .08), (0, -.04, -.04)), ("toes", (.08, .07, .04), (0, -.035, 0)),
+        for name, size, at in (("foot", (.09, .18, .085), (0, -.04, -.0375)), ("toes", (.08, .07, .04), (0, -.035, 0)),
                                ("hand", (.03, .08, .13), (0, 0, -.065))):
             a.part(box(*size, at=at), on=bones[f"{side}_{name}"], group=f"{side}_{name}", material="leather")
     a.part(sweep((.03, .03), [(0, 0, -.8), (0, 0, .8)]), on=bones["pole"], group="pole", material="wood")
@@ -130,20 +131,27 @@ The defaults are choices that give a plain walk, not measurements. The one borro
 down for about 60% of its cycle, and both feet are down for about 10% at a time
 ([Pirker and Katzenschlager, 2017](https://pmc.ncbi.nlm.nih.gov/articles/PMC5318488/)).
 
-**The pelvis follows both legs.** Its height is the highest one where neither planted leg gets straighter than `bend`.
-Long steps therefore make the figure sink. `sink` says how far the hips are below a straight leg at their lowest. For
-the figure above:
+**The pelvis follows both legs.** Its height is the highest one where neither leg gets straighter than `bend`. Long
+steps therefore make the figure sink. `sink` says how far the hips are below a straight leg at their lowest. For the
+figure above:
 
 | `step` | Speed | `sink` | Deepest knee bend |
 | --- | --- | --- | --- |
-| 0.30 m | 0.55 m/s | 10 mm | 62 degrees |
-| 0.50 m | 0.91 m/s | 18 mm | 64 degrees |
-| 0.70 m | 1.27 m/s | 31 mm | 59 degrees |
-| 0.90 m | 1.64 m/s | 78 mm | 67 degrees |
+| 0.30 m | 0.55 m/s | 10 mm | 56 degrees |
+| 0.50 m | 0.91 m/s | 20 mm | 56 degrees |
+| 0.70 m | 1.27 m/s | 41 mm | 62 degrees |
+| 0.73 m | 1.33 m/s | 45 mm | 64 degrees |
 
-A step that would sink the hips by more than a tenth of their height is refused, and the message gives the longest step
-that works. A knee that is allowed to go straight snaps, because a small move of the hip then swings it through a large
-angle. Lower `bend` a little at a time and look at the knee.
+For this figure the longest step is 0.73 m, or 0.8 of the height of its hips. In a longer one the leg is so straight as
+its toe leaves that the knee has to jerk to bring the foot through. Such a step is refused, and so is one that would
+sink the hips by more than a tenth of their height. The message gives the longest step that works. A knee that is
+allowed to go straight snaps, because a small move of the hip then swings it through a large angle. Lower `bend` a
+little at a time and look at the knee.
+
+**The free foot tips on a little, then levels.** After its toe leaves, the heel rises by up to 20 degrees more than
+`push`. The toes straighten as the foot comes forward, and the toe is highest just before the heel lands, up to 10
+degrees past the default `strike`. The knee folds about 56 degrees, or more when the sole needs it to clear the floor.
+A higher `lift` folds it further.
 
 **Move the figure with the clip.** It walks on the spot. Move it by `travel` once a loop, or at `speed` metres a second.
 Any other speed makes the feet slide. To walk a little faster, play the clip faster and move the figure faster by the
@@ -217,11 +225,14 @@ must be the same for both. `joint_tracks` takes any motion written for `asset.cl
 
 ## Make it look alive
 
-These came from comparing takes in a fighting game. Greenware does the first three for you.
+These came from comparing takes in a fighting game. Greenware does the first four for you.
 
 - **Lift the heel late.** A heel that rises early lets the knee straighten twice in one step.
 - **Change the point the foot rolls about only while the sole is flat.** At any other angle the foot jumps.
-- **Move the free foot in one arc.** Do not level it in mid-air, and do not steer it by whichever sole point is lowest.
+- **Stop the free foot from tipping over.** A foot that keeps its push-off speed in the air turns its sole to the sky.
+  It is smooth, so a check for jerks does not find it. Look from the side just after the toe leaves.
+- **Move the free foot in one arc.** Do not hold it level in mid-air, and do not steer it by whichever sole point is
+  lowest.
 - **Let the chest answer late.** Ribs and arms that turn a moment after the pelvis look less like clockwork. `trunk`
   only cancels the pelvis, so add this yourself.
 - **Watch what peaks together.** Hips, chest and arms that all rise at once make a carried object surge twice a loop.
@@ -241,5 +252,5 @@ These came from comparing takes in a fighting game. Greenware does the first thr
 - The soles are two points and the line between them. Look closely at a high heel, or a sole that curves up at the toe.
 - An arm that reaches straight back has no best side for its elbow. Keep the path away from there.
 - The feet keep their marks at the samples. Between them a player blends the turns, and a planted sole drifts by up to
-  0.9 mm at 60 samples a second and 3.3 mm at 30, on a short, a middling and a tall figure. Look again after the game
+  0.6 mm at 60 samples a second and 2.2 mm at 30, on a short, a middling and a tall figure. Look again after the game
   compresses its clips.

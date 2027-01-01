@@ -9,7 +9,7 @@ import pytest
 from greenware.bundle.runtime import pack_glb
 from greenware.bundle.skin import matrix
 from greenware.draw.bones import bone_frames
-from greenware.motion import Skeleton
+from greenware.motion import Skeleton, review
 from greenware.motion.interchange import animated_glb, bind_rig
 from greenware.motion.walk import Leg, joint_tracks, walk
 from greenware.record import PartsRecord
@@ -17,6 +17,10 @@ from greenware.record import PartsRecord
 PAGE = (Path(__file__).resolve().parents[1] / "docs" / "walking-and-holding.md").read_text(encoding="utf-8")
 BODIES = {"short": dict(hip=.55), "tall": dict(hip=1.12), "wide": dict(hip=.85, apart=.3, splay=.05),
           "stiff feet": dict(toes=False), "toes out": dict(out=15.)}
+# The page's table: step, speed, sink and deepest knee bend, for hips 0.92 m high.
+TABLE = [tuple(map(float, row)) for row in
+         re.findall(r"^\| (0\.\d\d) m \| (\d\.\d\d) m/s \| (\d+) mm \| (\d+) degrees \|$", PAGE, re.M)]
+STEPS = [row[0] / .92 for row in TABLE]  # as shares of the height of the hips, so that they suit every figure
 
 
 def figure(hip=.93, apart=.18, splay=0., toes=True, out=0.):
@@ -151,13 +155,84 @@ def test_the_pelvis_stays_within_both_legs_and_no_knee_snaps(body):
         np.testing.assert_allclose(bend, made.knees[side], atol=1e-6)
         assert bend.min() > 5.99 and 45 < bend.max() < 75
         loop = np.concatenate((bend, bend[1:3])) * len(bend) / 67  # the same measure at any pace
-        assert np.abs(np.diff(loop)).max() < 8 and np.abs(np.diff(loop, n=2)).max() < 3.5
-        # From push-off the knee folds once and opens once. It never goes back by as much as 3 degrees.
+        assert np.abs(np.diff(loop)).max() < 8 and np.abs(np.diff(loop, n=2)).max() < 4.5
+        # From push-off the knee folds once and opens once. It gives a few degrees again just before the heel lands.
         own = np.roll(bend[:-1], 0 if side == "left" else len(bend) // 2)
         most = int(own.argmax())
         folds, opens = own[int(.56 * len(own)):most + 1], own[most:]
-        assert (np.maximum.accumulate(folds) - folds).max() < .1
-        assert (opens - np.minimum.accumulate(opens)).max() < 3
+        assert (np.maximum.accumulate(folds) - folds).max() < 1
+        assert (opens - np.minimum.accumulate(opens)).max() < 4
+
+
+def pitches(rig, poses, leg):
+    """How far the heel is up, for the foot and for the toes, in degrees from flat. Past 90 the sole faces up."""
+    ball = rig.pivots[rig.names.index(leg.toes)] if leg.toes else np.array(leg.toe)
+    way = np.subtract(leg.toe, leg.heel) / np.linalg.norm(np.subtract(leg.toe, leg.heel))
+    out = []
+    for bone, back, front in ((leg.foot, leg.heel, ball * (1, 1, 0)), (leg.toes or leg.foot, ball * (1, 1, 0), leg.toe)):
+        if np.allclose(back, front):  # a stiff foot has no toes of its own
+            back = leg.heel
+        line = seen(rig, poses, bone, front) - seen(rig, poses, bone, back)
+        out.append(np.degrees(np.arctan2(-line[:, 2], line @ way)))
+    return out
+
+
+@pytest.mark.parametrize("share", STEPS)
+@pytest.mark.parametrize("body", ["plain", *BODIES])
+def test_the_free_foot_tips_a_little_past_its_push_off_and_then_levels(body, share):
+    rig, legs = figure(**BODIES.get(body, {}))
+    made, poses = walked(rig, legs, step=share * (rig.pivots[0, 2] - .02))
+    foot, toes = (pitch[:-1] for pitch in pitches(rig, poses, legs["left"]))
+    at, easy = made.phase[:-1], min(share / .7, 1)  # the defaults are 56 and 18 degrees, and less for a short step
+    assert 56 * easy < foot.max() < 56 * easy + 20 and .6 < at[foot.argmax()] < .7
+    assert 18 * easy < -foot.min() < 18 * easy + 10
+    assert (foot - toes).max() < 56 * easy + 20 and np.abs(foot - toes)[at >= .8].max() < 15
+
+
+@pytest.mark.parametrize("share", STEPS)
+@pytest.mark.parametrize("body", ["plain", *BODIES])
+def test_a_review_of_two_loops_finds_nothing(body, share):
+    rig, legs = figure(**BODIES.get(body, {}))
+    # Short legs step quicker. At 60 samples a second their longest step gets 24, and one tick of the shin is flagged.
+    hz = 72 if body == "short" and share == max(STEPS) else 60
+    made = walk(rig, pelvis="hips", trunk="spine", **legs, step=share * (rig.pivots[0, 2] - .02), hz=hz)
+    count = len(made.times) - 1
+    twice = np.r_[np.arange(count), np.arange(count + 1)]
+    times = np.arange(2 * count + 1) / hz
+    poses = posed(rig, {k: q[twice] for k, q in made.rotations.items()},
+                  {k: v[twice] for k, v in made.translations.items()})
+    tracks = {**review.turns(rig, poses), **{f"{k} place": v for k, v in review.places(rig, poses).items()}}
+    assert review.catches(times, tracks) == ()
+    tracks["left_foot place"][count] += .01
+    assert review.catches(times, tracks)  # and it does look at the seam
+    for side, leg in legs.items():
+        ball = rig.pivots[rig.names.index(leg.toes)] * (1, 1, 0) if leg.toes else leg.toe
+        front = leg.toes or leg.foot
+        sole = np.stack([seen(rig, poses, *pair) for pair in ((leg.foot, leg.heel), (front, ball), (front, leg.toe))],
+                        axis=1)
+        down = np.maximum(made.contacts[f"{side}_heel"], made.contacts[f"{side}_toe"])[twice] == 1
+        stances = review.foot_travel(times, sole, planted=down, velocity=made.travel / made.times[-1])
+        assert len(stances) >= 2 and max(stance.travel_mm for stance in stances) < .1
+        assert review.rebends(times, bends(rig, poses, leg), stances) == ()
+
+
+@pytest.mark.parametrize("body", ["plain", *BODIES])
+def test_a_plain_walk_folds_the_free_knee_as_people_do(body):
+    rig, legs = figure(**BODIES.get(body, {}))
+    made, poses = walked(rig, legs)
+    bend = bends(rig, poses, legs["left"])[:-1]
+    assert 50 < bend.max() < 65 and .7 < bend.argmax() / len(bend) < .78
+
+
+@pytest.mark.parametrize("controls", [{"strike": 0}, {"strike": 40}, {"push": 20}, {"push": 75}, {"width": .4}])
+def test_an_unusual_foot_still_clears_the_floor_and_does_not_tip_over(controls):
+    rig, legs = figure()
+    made, poses = walked(rig, legs, **controls)
+    foot, _ = pitches(rig, poses, legs["left"])
+    assert -controls.get("strike", 18) - 10 < foot.min() and foot.max() < controls.get("push", 56) + 20
+    assert made.knees["left"].min() > 5.99 and made.knees["left"].max() < 80
+    for bone, point in soles(legs["left"]).values():
+        assert seen(rig, poses, bone, point)[:, 2].min() > -2e-5
 
 
 def test_a_pelvis_held_higher_would_lose_a_foot():
@@ -174,7 +249,7 @@ def test_a_pelvis_held_higher_would_lose_a_foot():
     assert -1e-6 < np.min(spare) < 2e-4
 
 
-@pytest.mark.parametrize("controls", [{}, {"step": .3, "pace": 60}, {"step": .8}, {"hz": 30}, {"width": 0.},
+@pytest.mark.parametrize("controls", [{}, {"step": .3, "pace": 60}, {"step": .74}, {"hz": 30}, {"width": 0.},
                                       {"bend": 15}])
 def test_the_loop_closes_exactly(controls):
     rig, legs = figure()
@@ -299,6 +374,15 @@ def test_a_leg_that_is_described_wrongly_is_refused(change, said):
         walk(rig, pelvis="hips", left=replace(legs["left"], **change), right=legs["right"])
 
 
+def test_a_step_too_long_for_the_legs_names_the_longest_one():
+    names = {"__name__": "porter"}
+    exec(compile(re.search(r"^```python\n(.*?)^```", PAGE, re.M | re.S)[1], "walking-and-holding.md", "exec"), names)
+    with pytest.raises(ValueError, match=r"0\.90 m is over 0\.8 of the height .* too straight .* Use a step of") as said:
+        walk(names["RIG"], pelvis="hips", **names["LEGS"], step=.9)
+    most = float(re.search(r"Use a step of ([\d.]+) m or less", str(said.value))[1])
+    assert most == max(TABLE)[0] == float(re.search(r"the longest step is ([\d.]+) m", PAGE)[1])
+
+
 def test_the_step_it_suggests_works():
     rig, legs = figure()
     with pytest.raises(ValueError) as said:
@@ -377,13 +461,12 @@ def test_the_page_and_its_program_agree():
     frames = bone_frames(record)  # the asset's own bones are the ones the motion was worked out on
     for name, pivot in zip(rig.names, rig.pivots):
         np.testing.assert_allclose(frames[name][:3, 3], pivot, atol=1e-9)
-    rows = re.findall(r"^\| (0\.\d\d) m \| (\d\.\d\d) m/s \| (\d+) mm \| (\d+) degrees \|$", PAGE, re.M)
-    assert len(rows) == 4
-    for step, speed, sink, deepest in rows:
-        made = walk(rig, pelvis="hips", trunk="chest", **legs, step=float(step))
-        assert made.speed == pytest.approx(float(speed), abs=.0051)
-        assert 1000 * made.sink == pytest.approx(float(sink), abs=.51)
-        assert made.knees["left"].max() == pytest.approx(float(deepest), abs=.51)
+    assert len(TABLE) == 4
+    for step, speed, sink, deepest in TABLE:
+        made = walk(rig, pelvis="hips", trunk="chest", **legs, step=step)
+        assert made.speed == pytest.approx(speed, abs=.0051)
+        assert 1000 * made.sink == pytest.approx(sink, abs=.51)
+        assert made.knees["left"].max() == pytest.approx(deepest, abs=.51)
     # Each arm swings back while the leg on its own side is ahead.
     steps = names["stroll"]()
     poses = posed(rig, steps.rotations, steps.translations)

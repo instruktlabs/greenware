@@ -4,7 +4,8 @@ Experimental: names and results may change between releases.
 
 The feet come first. Each planted foot turns about its heel, lies flat, then turns about its toe, and the point it turns
 about stays on its mark. The pelvis comes second, at a height that both legs can reach at every moment with some bend
-left in the knee. The free leg comes last, as one smooth fold and stretch between the two contacts.
+left in the knee. The free leg comes last, between the two contacts: the foot tips a little past its push-off and then
+levels, its toes straighten, and the knee folds once, as far as the sole needs to clear the floor.
 """
 from __future__ import annotations
 
@@ -26,8 +27,12 @@ __all__ = ["Leg", "Walk", "joint_tracks", "walk"]
 FLAT, RISE, OFF = .08, .40, .60  # the sole lies flat, the heel leaves the floor, the toe leaves the floor
 UNDER = .25  # the ankle passes under the hip
 TOP = .26  # the pelvis is highest, and again half a cycle later
-NATURAL = .7  # an easy step, as a share of the height of the hips
+# The same for the free foot, in parts of its time in the air.
+TIPPED, EASED = .2, .5  # the heel is highest, then the foot is a quarter as steep as it left
+FOLD, HALF, REACH = .32, .62, .86  # the knee is folded, half open again, and reaching for the next strike
+BENT = 56.  # the least a free knee folds, in degrees
 FOLDED = 150.  # a knee bent further than this is refused, in degrees
+NATURAL, LONGEST = .7, .8  # an easy step and the longest one, as shares of the height of the hips
 GRAVITY = 9.81
 
 
@@ -79,6 +84,21 @@ def _hermite(u, start, end):
         -15 * gap + 8 * v + 7 * w + 1.5 * a - b + u * (6 * gap - 3 * (v + w) + (b - a) / 2)))))
 
 
+def _through(u, start, knots, end):
+    """A curve between two such states by way of `knots`, a value at each of some moments. Four derivatives of it have
+    no jumps."""
+    at = np.array(list(knots))
+
+    def powers(x):
+        return np.column_stack((x ** 3, x ** 4, x ** 5, np.maximum(x[:, None] - at, 0.) ** 5))
+
+    (p, v, a), (q, w, b) = start, end
+    rest = 1 - at
+    ends = [[1, 1, 1, *rest ** 5], [3, 4, 5, *5 * rest ** 4], [6, 12, 20, *20 * rest ** 3]]
+    left = [*(np.array(list(knots.values())) - p - at * (v + at * a / 2)), q - p - v - a / 2, w - v - a, b - a]
+    return p + u * (v + u * a / 2) + powers(u) @ np.linalg.solve(np.vstack((powers(at), ends)), left)
+
+
 _NEAR = 1e-3 * np.array([-1., 0., 1.])
 
 
@@ -105,8 +125,7 @@ class _Stride:
         self.strike, self.push, self.stride = np.radians(strike), np.radians(push), 2 * step
         self.ahead = hip[0] - ankle[0] + self.stride * UNDER  # the foot's place at heel strike, from its rest
         self.line = line - ankle[1]
-        self.far = self.squared(least)
-        self.slap = 0.
+        self.least, self.far = least, self.squared(least)
 
     def squared(self, bend):
         """The squared distance from hip to ankle at a bend of the knee in degrees."""
@@ -117,11 +136,15 @@ class _Stride:
         a, b = self.links
         return np.degrees(np.arccos(np.clip((squared - a * a - b * b) / (2 * a * b), -1., 1.)))
 
+    # The free foot takes up the rate of both turns. A slower one leaves the knee too straight on that side, and a faster
+    # one throws the foot too far round in the air, so a large turn is no faster than a middling one.
     def _landing(self, f):
-        return _hermite(f / FLAT, (-self.strike, self.slap * self.strike, 0.), (0., 0., 0.))
+        rate = min(self.strike, .32)
+        return _hermite(f / FLAT, (-self.strike, 1.5 * rate, 2 * rate), (0., 0., 0.))
 
     def _leaving(self, f):
-        return _hermite((f - RISE) / (OFF - RISE), (0., 0., 0.), (self.push, 3 * self.push, 10 * self.push))
+        rate = min(self.push, 1.)
+        return _hermite((f - RISE) / (OFF - RISE), (0., 0., 0.), (self.push, 2.2 * rate, -2.4 * rate))
 
     def _rolled(self, f, pitch, about):
         """The ankle of a foot that turns about a fixed point of its sole, seen from the moving body."""
@@ -147,36 +170,29 @@ class _Stride:
         gap[:, 2] -= height
         return gap, (gap ** 2).sum(axis=1)
 
-    def settle(self, height):
-        """Turn the foot down after the strike just fast enough that the knee is still at that moment."""
-        rates = []
-        for self.slap in (0., 1.):
-            ankle = self._rolled(_NEAR, self._landing(_NEAR), self.heel)
-            rates.append(_at(self._reach(_NEAR, ankle, height)[1], 1.)[1])
-        rise = rates[1] - rates[0]
-        # Above about 2.6 the sole would pass flat and come back.
-        self.slap = float(np.clip(-rates[0] / rise, 0., 2.6)) if rise > 1e-12 else 0.
-
     def free(self, f, height):
-        """Foot pitch, toe pitch, ankle and squared hip-to-ankle distance while the foot is in the air, and the most
-        that distance reaches."""
+        """Foot pitch, toe pitch and ankle while the foot is in the air, and the least and most the knee bends there."""
         air = 1 - OFF
         ends = []
         for near, pitch, about in ((OFF + _NEAR, self._leaving, self.pivot), (_NEAR, self._landing, self.heel)):
             turn = pitch(near)
             ankle = self._rolled(near, turn, about)
             gap, squared = self._reach(near, ankle, height)
-            ends.append([_at(v, air) for v in (turn, np.arctan2(gap[:, 0], -gap[:, 2]), squared, ankle[:, 1])])
-        (turn0, *leave), (turn1, *land) = ends
+            ends.append([_at(v, air) for v in (turn, np.arctan2(gap[:, 0], -gap[:, 2]), ankle[:, 1],
+                                               self.bend(squared))])
+        (turn0, swing0, side0, bend0), (turn1, swing1, side1, bend1) = ends
+        still = 0., 0., 0.
 
         def path(s):
             at = OFF + s * air
-            swing, squared, side = (_hermite(s, a, b) for a, b in zip(leave, land))
-            pitch = _hermite(s, turn0, turn1)
-            # The toes straighten no faster than the foot levels, so their tip never dips under the ball.
-            toes = pitch - _hermite(s, turn0, (0., 0., 0.)) if self.hinged else pitch
-            socket = self.sockets(at)
-            return at, swing, squared, side, pitch, toes, socket, 64 * (s * (1 - s)) ** 3
+            pitch = _through(s, turn0, {TIPPED: self.push + min(.2 * self.push, .2), EASED: .25 * self.push}, turn1)
+            # The toes leave the floor level and come up to the foot's own pitch.
+            toes = pitch * _hermite(s, still, (1., 0., 0.)) if self.hinged else pitch
+            # The knee is a curve through 0 at every knot, with one hump for the fold and one for the reach on top.
+            knee = (_through(s, bend0, {FOLD: 0., HALF: 0., REACH: 0.}, bend1),
+                    _through(s, still, {FOLD: 1., HALF: .5, REACH: 0.}, still),
+                    _through(s, still, {FOLD: 0., HALF: .5, REACH: 1.}, still))
+            return _hermite(s, swing0, swing1), _hermite(s, side0, side1), pitch, toes, self.sockets(at), knee
 
         def lowest(pitch, toes):
             heel, ball = (_pitched(pitch, p - self.ankle, self.way)[:, 2] for p in (self.heel, self.pivot))
@@ -184,39 +200,49 @@ class _Stride:
             return np.min((heel, *(ball + _pitched(toes, p, self.way)[:, 2] for p in (under, self.toe - self.pivot))),
                           axis=0)
 
-        # Fold the knee just enough that the lowest point of the sole clears the floor.
-        _, swing, squared, side, pitch, toes, socket, hump = path(np.linspace(0, 1, 402)[1:-1])
-        drop = socket[:, 2] + height - (self.heel[2] + self.lift * hump - lowest(pitch, toes))
-        fold = np.max((squared - (drop / np.cos(swing)) ** 2 - (side - socket[:, 1]) ** 2) / hump)
-        most = float((squared - fold * hump).max())
+        # Each hump is just high enough that the lowest point of the sole clears the floor and the knee keeps its bend.
+        s = np.linspace(0, 1, 402)[1:-1]
+        swing, side, pitch, toes, socket, (base, fold, reach) = path(s)
+        clear = self.heel[2] + self.lift * 64 * (s * (1 - s)) ** 3 - lowest(pitch, toes)
+        drop = socket[:, 2] + height - clear
+        need = self.bend((drop / np.cos(swing)) ** 2 + (side - socket[:, 1]) ** 2)
+        need = np.maximum(need, np.where(s > HALF, self.least + 1, 0.)) - base
+        early, late = (s > .02) & (s <= HALF), (s > HALF) & (s < .88)
+        deep = reached = 0.
+        for _ in range(12):  # each hump has a little of the other under it
+            reached = np.max((need - deep * fold)[late] / reach[late])
+            deep = max(BENT, np.max((need - reached * reach)[early] / fold[early]))
+        knee = base + deep * fold + reached * reach
+        least, most = float(knee.min()), float(knee.max())
 
-        _, swing, squared, side, pitch, toes, socket, hump = path((f - OFF) / air)
-        squared = squared - fold * hump
+        swing, side, pitch, toes, socket, (base, fold, reach) = path((f - OFF) / air)
+        squared = self.squared(base + deep * fold + reached * reach)
         level = np.sqrt(np.maximum(squared - (side - socket[:, 1]) ** 2, 0.))
         ankle = np.stack((socket[:, 0] + level * np.sin(swing), side,
                           socket[:, 2] + height - level * np.cos(swing)), axis=-1)
-        return pitch, toes, ankle, squared, most
+        return pitch, toes, ankle, least, most
 
 
 def _height(legs):
     """The highest pelvis both legs can follow all the way round, in metres from its rest. None when there is none."""
-    down = np.linspace(0, OFF, 401)
-    height = 0.
-    for _ in range(3):  # the height and the turn of the landing foot depend a little on each other
-        height = min(float(leg.room(down).min()) for leg in legs)
-        if not np.isfinite(height):
-            return None
-        for leg in legs:
-            leg.settle(height)
-    height = min(float(leg.room(down).min()) for leg in legs)
-    for _ in range(100):
-        over = [leg.free(np.array([OFF]), height)[-1] - leg.far for leg in legs]
-        if not np.isfinite(over).all():
-            return None
-        if max(over) <= 1e-9:
-            return height
-        height -= max(max(over) / np.sqrt(legs[0].far), 1e-6)
-    return None
+    high = min(float(leg.room(np.linspace(0, OFF, 401)).min()) for leg in legs)
+    if not np.isfinite(high):
+        return None
+
+    def works(height):
+        return all(leg.free(np.array([OFF]), height)[-2] >= leg.least - 1e-6 for leg in legs)
+
+    if works(high):
+        return high
+    # A free knee would pass its least bend, just after the toe leaves or just before the heel lands.
+    reach = np.sqrt(legs[0].far)
+    low = next((high - drop * reach for drop in (.01, .02, .04, .08, .16) if works(high - drop * reach)), None)
+    if low is None:
+        return None
+    for _ in range(30):
+        middle = (low + high) / 2
+        low, high = (middle, high) if works(middle) else (low, middle)
+    return low
 
 
 def _chain(rig, *names):
@@ -352,7 +378,7 @@ def walk(rig: Skeleton, *, pelvis: str, left: Leg, right: Leg, step=None, pace=N
     def legs_for(step):
         easy = min(1., step / (NATURAL * hips))  # a short step needs less roll
         # The loaded hip also rises as the free side drops, so the pelvis itself needs that much less.
-        rise = max(step ** 2 / (21 * hips) - np.sin(np.radians(drop)) * apart / 4, 0.) if bounce is None else bounce
+        rise = max(step ** 2 / (28 * hips) - np.sin(np.radians(drop)) * apart / 4, 0.) if bounce is None else bounce
         out = []
         for side, leg in sides.items():
             heel, toe, ball, way = marks[side]
@@ -377,23 +403,26 @@ def walk(rig: Skeleton, *, pelvis: str, left: Leg, right: Leg, step=None, pace=N
                 for leg, s in zip(sides.values(), legs_for(step)[0]))
 
     def solved(step):
+        """The legs, the pelvis's rise and its height, and what is wrong with them."""
         legs, rise = legs_for(step)
         height = _height(legs)
-        if height is None or stand - height > .1 * hips:
-            return None, height
-        return (legs, rise), height
-
-    found, height = solved(step)
-    if found is None:
-        most = _longest(lambda x: solved(x)[0] is not None, step)
         said = ("cannot reach both marks" if height is None else
-                f"would hold the hips {stand - height:.2f} m below a straight leg, over a tenth of their height")
+                f"would hold the hips {stand - height:.2f} m below a straight leg, over a tenth of their height"
+                if stand - height > .1 * hips else None)
+        return legs, rise, height, said
+
+    legs, rise, height, said = solved(step)
+    if said or step > LONGEST * hips:
+        most = _longest(lambda x: x <= LONGEST * hips and solved(x)[-1] is None, step)
         if most is None:
             raise ValueError(f"these legs {said}, at any step. Bring width ({width:.2f} m) nearer the hips' "
                              f"{apart:.2f} m, or lower sway, drop, turn or bounce")
+        if said is None:
+            raise ValueError(f"a step of {step:.2f} m is over {LONGEST:g} of the height of the hips, {hips:.2f} m, and "
+                             f"the legs would be too straight to swing forward. Use a step of {most:.2f} m or less")
         raise ValueError(f"at a step of {step:.2f} m these legs, {sum(links['left']):.2f} m from hip to ankle, {said}. "
                          f"Use a step of {most:.2f} m or less, let the heel rise further with push, or narrow width")
-    (legs, rise), count = found, 2 * half
+    count = 2 * half
     tick = np.arange(count)
     phase = tick / count
     shift, tilt, yaw = moved(phase, rise)
@@ -406,13 +435,12 @@ def walk(rig: Skeleton, *, pelvis: str, left: Leg, right: Leg, step=None, pace=N
         down = own <= OFF
         pitch, ankle = plan.planted(own)
         toes = np.where(own < FLAT, pitch, 0.)
-        air = plan.free(own[~down], height)
-        pitch[~down], toes[~down], ankle[~down] = air[:3]
+        pitch[~down], toes[~down], ankle[~down], _, most = plan.free(own[~down], height)
+        if most > FOLDED:
+            raise ValueError(f"the {side} knee would fold by {min(most, 180):.0f} degrees as its foot comes forward, "
+                             f"and over {FOLDED:.0f} is refused. Lower lift or push, or give the thigh and the shin "
+                             "more equal lengths")
         knees[side] = plan.bend(plan._reach(own, ankle, height)[1])
-        if knees[side].max() > FOLDED:
-            raise ValueError(f"the {side} knee would fold by {knees[side].max():.0f} degrees as its foot comes "
-                             f"forward, and over {FOLDED:.0f} is refused. Lower lift or push, or give the thigh and "
-                             "the shin more equal lengths")
         contacts[f"{side}_heel"], contacts[f"{side}_toe"] = own <= RISE, (own >= FLAT) & down
         joints = [rig.pivots[rig.names.index(name)] for name in (leg.thigh, leg.shin, leg.foot)]
         upper, lower, foot, tips = np.empty((4, count, 3, 3))
