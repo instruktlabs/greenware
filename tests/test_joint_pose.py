@@ -136,6 +136,15 @@ def test_a_leg_straight_out_to_the_side_reads_calmly():
             assert [line.split()[0] for line in past_range(read)] == ["out"]
 
 
+@pytest.mark.parametrize("side", [-1, 1])
+def test_a_leg_raised_past_level_to_the_side_still_warns(side):
+    rig, fold = _leg(side), rotate([1, 0, 0], 60)
+    for raised in range(95, 171, 5):
+        read = _angles(rig, thigh=rotate([0, 1, 0], -raised * side), shin=fold)
+        assert read.out == pytest.approx(180 - raised, abs=2) and past_range(read), raised
+    assert read.forward > 175  # out has come back into range, and forward is what gives the pose away
+
+
 def test_the_pelvis_takes_part_of_a_kick_off_the_hip():
     rig = _leg()
     thigh, fold, tilt = rotate([1, 0, 0], 70), rotate([1, 0, 0], 60), rotate([1, 0, 0], 50)

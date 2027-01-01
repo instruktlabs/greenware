@@ -117,8 +117,9 @@ It warns and changes nothing.
 
 The limits are suggestions for trained people. Pass your own with `limits=` for a dancer, a stylised figure or an
 animal. The hip is read in the order motion labs use, forward, then out, then turn, so you can set a pose beside a
-paper or a recording. Read the turn of a thigh from the bent knee, as `hip_angles` does. The thigh bone's own roll
-can be far off.
+paper or a recording. In that order `out` stops at 90 degrees. Raise the thigh past level to the side and `out` comes
+back down while `forward` jumps towards 180, so a warning about a `forward` that large means the leg is too high to
+the side. Read the turn of a thigh from the bent knee, as `hip_angles` does. The thigh bone's own roll can be far off.
 
 1. **Move the pelvis, not only the leg.** A level pelvis forces the whole kick into one hip. In one
    [recorded head-height kick](https://doi.org/10.6084/m9.figshare.12925757.v1) the hip opened 53 degrees to the side

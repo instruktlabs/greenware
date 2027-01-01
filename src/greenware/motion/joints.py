@@ -32,6 +32,8 @@ class HipAngles:
     midline. `turn` is positive with the knee turned outward, read from the plane of the bent knee, and
     None when the knee is too straight to show one. Near straight out to the side `forward` and `turn`
     stop meaning anything, so past 75 degrees of `out` the first fades to 0 and the second is None.
+    `out` never passes 90. A thigh raised higher than that to the side reads as `out` coming back down
+    with `forward` near 180, so a `forward` like that means the leg is too high to the side.
     `slack` is how far the thigh bone's own roll sits from the knee's plane, which should be near zero.
     """
     forward: float
