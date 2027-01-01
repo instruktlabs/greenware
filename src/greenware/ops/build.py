@@ -636,15 +636,15 @@ def build(program: str, params: dict | None = None, out: str = "out", text: str 
         merge: "group" gives each named group its own material slot on its existing object.
         trust: run a program from inside a bundle someone else made, once you have read it.
         extremes: instead of one build, at most this many (1 to 32): the defaults, then each declared parameter alone
-            at its lowest and highest, each other option of a choice, the other state of a toggle. Each is checked as
-            a build is, into `out/<asset>.extremes/` with one sheet of them side by side; `out/<asset>/` is untouched.
+            at its lowest and highest and the ends suggest= gives, each other option of a choice, the other state of a
+            toggle. Each is checked as a build is, into `out/<asset>.extremes/` with one sheet of them side by side; `out/<asset>/` is untouched.
         pictures: False (--no-pictures) skips the review sheets, for batch rebuilds or a busy GPU. Draw them later
             with picture. The geometry, measures and targets are the same.
     """
     from greenware.bundle.write import add_pictures, write_bundle
     from greenware.view.sheets import review
     from greenware.errors import GreenwareError
-    from greenware.declare import family_warnings
+    from greenware.declare import family_warnings, suggestion_warnings
     from greenware.levels.showing import far_level_notes
     from greenware.measure.report import build_warnings, cut_by_size, material_share, report_files
     from greenware.ops import revisions, trust as trusted
@@ -702,6 +702,7 @@ def build(program: str, params: dict | None = None, out: str = "out", text: str 
     notes += far_level_notes(record, [lv.sizes for lv in levels], side, max(
         hi - lo for lo, hi in zip(measures.levels[0]["bounds_m"]["min"], measures.levels[0]["bounds_m"]["max"])))
     family = family_warnings(ran.parameters)
+    notes += suggestion_warnings(ran.parameters)
     started = perf_counter()
     info, _, drawn = review(scene) if pictures else ({}, None, {})
     add_pictures(bundle, drawn)

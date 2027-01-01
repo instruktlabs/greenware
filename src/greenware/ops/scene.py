@@ -752,7 +752,7 @@ def build_scene(ran: Ran, out: str, *, merge: str, trust: bool, times: dict | No
     for bundle, names in kept.items():
         more = f" and {len(names) - 5} more" if len(names) > 5 else ""
         warnings.append(f"{bundle} is outside the current scene. Greenware kept {', '.join(names[:5])}{more}")
-    from greenware.declare import family_mismatches, family_warnings
+    from greenware.declare import family_mismatches, family_warnings, suggestion_warnings
 
     # MS-16: assets that disagree on a family, and each asset that replaced a family's value for itself. Cut and
     # counted with the other warnings, in within().
@@ -762,7 +762,8 @@ def build_scene(ran: Ran, out: str, *, merge: str, trust: bool, times: dict | No
     compared = {m.group(1) for line in differ if (m := re.match(r"family '([^']+)'", line))}
     # A family the scene compares is reported there, once; an asset's own replaced value otherwise.
     warnings += differ + [f"{one.record.asset}: {w}" for one in run.assets
-                          for w in family_warnings(one.ran.parameters, skip=compared)]
+                          for w in (family_warnings(one.ran.parameters, skip=compared)
+                                    + suggestion_warnings(one.ran.parameters))]
     from greenware.measure.coherence import issues
 
     warnings += issues(run, drawn)

@@ -287,12 +287,13 @@ def test_locked_packages_require_a_compatible_interpreter():
 def test_declarations_are_checked_before_use():
     from copy import deepcopy
     from greenware import declare
-    family = declare.family("rack", height=declare.number(1., .5, 2.), wheels=True)
+    family = declare.family("rack", height=declare.number(1., .5, 2., suggest=(.8, 1.5)), wheels=True)
     values, table = declare.resolve({**family, "wheels": False, "style": declare.choice("a", ["a", "b"]),
                                      "size": declare.whole(2, 1, 4), "open": declare.toggle(True)}, {})
     isolate._declarations(table, values)
     for path, new in [
         (["params"], []), (["params", "style", "options"], []), (["params", "height", "lowest"], 8),
+        (["params", "height", "suggest"], [.8]), (["params", "height", "suggest"], [.8, 9.]),
         (["params", "size", "kind"], "unexpected"), (["params", "open", "value"], False),
         (["families", "rack", "replaced"], {"wheels": {}}), (["families", "rack", "values"], {}),
     ]:

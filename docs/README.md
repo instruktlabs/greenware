@@ -27,6 +27,7 @@ experimental.
 | Review many views or a motion | [Review a set of captures](qa.md) | Keep some views out of sight while you work, then read those first. |
 | Compare GLB files from any program | [Compare two GLB files](studio.md) (experimental) | Move one part, and read which node the changes fall on. |
 | Draw an asset from a photo's camera | [Match a camera](landmarks.md) (experimental) | Hold one marked point back and read its error. |
+| Make many people from one figure | [Figure families](../src/greenware/guide/skills/greenware-humanoid/references/figure-families.md) | Build one new person. Look at the face from three sides, at least 900 pixels tall. |
 | Save a version or remix it | [Collections](collections.md) | Record the reviewed generation. Keep its credit through the next edit. |
 | Deliver without shipping Python | [Game copies](collections.md) and [engine checks](engines.md) | Give the importer the runtime folder. Retain the author bundle for future revisions. |
 | Update an object already in a game | [Rehearse an update](engines.md#rehearse-an-update) | Try a bad revision and a good one. Reopen the saved scene after both. |

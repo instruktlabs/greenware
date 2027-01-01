@@ -256,6 +256,38 @@ def test_a_malformed_declaration_is_refused_by_its_name_on_every_route(workspace
     assert said in error["message"] and error["next"], error
 
 
+LENGTH = 'declare.number(1.6, 1.2, 2.0, step=0.05, unit="m", describe="ski length")'
+
+
+def test_a_value_outside_what_is_suggested_builds_with_one_warning_on_every_route(workspace):
+    _write(workspace, "gear.gw.py", GEAR.replace(LENGTH, "declare.number(1.6, 1.2, 2.0, suggest=(1.5, 1.7))")
+           .replace("declare.whole(2, 1, 4)", "declare.whole(2, 1, 4, suggest=(1, 2))"))
+    for inside in ({}, {"length": 1.5}, {"length": 1.7, "count": 1}):
+        answer = _good(tw.sdk("build", program=GEAR_PATH, params=inside))
+        assert not [w for w in answer["warnings"] if "suggested" in w], answer
+    answer = _good(tw.every_route("build", program=GEAR_PATH, params={"length": 1.9, "count": 4}))
+    (warning,) = [w for w in answer["warnings"] if "suggested" in w]
+    assert "length is 1.9 and 1.5 to 1.7 is suggested, count is 4 and 1 to 2 is suggested" in warning, warning
+    row = _sidecar(workspace, answer)["params"]["length"]
+    assert row["value"] == 1.9 and row["suggest"] == [1.5, 1.7] and row["highest"] == 2.0  # built as given
+    error = tw.sdk("build", program=GEAR_PATH, params={"length": 2.1})["error"]
+    assert error["code"] == "BAD_PARAM" and "from 1.2 to 2.0" in error["message"], error  # the hard range still holds
+
+
+@pytest.mark.parametrize("suggest, said", [
+    ("(1.0, 1.7)", "suggests 1.0 to 1.7, which is not a range within 1.2 to 2.0"),
+    ("(1.7, 1.5)", "suggests 1.7 to 1.5, which is not a range within 1.2 to 2.0"),
+    ("(1.7, 1.9)", "default, 1.6, is outside the 1.7 to 1.9 it suggests"),
+    ("1.5", "suggest must be two finite numbers, (from, to), not 1.5"),
+    ("(1.5, None)", "suggest must be two finite numbers"),
+])
+def test_a_suggestion_that_cannot_hold_is_refused_by_its_name(workspace, suggest, said):
+    _write(workspace, "gear.gw.py", GEAR.replace(LENGTH, f"declare.number(1.6, 1.2, 2.0, suggest={suggest})"))
+    error = tw.sdk("build", program=GEAR_PATH)["error"]
+    assert error["code"] == "BAD_DECLARATION" and error["message"].startswith("length in PARAMS: "), error
+    assert said in error["message"], error
+
+
 @pytest.mark.parametrize("lowest, highest, step, near", [(0.05, 1.0, 0.1, [0.95, 1.05]), (0.0, 1.0, 0.3, [0.9, 1.2])])
 def test_each_highest_a_bad_declaration_suggests_builds(workspace, lowest, highest, step, near):
     old = 'declare.number(1.6, 1.2, 2.0, step=0.05, unit="m", describe="ski length")'
@@ -339,6 +371,9 @@ def test_source_lists_params_as_written_when_nothing_is_built_on_every_route(wor
     assert rows["style"]["options"] == ["race", "park"] and rows["note"]["kind"] == "plain"
     text = greenware.source(program=GEAR_PATH, params=True).text()
     assert "length       number 1.2 to 2.0, step 0.05 m  default 1.6  ski length" in text, text
+    _write(workspace, "gear.gw.py", GEAR.replace('describe="ski length"', 'suggest=(1.5, 1.7)'))
+    text = greenware.source(program=GEAR_PATH, params=True).text()
+    assert "length       number 1.2 to 2.0, step 0.05 m, 1.5 to 1.7 suggested  default 1.6" in text, text
     # Without params, source answers as before.
     assert "params" not in tw.sdk("source", program=GEAR_PATH, find="seed")
 
@@ -467,6 +502,15 @@ def test_a_scene_reports_assets_built_with_different_shared_values(workspace):
 def test_a_scene_whose_assets_agree_reports_nothing(workspace):
     _kit(workspace)
     assert _good(tw.sdk("build", program="programs/kit/kit.scene.gw.py"))["warnings"] == []
+
+
+def test_a_scene_names_the_asset_built_outside_what_is_suggested(workspace):
+    _kit(workspace, other_params='{"size": 0.9}')
+    jacket = workspace / "programs" / "kit" / "jacket.gw.py"
+    text = jacket.read_text(encoding="utf-8")
+    jacket.write_text(text.replace("0.1, 1.0)", "0.1, 1.0, suggest=(0.3, 0.7))"), encoding="utf-8")
+    (warning,) = _good(tw.every_route("build", program="programs/kit/kit.scene.gw.py"))["warnings"]
+    assert warning.startswith("jacket: ") and "size is 0.9 and 0.3 to 0.7 is suggested" in warning, warning
 
 
 def test_a_scene_reports_a_family_declared_differently(workspace):

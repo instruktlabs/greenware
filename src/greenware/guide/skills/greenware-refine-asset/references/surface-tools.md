@@ -3,14 +3,17 @@
 Experimental: names and results may change between releases.
 
 These helpers in `greenware.measure` change arrays, not bundles. Take the arrays from `greenware.read(bundle)` or from
-your program before it calls `mesh()`, and put the change in the program. `discover("surface tools")` gives every
-signature. One that needs an optional package says so and gives the install command.
+your program before it calls `mesh()`, and put the change in the program. `discover("surface tools")` gives the
+signatures, and `discover("figure families")` those of `region_bends`, `enclosed_volume` and `girth`. One that needs an
+optional package says so and gives the install command.
 
 | What you see | Use |
 | --- | --- |
 | A dent, a bump or a gap at a pixel | `picking.pick_surface`, then `sculpt.edit_surface` |
 | A dark speck on a smooth area | `patch.normal_agreement`, which lists normals that point into the surface |
 | A crease that should not be there | `patch.soften_folds` |
+| A variant that may fold where the original does not | `bends.region_bends`, on both |
+| A body that should weigh, or measure round the waist, what its numbers say | `proportions.enclosed_volume`, `proportions.girth` |
 | Triangles that are nearly a line | `slivers.condition_slivers` |
 | A detail that another mesh has | `patch.extract_patch`, `disk_chart`, `sample_chart` |
 | A mask or offset with a hard border | `diffusion.diffuse_field` |

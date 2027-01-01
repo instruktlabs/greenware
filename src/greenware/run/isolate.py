@@ -196,7 +196,7 @@ def _declarations(table, values):
         desc = row.get("describe")
         if kind in ("whole", "number"):
             checked = declare._ranged(kind, default, row["lowest"], row["highest"], row.get("step"),
-                                      row.get("unit"), desc)
+                                      row.get("unit"), desc, row.get("suggest"))
         elif kind == "choice":
             checked = declare._choice(default, row["options"], desc)
         elif kind in ("toggle", "seed", "color"):

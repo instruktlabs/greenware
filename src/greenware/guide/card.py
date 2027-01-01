@@ -137,7 +137,8 @@ def card_text() -> str:
         "",
         "A plain value still works. A value outside a declaration is refused at build, never clamped. "
         "`source(program, params=True)` shows a built bundle's. `build(program, extremes=12)` builds the defaults "
-        "and each declared value at its ends, one row each and one sheet, in `out/<name>.extremes/`.",
+        "and each declared value at its ends and its suggested ends, one row each and one sheet, in "
+        "`out/<name>.extremes/`.",
         "",
         *rows(["api:params"]),
         "",
