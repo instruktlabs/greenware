@@ -14,6 +14,7 @@ import {
 import {
   BANE_NOTICE,
   MOST_SOURCE,
+  NEWS,
   WAITING_NOTE,
   enrichHomeHtml,
   formatAnnotationLines,
@@ -270,6 +271,20 @@ test('static generation produces no-JS usable HTML, SEO metadata, JSON-LD, llms.
     assert(!/\bBane\b/i.test(content), `Unexpected Bane mention with figure=0 in ${name}`)
   }
   assert.equal(JSON.parse(noFigure.files.get('examples-index.v1.json')).downloads.length, 5)
+})
+
+test('the newest release is described with links that lead somewhere', () => {
+  const heading = line => line.replace(/^#+ /, '').trim().toLowerCase().replace(/[^\w\- ]/g, '').replaceAll(' ', '-')
+  for (const { doc } of [...NEWS.items, NEWS.before]) {
+    if (!doc) continue
+    const [file, anchor] = doc.split('#')
+    const text = readFileSync(new URL('../../docs/' + file, import.meta.url), 'utf8')
+    if (anchor) assert(text.split(/\r?\n/).filter(l => l.startsWith('#')).some(l => heading(l) === anchor), doc)
+  }
+  const home = enrichHomeHtml(readFileSync(new URL('../index.html', import.meta.url), 'utf8'),
+    { released: true, indexable: true, figure: true })
+  assert(home.includes('New in ' + NEWS.version) && !home.includes('<!--'), 'every mark in the page is filled')
+  for (const { title } of NEWS.items) assert(home.includes(`<h3>${title}</h3>`), title)
 })
 
 test('launch copy is explicit, independent of robots, and consistent without scripts', () => {
