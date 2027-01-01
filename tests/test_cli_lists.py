@@ -223,18 +223,21 @@ def test_sheet_and_measure_lists_give_the_sdks_answer_through_every_form(workspa
     assert "error" not in built, built
     bundle = ("--bundle", built["bundle"])
 
-    sheet = three_ways("sheet", bundle=built["bundle"], sides=["front", "left"], distances=[2.0, 5.0], parts=["lid", 0])
+    # An answer names its device and any retry, so with auto one dropped graphics card draw tells two processes apart.
+    draw = (*bundle, "--device", "cpu")
+    sheet = three_ways("sheet", bundle=built["bundle"], sides=["front", "left"], distances=[2.0, 5.0], parts=["lid", 0],
+                       device="cpu")
     assert "error" not in sheet, sheet
     for form in (("--sides", "front", "left", "--distances", "2", "5", "--parts", "lid", "0"),
                  ("--sides", "front,left", "--distances", "2,5", "--parts", "lid,0"),
                  ("--sides", "front", "--sides", "left", "--distances", "2", "--distances", "5", "--parts", "lid",
                   "--parts", "0")):
-        assert by_cli("sheet", *bundle, *form) == sheet, form
+        assert by_cli("sheet", *draw, *form) == sheet, form
 
     # `values` names per-vertex values; whatever the answer for this asset, every form gives the same one.
-    values = three_ways("sheet", bundle=built["bundle"], values=["roughness", "metallic"])
-    assert by_cli("sheet", *bundle, "--values", "roughness", "metallic") == values
-    assert by_cli("sheet", *bundle, "--values", "roughness,metallic") == values
+    values = three_ways("sheet", bundle=built["bundle"], values=["roughness", "metallic"], device="cpu")
+    assert by_cli("sheet", *draw, "--values", "roughness", "metallic") == values
+    assert by_cli("sheet", *draw, "--values", "roughness,metallic") == values
 
     gap = three_ways("measure", bundle=built["bundle"], gap=["body", "handle"])
     assert "error" not in gap, gap
