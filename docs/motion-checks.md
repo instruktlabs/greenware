@@ -84,8 +84,10 @@ least of them counts.
   `fastest` is high and `at` is at either end, that is the last of the swing. Lower `clearance`, or give `planted` from
   your own contact track.
 - Look at `gap_mm` and `sink_mm` as well. A foot can hold still in the air.
+- Two stances in one place, a frame or two apart, are one that the clip's noise has cut. Raise `clearance` or give
+  `planted`, or a long drift is shared out between them.
 - A clip that walks in place needs `velocity`, the metres a second at which the game carries it. If you do not know it,
-  `net_mm` over the length of a whole stance is a first guess.
+  measure how fast the sole moves back in the middle of a stance, while the foot is flat.
 - Start by looking at any stance that travels 10 mm or more. That is a place to start, not a standard: a wide camera
   forgives more, and a close shot of a shoe less.
 
@@ -124,6 +126,7 @@ While nothing touches the ground, the centre of the body moves at a steady speed
 metres a second squared. Arms and legs can do what they like around it.
 
 ```python
+import numpy as np
 from greenware.motion.review import body_centre, free_fall, touching
 
 def jump(times, joints, left_sole, right_sole):
@@ -152,9 +155,9 @@ moved a simple figure so that its true centre fell freely for half a second, and
 | A full tuck, hips at 100 degrees | 79 mm | 5.5 |
 | A full tuck with the arms overhead | 108 mm | 3.3 |
 
-It goes wrong the other way too. One of our own jump clips moves its pelvis on a perfect arc, to 1.5 mm at 9.81. Its
-legs fold on the way, so its centre is 18 mm off and falls at 11.1. The shares are only an average, but that matters
-much less: with the legs a fifth too heavy or too light, the same full tuck reads 3 mm off.
+It goes wrong the other way too: a clip whose pelvis follows a perfect arc while the legs fold has a centre that does
+not. The shares are only an average, but that matters much less. With the legs a fifth too heavy or too light, the same
+full tuck reads about 3 mm off.
 
 - A short hop shows little. In 0.1 seconds a true arc rises 12 mm, so look at `off_mm` and read `per_mm` before you
   trust `acceleration`: it says how much one millimetre of error in one sample would change it.
@@ -188,9 +191,9 @@ walk should lie outside it, and so do children, runs, stairs and turns.
   adults](https://doi.org/10.6084/m9.figshare.24192480.v1), 2023, CC0. Their
   [paper](https://doi.org/10.1038/s41597-023-02767-y) describes the recording. Greenware holds only the 30 numbers above
   and none of the recordings.
-- **How.** 1,632 strides were kept, of 0.78 to 1.38 seconds and 0.72 to 1.85 metres, so very slow and very fast steps
-  are missing. Each person counts once, by their own middle value. The table was worked out once, in December 2026, and
-  was not worked out again for this page.
+- **How.** 1,632 strides were kept, of 0.78 to 1.38 seconds and 0.72 to 1.85 metres, with the foot down for 50 to 70% of
+  each, so unusual steps are missing. Each person counts once, by their own middle value. The table was worked out once,
+  in December 2026, and was not worked out again for this page.
 - **What differs on a rig.** The hips were marked on the front of the pelvis, and the knee angle came from a clinical
   marker model. Yours come from joint centres, so a few degrees or millimetres mean nothing. Sizes were not scaled to
   height: a short or a giant figure has other strides.
@@ -206,4 +209,5 @@ walk should lie outside it, and so do children, runs, stairs and turns.
 
 The shares in `BODY_PARTS` are from Winter's *Biomechanics and Motor Control of Human Movement*, after Dempster (1955),
 as [listed by BMClab](https://github.com/BMClab/BMC/blob/master/data/BSP_DempsterWinter.txt). The trunk there runs from
-the hip joints to the shoulder joints. We take the head's centre at the head joint and the hand's at the wrist.
+the hip joints to the shoulder joints. We take the head's centre at the head joint and the hand's at the wrist. They are
+cited as published measurements, and nothing else of that project is used.

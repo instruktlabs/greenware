@@ -76,6 +76,11 @@ def from_take(take) -> tuple[Skeleton, np.ndarray, np.ndarray]:
     They stay in the GLB's frame, so give the checks `up=(0, 1, 0)`. Bones are listed parents first, which need not be
     the order in the skin.
     """
+    from .interchange import Performance
+
+    if not isinstance(take, Performance):
+        raise ValueError("take needs a Performance, such as read_performance(glb_bytes, name). For a clip in a built "
+                         "asset use Skeleton.from_built(asset) and asset.pose(clip, t)")
     left, order = {joint.name: joint for joint in take.rig.joints}, []
     while left:
         ready = [name for name, joint in left.items() if joint.parent not in left]

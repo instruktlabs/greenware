@@ -1,12 +1,17 @@
 """Foot travel, catches, free fall and the walk ranges, on clips whose faults are known."""
+from pathlib import Path
+import re
+
 import numpy as np
 import pytest
 
 from greenware.motion import Skeleton, rotate
 from greenware.motion.interchange import Rig, performance
-from greenware.motion.review import (WALK_RANGE, Stance, beside_walk, body_centre, carried, catches, foot_travel,
-                                     free_fall, from_take, joint_bend, places, rebends, touching, turns, walk_measures)
+from greenware.motion.review import (BODY_PARTS, WALK_RANGE, Stance, beside_walk, body_centre, carried, catches,
+                                     foot_travel, free_fall, from_take, joint_bend, places, rebends, touching, turns,
+                                     walk_measures)
 
+GUIDE = (Path(__file__).resolve().parents[1] / "docs/motion-checks.md").read_text(encoding="utf-8")
 SOLE = np.array([[0, .07, 0], [0, -.12, 0], [0, -.19, 0]])  # heel, ball and tip of a foot that faces -Y
 
 
@@ -219,14 +224,15 @@ def figure():
     return Skeleton(names, parents, at)
 
 
-def tuck_jump(rig, t):
-    """Half a second in the air, knees drawn up and let down, moved so that the true centre falls freely."""
+def tuck_jump(rig, t, hip=100, knee=110, arm=0):
+    """In the air, with knees and arms drawn up and let down, moved so that the true centre falls freely."""
     def ease(u):
         u = np.clip(u, 0, 1)
         return u ** 3 * (10 - 15 * u + 6 * u * u)
     amount = ease(t / .2) * ease((t[-1] - t) / .2)
     poses = np.array([rig.pose({f"{side}_{b}": rotate([1, 0, 0], a * k) for side in ("left", "right")
-                                for b, a in (("upper_leg", -100), ("lower_leg", 110))}) for k in amount])
+                                for b, a in (("upper_leg", -hip), ("lower_leg", knee), ("upper_arm", -arm))})
+                      for k in amount])
     arc = np.column_stack((0 * t, -1.5 * t, 1 + 9.81 / 2 * t * (t[-1] - t)))
     poses[:, :, :3, 3] += (arc - body_centre(places(rig, poses)))[:, None]
     return poses
@@ -259,6 +265,20 @@ def test_the_pelvis_is_no_stand_in_for_the_centre():
     assert centre.off_mm == pytest.approx(0, abs=1e-6) and centre.take_off is centre.landing is None
     pelvis, = free_fall(t, joints["hips"], air)
     assert pelvis.off_mm == pytest.approx(78.5, abs=.1) and pelvis.acceleration == pytest.approx(5.49, abs=.01)
+
+
+def test_the_guide_s_numbers_for_the_pelvis_are_the_ones_measured():
+    rig, t, air = figure(), clock(.5), np.ones(31, bool)
+    rows = re.findall(r"^\| ([^|]+) \| (\d+) mm \| ([\d.]+)(?: m/s²)? \|$", GUIDE, re.M)
+    bends = [(0, 0, 170), (20, 35, 0), (45, 60, 0), (100, 110, 0), (100, 110, 170)]
+    assert len(rows) == len(bends)
+    for (name, off, pull), bend in zip(rows, bends):
+        got, = free_fall(t, places(rig, tuck_jump(rig, t, *bend))["hips"], air)
+        assert (round(got.off_mm), round(got.acceleration, 1)) == (int(off), float(pull)), name
+    joints = places(rig, tuck_jump(rig, t))
+    for share in (.8, 1.2):
+        parts = [(m * (share if re.search("leg|foot", a[0]) else 1), a, b, c) for m, a, b, c in BODY_PARTS]
+        assert 2 < free_fall(t, body_centre(joints, parts), air)[0].off_mm < 3.5
 
 
 def test_short_flights_give_only_what_they_can():
@@ -325,6 +345,8 @@ def test_a_take_gives_the_same_shapes_whatever_order_its_joints_are_in():
     np.testing.assert_allclose(times, [0, 1 / 30, 2 / 30, 3 / 30])
     np.testing.assert_allclose(poses[0], [np.eye(4)] * 2, atol=1e-12)
     np.testing.assert_allclose(places(skeleton, poses)["tip"], np.add(rise, [0, .3, 0]), atol=1e-12)
+    with pytest.raises(ValueError, match="take needs a Performance, such as read_performance"):
+        from_take("walk")
     angle = np.degrees(np.arccos((np.trace(turns(skeleton, poses)["tip"], axis1=1, axis2=2) - 1) / 2))
     np.testing.assert_allclose(angle[1:], [9, 18, 27])
 
@@ -374,3 +396,12 @@ def test_a_walk_outside_the_ranges_is_named_and_the_ranges_are_in_order():
     t = clock(1)
     with pytest.raises(ValueError, match="two landings of this foot"):
         walk_measures(t, foot_travel(t, planted(t)), 0 * t, np.zeros((61, 2, 3)))
+
+
+def test_the_guide_s_examples_print_what_it_says_and_its_table_is_the_one_shipped(capsys):
+    names: dict = {}
+    for block in re.findall(r"```python\n(.*?)```", GUIDE, re.S):
+        exec(block, names)
+    assert capsys.readouterr().out == "".join(re.findall(r"```text\n(.*?)```", GUIDE, re.S))
+    rows = re.findall(r"^\| `(\w+)`[^|]* \| ([\d.]+) \| ([\d.]+) \| ([\d.]+) \|$", GUIDE, re.M)
+    assert {name: tuple(map(float, row)) for name, *row in rows} == WALK_RANGE
