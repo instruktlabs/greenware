@@ -1282,6 +1282,9 @@ def test_the_lists_the_steps_show_run(workspace, monkeypatch):
         elif name == "ids":
             answer = sdk("discover", ids=value)
             assert answer["unknown"] == [], answer
+        elif name == "programs":
+            answer = sdk("build_many", programs=value)
+            assert "error" not in answer and answer["ok"], answer
         elif op_name == "picture" and name in ("grid", "overlays", "parts"):
             kind = "parts" if name == "parts" else "sides"
             answer = sdk("picture", bundle=crate["bundle"], kind=kind, **{name: value})
