@@ -255,5 +255,6 @@ levels, and `picture(bundle=..., kind="orbit", level=1)` shows the far box.
 - `levels(..., blend=True)` stores what each vertex becomes at the next level, so an engine can slide between
   levels instead of swapping them. It ends before a crossed card. `discover(ids=["api:levels"])` has the rules.
 - For many copies, `discover(ids=["technique:crowds"])` keeps lookalikes apart and chooses each copy's level.
+  `example:bystanders` is a background crowd with one material, baked shade and motion by vertex label.
 - `asset.behaviour("wind", reference_height=...)` belongs on wind-animated foliage only: it adds the `phase` and
   `kind` channels and `wind.png`, which other assets do without.

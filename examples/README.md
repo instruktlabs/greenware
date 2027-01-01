@@ -45,6 +45,7 @@ build requirements and how to keep several revisions. From the checkout, read th
 | [Meridian Anchorage](berth/README.md) | Orbital docking cradles, passage clearances and navigation gates |
 | [Dove Wash](dove/README.md) | A desert wash with Joshua trees, a culvert, a steel bridge and a motorcycle |
 | [Saltline](saltline/README.md) | A seaside town with a working harbour and two clothed characters with swappable outfits |
+| [Bystanders](bystanders/README.md) | Twelve low-cost background adults for a crowd that sways, claps and cheers in a few draws |
 | [Surveyor](surveyor/README.md) | Change a worker's stride, removable clothing and signal animation |
 | [Cast emblem](mark/emblem.gw.py) | Shape the curved strokes and rolled edges of a green badge |
 

@@ -1,0 +1,30 @@
+<!doctype html>
+<html lang="en">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Greenware crowd example</title>
+<style>
+  html, body { margin: 0; height: 100%; background: #9fb4c4; overflow: hidden; font: 14px/1.45 system-ui, sans-serif; color: #17212b; }
+  canvas { display: block; }
+  #panel { position: fixed; left: 12px; top: 12px; background: #ffffffe6; padding: 10px 12px; border-radius: 6px; max-width: 46rem; }
+  #panel button { font: inherit; margin: 6px 6px 0 0; }
+  #seen { font-variant-numeric: tabular-nums; }
+  #report { white-space: pre; font: 12px/1.4 ui-monospace, monospace; margin: 8px 0 0; overflow: auto; max-height: 70vh; }
+  #report:empty { display: none; }
+</style>
+<script type="importmap">
+{ "imports": {
+  "three": "/node_modules/three/build/three.webgpu.js",
+  "three/webgpu": "/node_modules/three/build/three.webgpu.js",
+  "three/tsl": "/node_modules/three/build/three.tsl.js",
+  "three/addons/": "/node_modules/three/examples/jsm/"
+} }
+</script>
+<div id="panel">
+  <div id="seen">Loading…</div>
+  <button id="cheer">Cheer</button><button id="near">Close view</button><button id="far">Far view</button>
+  <button id="measure">Measure</button>
+  <pre id="report"></pre>
+</div>
+<script type="module" src="./page.js"></script>
+</html>
