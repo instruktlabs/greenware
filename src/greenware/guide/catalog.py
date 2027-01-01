@@ -1640,7 +1640,7 @@ def _signatures(module, *names: str) -> str:
 
 
 def _surface_tools_entry() -> dict[str, Any]:
-    from greenware.measure import diffusion, exposure, fairing, patch, picking, sculpt, slivers
+    from greenware.measure import diffusion, exposure, fairing, patch, picking, proportions, sculpt, slivers
 
     return _entry(
         "technique:surface-tools",
@@ -1650,7 +1650,7 @@ def _surface_tools_entry() -> dict[str, Any]:
         tags=("technique", "surface", "repair", "relief", "sliver", "pick"),
         aliases=("surface tools", "pick_surface", "nearest_samples", "edit_surface", "extract_patch", "disk_chart",
                  "sample_chart", "normal_agreement", "region_bends", "soften_folds", "condition_slivers", "fairing_mask",
-                 "diffuse_field", "exposure"),
+                 "diffuse_field", "exposure", "enclosed_volume", "girth"),
         contract={
             "status": "Experimental: names and results may change between releases.",
             "import": "from greenware.measure import picking (or patch, sculpt, ...). Arrays in and out, as "
@@ -1659,6 +1659,7 @@ def _surface_tools_entry() -> dict[str, Any]:
             "pull": _signatures(sculpt, "nearest_samples", "edit_surface"),
             "carry relief": _signatures(patch, "extract_patch", "disk_chart", "sample_chart"),
             "compare a variant": _signatures(patch, "region_bends"),
+            "volume and girth": _signatures(proportions, "enclosed_volume", "girth"),
             "mend": "; ".join((_signatures(patch, "normal_agreement", "soften_folds"),
                                _signatures(slivers, "condition_slivers"), _signatures(fairing, "fairing_mask"))),
             "values": "; ".join((_signatures(diffusion, "diffuse_field"), _signatures(exposure, "exposure"))),
