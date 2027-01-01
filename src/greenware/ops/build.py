@@ -641,14 +641,7 @@ def build(program: str, params: dict | None = None, out: str = "out", text: str 
         pictures: False (--no-pictures) skips the review sheets, for batch rebuilds or a busy GPU. Draw them later
             with picture. The geometry, measures and targets are the same.
     """
-    from greenware.bundle.write import add_pictures, write_bundle
-    from greenware.view.sheets import review
     from greenware.errors import GreenwareError
-    from greenware.declare import family_warnings, suggestion_warnings
-    from greenware.levels.showing import far_level_notes
-    from greenware.measure.report import build_warnings, cut_by_size, material_share, report_files
-    from greenware.ops import revisions, trust as trusted
-    from greenware.ops.paths import resolve, shown
 
     from time import perf_counter
 
@@ -663,6 +656,27 @@ def build(program: str, params: dict | None = None, out: str = "out", text: str 
         return build_extremes(program, extremes, params=params, out=out, text=text, merge=merge, trust=trust,
                               begun=begun)
     ran = run_checked(program, params, text, trust=trust, what="build")
+    return build_ran(ran, program, out, merge=merge, trust=trust, pictures=pictures, begun=begun)
+
+
+def build_ran(ran: Ran, program: str, out: str, *, merge: str, trust: bool, pictures: bool, begun: float,
+              made: Authored | None = None) -> BuildResult | SceneResult:
+    """The rest of a build, once its program has run: `build` and `build_many` both end here, so a program gives one
+    bundle and one refusal whichever builds it. `made` is the run's record where the caller has it: a run gives it
+    once."""
+    from time import perf_counter
+
+    loading = perf_counter()
+    from greenware.bundle.write import add_pictures, write_bundle
+    from greenware.view.sheets import review
+    from greenware.errors import GreenwareError
+    from greenware.declare import family_warnings, suggestion_warnings
+    from greenware.levels.showing import far_level_notes
+    from greenware.measure.report import build_warnings, cut_by_size, material_share, report_files
+    from greenware.ops import revisions, trust as trusted
+    from greenware.ops.paths import resolve, shown
+
+    begun += perf_counter() - loading  # a build's times leave out loading Greenware
     if ran.is_scene and ran.path.name.endswith(".scene.gw.py"):
         from greenware.ops.scene import build_scene
 
@@ -670,7 +684,8 @@ def build(program: str, params: dict | None = None, out: str = "out", text: str 
         result = build_scene(ran, out, merge=merge, trust=trust, times=times)
         result.timing_s = _seconds(times, begun)
         return result
-    made = author_asset(ran, merge)
+    if made is None:
+        made = author_asset(ran, merge)
     times = {"program": perf_counter() - begun}
     if ran.functions_s is not None:  # shown as its own stage, out of the program's time (M2-06)
         times["functions"] = ran.functions_s

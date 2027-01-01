@@ -11,7 +11,8 @@ import pytest
 
 from helpers import three_ways as tw
 
-ALWAYS = {"build", "picture", "measure", "check", "matrix", "compare_views", "qa_run", "discover", "source", "edit"}
+ALWAYS = {"build", "build_many", "picture", "measure", "check", "matrix", "compare_views", "qa_run", "discover", "source",
+          "edit"}
 
 
 @pytest.fixture

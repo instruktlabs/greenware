@@ -2307,6 +2307,10 @@ def _operation_extras() -> dict[str, dict[str, str]]:
             "example": "build(program='programs/crate.gw.py', params={'width': 0.5})",
             "aliases": ("extremes", "variants", "each parameter", "parameter range"),
         },
+        "api:build_many": {
+            "example": "build_many(programs=['programs/props'])",
+            "aliases": ("batch build", "build all", "build a folder", "many programs", "rebuild changed"),
+        },
         "api:discover": {
             "limits": f"a search gives {searched} matches unless limit (1 to {MAX_SEARCH_LIMIT}) asks for fewer; "
                       f"ids gives the first {MAX_DETAIL_IDS} in full and names the rest in omitted_ids",

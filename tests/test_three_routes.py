@@ -31,6 +31,12 @@ def _build(_):
     assert [Path(p).name for p in answer["pictures"]] == ["sheet.png", "values.png"] and len(tw.LAST_IMAGES) == 2
 
 
+def _build_many(_):
+    answer = _good(tw.every_route("build_many", before=lambda: shutil.rmtree("out", ignore_errors=True),
+                                  programs=[BOX, "programs/none.gw.py"]))
+    assert answer["ok"] is False and [row["status"] for row in answer["programs"]] == ["built", "refused"]
+
+
 def _check(_):
     assert _good(tw.every_route("check", bundle=_bundle()))["ok"] is True
 
