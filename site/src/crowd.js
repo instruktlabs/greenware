@@ -137,6 +137,6 @@ async function start() {
 
 start().catch(error => {
   console.error(error)
-  say('The crowd could not start here. Try a current version of Chrome, Edge, Firefox or Safari.')
+  say('The crowd did not load. Reload the page, or try a current version of Chrome, Edge, Firefox or Safari.')
   document.body.dataset.ready = 'failed'
 })
