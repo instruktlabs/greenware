@@ -1784,19 +1784,23 @@ def _technique_entries() -> list[dict[str, Any]]:
             "Many people from one figure",
             "Vary faces and bodies from one base without folds, ridges or patches that the first person never had.",
             tags=("technique", "character", "face", "variation", "humanoid"),
-            aliases=("character creator", "many characters", "different faces", "different bodies", "body types"),
+            aliases=("character creator", "many characters", "different faces", "different bodies", "body types",
+                     "cast sheet", "lineup", "side by side"),
             contract={
                 "base": "Put each correction in the shared base by vertex, never under one person's name. Keep a good "
                         "feature whole and let others choose it: the average of two can fold.",
                 "place": "Put folds, hairlines and detail maps at landmarks of the head they are on. Store colours as a "
                          "ratio to the skin or hair they were painted for.",
-                "controls": "Move each control to both ends and measure the finished shape. Give the few that fold a "
-                            "suggest= range, and leave the others free.",
+                "controls": "build(program, extremes=12) moves each control to its ends. Measure those builds, give the "
+                            "few controls that fold a suggest= range, and leave the others free.",
                 "check": "patch.region_bends(positions, triangles, {'nose': flags}, height=.0002) on the new person and "
                          "on one who looks right.",
+                "body": "proportions.enclosed_volume(positions, triangles) against the mass, about a litre a kilogram, and "
+                        "proportions.girth(positions, triangles, at=, along=).tape against a real person's waist or arm.",
+                "cast": "Place everyone in a scene and give picture one view each, with the same ortho_height.",
                 "guide": "references/figure-families.md in the greenware-humanoid skill",
             },
-            limitations=("region_bends finds folds, not a poor likeness. Look at each head at 900 pixels or more.",),
+            limitations=("region_bends finds folds, not a poor likeness or a pale patch. Look at each head at 900 pixels or more.",),
             example="PARAMS = {'cheek': declare.number(0.0, -0.01, 0.012, unit='m', suggest=(-0.004, 0.004))}",
         ),
         _entry(

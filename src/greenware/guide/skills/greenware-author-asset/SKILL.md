@@ -158,8 +158,7 @@ lists each with the value built with.
 Values a family of assets shares are declared once, `SKIER = declare.family("skier", ...)` in a module beside them,
 and each program writes `PARAMS = {**SKIER, ...}`; replacing one of them for one asset builds with a warning.
 Once a program declares one, `build(program, extremes=12)` (`--extremes 12` on the command line) builds the defaults
-and each declared value alone at its lowest and highest and at the ends of its `suggest` range (or each option), into
-`out/<name>.extremes/`: one row each,
+and each value alone at its limits and `suggest` ends (or each option), into `out/<name>.extremes/`: one row each,
   naming a build that fails or misses a target, and one sheet at one scale. Each row shows the default and
   alternatives from whichever of front, right or above shows the most change. Look at the sheet
 before calling a range done.
