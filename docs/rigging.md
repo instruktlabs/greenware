@@ -164,20 +164,14 @@ Here `t` is the child's share under the old weights, on a sleeve that hands over
 ```python
 import numpy as np
 from greenware.motion import Skeleton, deform, rotate
+from greenware.motion.shares import turn_shares
 
 NAMES = ("upper", "near", "far", "lower")
 ELBOW = np.array([0, 0, .3])
 
 def four_shares(t):
     """Shares for parent, near, far and child from the child's old share."""
-    s = 3 * np.clip(t, 0, 1)
-    k = np.clip(np.rint(s), 1, 2).astype(int)
-    d, row, w = s - k, np.arange(len(s)), np.zeros((len(s), 4))
-    w[row, k - 1], w[row, k], w[row, k + 1] = (.5 - d) ** 2 / 2, .75 - d ** 2, (.5 + d) ** 2 / 2
-    start, end = s <= .5, s >= 2.5
-    w[start] = np.column_stack((1 - s, s, 0 * s, 0 * s))[start]
-    w[end] = np.column_stack((0 * s, 0 * s, 3 - s, s - 2))[end]
-    return w
+    return turn_shares(t, 3)
 
 z, around = np.meshgrid(np.linspace(0, .6, 61), np.arange(48) * 2 * np.pi / 48, indexing="ij")
 sleeve = np.column_stack((.05 * np.cos(around.ravel()), .05 * np.sin(around.ravel()), z.ravel()))
@@ -202,8 +196,13 @@ for degrees in (90, 130, 160):
 | 130 degrees | 0.42 | 0.93 |
 | 160 degrees | 0.17 | 0.89 |
 
-A twist about the length of the arm gives the same numbers. The four shares sum to one, keep the mean turn at `t` and use
-at most three bones, so a vertex has room for one more.
+The four shares sum to one, keep the mean turn at `t` and use at most three bones, so a vertex has room for one more.
+Bones a step of d degrees apart keep the cosine of d / 2: steps of 30 degrees keep 0.97, 45 keep 0.92 and 60 keep
+0.87. For a tighter joint ask `turn_shares` for more steps. `greenware.motion.shares` is experimental, so its names
+may change.
+
+A twist about the length of the arm gives the same numbers, but it still wrings the skin over those 20 cm. Spread it
+[along the limb](#spread-a-twist-along-the-limb) instead.
 
 **Give the shares to every layer.** Use named columns in `mesh(weights=...)` on each part that touches the joint: skin,
 fitted clothes, piping, shadow mesh and footwear. The automatic rules do not know what a helper is for. `smooth=True`
@@ -222,14 +221,7 @@ block above and this one as `programs/elbow.gw.py`:
 
 ```python
 from greenware import Asset, mesh
-
-def part_turn(turns, share):
-    """A share of each xyzw turn, the short way round."""
-    q = np.asarray(turns, float)
-    q = np.where(q[:, 3:] < 0, -q, q)
-    size = np.linalg.norm(q[:, :3], axis=1, keepdims=True)
-    half = share * np.arctan2(size, q[:, 3:])
-    return np.hstack((q[:, :3] / np.maximum(size, 1e-12) * np.sin(half), np.cos(half)))
+from greenware.motion.shares import part_turn
 
 def build(p):
     a = Asset("elbow")
@@ -260,11 +252,20 @@ def build(p):
 - The built-in `test` sweep turns each bone alone, helpers included, and then all of them by one angle. Judge the joint on a
   clip of your own.
 
-**Split swing from twist at a ball joint.** Swing is the shortest turn that takes the bone's rest direction to its new one.
-Twist is what is left, about the bone's length. Take a share of each and apply the twist first. They need not be equal: on
-two dressed characters the hips used 1/3 and 2/3 of the swing, with .12 and .45 of the twist, because the seat barely
-follows a twisting thigh. In a front kick the worst 5% of the seat went from 43% of its distance from the hip joint to 92%
-on one, and from 47% to 93% on the other.
+**Split swing from twist at a ball joint.** Swing is the shortest turn that takes the bone's rest direction to its new
+one. Twist is what is left, about the bone's length. Take a share of each and apply the twist first. They need not be
+equal: on two dressed characters the hips used 1/3 and 2/3 of the swing, with .12 and .45 of the twist, because the
+seat barely follows a twisting thigh. That is `part_turn(turns, 1 / 3, axis=down, twist=.12)` for the near one, where
+`down` is the way the thigh runs at rest. In a front kick the worst 5% of the seat went from 43% of its distance from
+the hip joint to 92% on one, and from 47% to 93% on the other.
+
+**Fold a waist over its whole height.** When the trunk bends forward, the belly gets shorter by its distance from the
+joint times the turn in radians. With the joint 16 cm behind the belly, 50 degrees take away 14 cm. Hand over within 8
+cm and there is not enough skin to take it from: on a plain oval trunk the belly dropped 37 mm below the top of the
+belt and through itself. Begin at the belt's upper edge instead, with everything under the belt on the pelvis alone,
+and end at the lower ribs. Over those 20 cm the same bend kept the belly above the belt, with no crossing, though it
+squeezed the front to a quarter of its length at the worst place. At 60 degrees even that was too short. Then turn
+more at the hips, or add a [correction](pose-correctives.md) that is driven by the bend and eases in before that.
 
 **Know what it costs.** A fuller joint has less room, so its surface can now meet itself and its crease is tighter.
 In a spinning kick, with the leg swung back and twisted, visible inside-out cloth rose from 0.98 to 1.66 cm² on one
@@ -283,11 +284,130 @@ triangles squeezed below half their length with helpers and 3.2% without.
 - Bones and weights look the same on every renderer. A correction that only runs in GPU compute is missing on the fallback.
 
 **Measure more than one thing**, because one can improve while another gets worse: the distance kept from the joint,
-the inside-out surface a camera can see, strongly compressed triangles, the width of the outline from many views and
-the distance from each clothing point to the skin point it was nearest at rest. Sorting points by angle around the
-limb gives false alarms. Use the deepest poses and every kind of move, and keep one check that fails on the old rig.
-`audit_motion` from `greenware.retopology` reports a clip whose helper tracks were left out when the bend is deep
-enough to turn triangles over.
+the inside-out cloth a camera can see, [new crossings](pose-correctives.md#find-lost-volume-and-new-crossings),
+strongly compressed triangles, the width of the outline from many views and the distance from each clothing point to
+the skin point it was nearest at rest. Sorting points by angle around the limb gives false alarms. Use the deepest
+poses and every kind of move, and keep one check that fails on the old rig. `audit_motion` from `greenware.retopology`
+reports a clip whose helper tracks were left out when the bend is deep enough to turn triangles over.
+
+### Spread a twist along the limb
+
+A forearm turns over along its whole length. A rig often puts that turn into the hand alone, so the skin is wrung at
+the wrist, or into the lower arm, so it is wrung at the elbow. Helper bones at that one joint keep the limb round and
+leave the wringing where it is. Give it the length of the limb:
+
+```python
+import numpy as np
+from greenware.motion import Skeleton, deform, rotate
+from greenware.motion.correctives import principal_stretches
+from greenware.motion.shares import part_turn, turn_shares
+
+ALONG, WRIST = [0, 0, 1], .25                            # the forearm runs up from an elbow at 0
+ROLLS = ("roll_1", "roll_2", "roll_3")
+arm = Skeleton(("forearm", *ROLLS), (None,) + ("forearm",) * 3, [[0, 0, WRIST * k / 3] for k in range(4)])
+
+z, around = np.meshgrid(np.linspace(0, WRIST, 51), np.arange(32) * 2 * np.pi / 32, indexing="ij")
+skin = np.column_stack((.04 * np.cos(around.ravel()), .04 * np.sin(around.ravel()), z.ravel()))
+k = np.arange(50 * 32)
+side = k // 32 * 32 + (k + 1) % 32
+faces = np.vstack((np.column_stack((k, side, side + 32)), np.column_stack((k, side + 32, k + 32))))
+
+hand = rotate([1, 0, 0], 40) @ rotate(ALONG, 80)         # the wrist bends 40 degrees and the hand turns over by 80
+rolls = {name: part_turn(hand, 0, axis=ALONG, twist=step / 3) for step, name in enumerate(ROLLS, 1)}
+
+def taken(start, end, steps):
+    """The least radius kept and the longest stretch when the skin turns between two heights."""
+    weights = turn_shares((skin[:, 2] - start) / (end - start), steps)
+    bones = np.tile([0, 3] if steps == 1 else range(4), (len(skin), 1))
+    posed = deform(skin, bones, weights, arm.pose(rolls))
+    return np.linalg.norm(posed[:, :2], axis=1).min() / .04, principal_stretches(skin, posed, faces)[:, 1].max()
+
+for place in ((.20, .25, 1), (.20, .25, 3), (.05, .23, 3)):
+    print(place, np.round(taken(*place), 2))
+```
+
+| Where the skin turns | Radius kept | Longest stretch |
+| --- | --- | --- |
+| The last 5 cm, two bones | 0.77 | 1.58 |
+| The last 5 cm, with roll bones | 0.97 | 1.69 |
+| 18 cm of forearm, with roll bones | 0.97 | 1.16 |
+
+- **Split the turn first.** `part_turn` with `axis` takes the twist and the swing apart. Here `share=0` leaves the
+  bend out. The last roll bone has all of the twist and none of the bend, so the wrist that follows it only has to
+  bend.
+- **Weight by distance along the bone.** That is the first argument of `turn_shares`. Start where the elbow's own
+  hand-over ends and stop where the wrist's begins. Where a roll bone stands does not matter, since a turn about the
+  bone's length is the same from any point on it. Space them out anyway: they are easier to find in an engine.
+- **An upper arm goes the other way.** Its bone carries the twist already, and the shoulder should have none. Add
+  children of the upper arm that take it back: `share=0` with `twist=-1` at the shoulder, then `-2/3` and `-1/3`. The
+  elbow end stays on the arm itself. Give `two_bone` its [hinge](#let-the-thigh-turn-with-the-knee) first, so that the
+  twist is real.
+- **Mind the ends.** A twist past half a turn takes the other way round and jumps. So does one on a limb that swings
+  to point back along its rest direction, and close to that it changes fast. An arm bound hanging comes near it
+  overhead, and one bound straight out to the side does not.
+- The skin of a thin limb stretches less: the shear is the turn in radians times the radius, over the length it has.
+
+Bake the tracks as for [helper bones](#keep-a-deep-bend-full-with-helper-bones): `part_turn` takes the `xyzw` rows of
+a clip as well. Give clothing over the limb the same shares.
+
+### Raise an arm with its collarbone
+
+**Share the lift.** In [adults measured on bone pins](https://pmc.ncbi.nlm.nih.gov/articles/PMC2657311/) the arm
+turned 2.1 to 2.4 degrees in its socket for each degree that the shoulder blade turned. So the blade takes about 30%
+of a lift, and the near helper at 1/3 does that for the skin. The collarbone itself rose only about 6 degrees and
+swung back about 16. If a rig has a collarbone bone and no shoulder blade, give that bone less than the third: a third
+of a 120 degree lift is 40 degrees, and on a collarbone of 16 cm that raises the joint 10 cm.
+
+Solve the arm once for its direction, turn the collarbone a little of the way there, and solve again from where the
+joint is now. The hand stays on its mark:
+
+```python
+import numpy as np
+from greenware.motion import Skeleton, rotate, two_bone
+
+NAMES = ("chest", "collar", "upper", "fore", "hand")
+LEFT = Skeleton(NAMES, (None, *NAMES[:-1]),              # a left arm held out to the side, on a figure that faces -Y
+                [[0, 0, 1.2], [.02, 0, 1.42], [.18, 0, 1.42], [.46, .01, 1.42], [.71, 0, 1.42]])
+ROOT, JOINT, ELBOW, WRIST = LEFT.pivots[1:]
+
+def reach(goal, pole, share=.2):
+    """Turns that put the hand on goal. Once the arm is raised, the collarbone goes share of the way to it."""
+    goal, pole = np.asarray(goal, float), np.asarray(pole, float)
+    chain = dict(hinge=[0, 0, -1])                       # the forearm folds forward
+    arm = two_bone(JOINT, ELBOW, WRIST, target=goal, pole=pole, **chain).joint - JOINT
+    lift = np.degrees(np.arccos(-arm[2] / np.linalg.norm(arm)))              # 0 hangs and 90 is level
+    ease = np.clip((lift - 30) / 60, 0, 1)
+    out = JOINT - ROOT
+    way = np.degrees(np.arccos(out @ arm / np.linalg.norm(out) / np.linalg.norm(arm)))
+    collar = rotate(np.cross(out, arm), share * ease ** 2 * (3 - 2 * ease) * way)
+    goal, pole = (ROOT + collar.T @ (p - ROOT) for p in (goal, pole))        # as the turned collarbone sees them
+    bend = two_bone(JOINT, ELBOW, WRIST, target=goal, pole=pole, **chain)
+    return {"collar": collar, "upper": bend.upper, "fore": bend.lower}
+
+MOVES = {"overhead": ([.25, -.05, 1.9], [.6, .3, 1.7]), "ahead": ([.15, -.5, 1.4], [.4, 0, 1.1]),
+         "hanging": ([.22, -.05, .92], [.3, .5, 1.1])}
+for name, (goal, pole) in MOVES.items():
+    moved = LEFT.joints(LEFT.pose(reach(goal, pole)))
+    print(name, "moves the joint", (1000 * (moved[2] - JOINT)).round(), "mm")
+    assert np.allclose(moved[4], goal)
+```
+
+Overhead the joint rises 36 mm, in a reach ahead it comes 35 mm forward, and a hanging arm leaves it where it was. The
+start at 30 degrees, the full effect at 90 and the share of .2 are choices, not measurements. Set them by eye, with
+the arm down, in a guard and overhead.
+
+**Use one rule for both walls of the armpit.** The skin passes from the trunk to the arm in front, behind, over the
+top and down in the pit. If the front and the back were weighted apart, they disagree where they meet. Two points in
+one place whose shares differ by d come apart by 2 d sin(turn / 2) times their distance from the axis of the turn. At
+90 degrees and 8 cm out, a difference of .1 opens 11 mm. That tears a seam, and on one surface it pinches or stretches
+the strip between.
+
+So work out the share from the place alone, with one formula that runs on without a step all the way round:
+`turn_shares((points - joint) @ along / width + .5)`, where `along` is the way the arm runs at rest. Let `width`
+change smoothly with the height if the cap needs a longer hand-over than the pit, but never by which wall a point is
+on. Bind the arm well away from the side. Beside a hanging arm the chest lies just as far along it, and the formula
+takes it for arm. `posed_volume(...).seam` gives [the widest
+opening](pose-correctives.md#find-lost-volume-and-new-crossings) in a pose.
 
 ### Swing a loose end
 

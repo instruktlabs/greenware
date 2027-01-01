@@ -57,3 +57,31 @@ Roblox Studio's editable mesh route uses byte weights. Fit the layers with
 the [Studio helper](../importers/greenware-roblox/README.md) before relying on a
 gap this small. The s&box exporter supports static meshes only. Neither is
 part of this GLB playback test.
+
+## Keep a moving figure from vanishing in three.js
+
+A figure that disappears while part of it is still in view is often culled, not broken. three.js skips a mesh whose
+bounding sphere is outside the camera's view. For a skinned mesh it works that sphere out once, from the pose at that
+moment, and uses it from then on. A clip that carries the figure away from there leaves the sphere behind. Its shadow is
+skipped in the same way, and picking with a `Raycaster` misses it.
+
+This was read in the source of three.js 0.188, the version this repository uses, whose notes on
+[`SkinnedMesh`](https://github.com/mrdoob/three.js/blob/r188/src/objects/SkinnedMesh.js) say to work the sphere out
+again in each frame if the mesh is animated. A box whose bone moved 5 m, with the camera following it, was culled.
+After `computeBoundingSphere()` it was not.
+
+```js
+scene.traverse(object => { if (object.isSkinnedMesh) object.frustumCulled = false })
+```
+
+That is the simplest cure for a few figures that are nearly always in view. They are then drawn even when nobody can see
+them. Each of the others has a price too:
+
+- **Work the sphere out again.** Call `mesh.computeBoundingSphere()` after the pose has changed. It poses every vertex
+  on the CPU, so measure it on a dense figure before doing it in each frame.
+- **Give it one sphere that holds every clip.** Set `mesh.boundingSphere` once, in the mesh's own space. This costs
+  nothing per frame, but a new clip can leave it. If the clip carries the figure along, move the object and not the
+  root joint.
+
+To check, play each clip to where it reaches furthest, and point the camera so that only a hand or a foot is in view.
+The playback test above reads vertices, not pictures, so it does not catch this.

@@ -41,16 +41,21 @@ def _identification(found):
 
 
 def optimize(bundle: str | Path, out: str | Path, *, level: int = 0, profile: str = "balanced",
-             meshopt: bool = True, omit_test: bool = False, max_bytes: int | None = None) -> dict:
+             meshopt: bool = True, omit_test: bool = False, omit_unused_uvs: bool = False,
+             max_bytes: int | None = None) -> dict:
     """Write a single web GLB plus a local report to a new directory.
 
     Use a full Greenware asset or scene. Exact keeps each decoded pixel.
     Balanced tests bounded reductions per map. Compact also rounds shading.
     All three preserve positions, UVs, animations and skin weights. The result is a viewer derivative. Use export()
     to supply the original engine helpers, editing history or far levels.
+    omit_unused_uvs leaves out each texture coordinate set that no map of its
+    material uses, named values among them. Keep them if your own shader reads one
+    or you will add a texture later.
     """
     if (not isinstance(bundle, (str, Path)) or not isinstance(out, (str, Path)) or
             type(level) is not int or level < 0 or type(meshopt) is not bool or type(omit_test) is not bool
+            or type(omit_unused_uvs) is not bool
             or not isinstance(profile, str) or profile not in ("exact", "balanced", "compact") or
             max_bytes is not None and (type(max_bytes) is not int or max_bytes < 1)):
         raise GreenwareError("BAD_ARGUMENT", "The web copy options are invalid.",
@@ -67,7 +72,8 @@ def optimize(bundle: str | Path, out: str | Path, *, level: int = 0, profile: st
                 if hasattr(found, "opened"):
                     report["children"] = [_identification(c) for c in found.opened.assets]
             try:
-                result, audit = encode(raw, profile=profile, compress=meshopt, omit_test=omit_test)
+                result, audit = encode(raw, profile=profile, compress=meshopt, omit_test=omit_test,
+                                       omit_unused_uvs=omit_unused_uvs)
             except (KeyError, IndexError, ValueError, TypeError, AttributeError, OverflowError):
                 raise bad_bundle("invalid layout in the GLB for the web copy") from None
             if max_bytes is not None and len(result) > max_bytes:
