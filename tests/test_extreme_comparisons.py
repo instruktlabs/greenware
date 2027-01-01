@@ -144,3 +144,36 @@ def test_long_choices_appear_in_full_in_the_omitted_list(slab):
     answer = greenware.build(PROGRAM, extremes=1)
     assert answer.not_built == [f"style as {s!r}" for s in options]
     assert json.loads(Path(answer.table).read_bytes())["not_built"] == answer.not_built
+
+
+SUGGESTS = SLAB.replace('"height": declare.number(0.15, 0.05, 0.30)',
+                        '"depth": declare.number(0.15, 0.05, 0.30, suggest=(0.10, 0.20))').replace("p.height", "p.depth")
+
+
+def test_the_ends_of_a_suggested_range_are_built_between_the_limits_and_the_default(slab):
+    Path(PROGRAM).write_text(SUGGESTS, encoding="utf-8")
+    result = greenware.build(PROGRAM, extremes=12)
+    rows = {r.build: r for r in result.builds if r.param == "depth"}
+    assert {name: (r.at, r.value) for name, r in rows.items()} == {
+        "depth-lowest": ("lowest", 0.05), "depth-highest": ("highest", 0.30),
+        "depth-suggested-lowest": ("suggested lowest", 0.10), "depth-suggested-highest": ("suggested highest", 0.20)}
+    # A limit is further out than what usually looks right, and its row says so. A suggested end is not.
+    for name, row in rows.items():
+        assert row.warnings == (0 if "suggested" in name else 1), name
+    assert "depth is 0.05 and 0.1 to 0.2 is suggested" in rows["depth-lowest"].first_warning
+    line = [c["build"] for c in result.sheet_cells][-5:]
+    assert line == ["depth-lowest", "depth-suggested-lowest", "default", "depth-suggested-highest", "depth-highest"]
+    assert result.combinations_left_out == 3 * 5 - 1 - 2 - 4
+
+
+def test_a_suggested_end_that_is_the_default_or_a_limit_is_not_built_twice(slab):
+    Path(PROGRAM).write_text(SUGGESTS.replace("(0.10, 0.20)", "(0.05, 0.15)"), encoding="utf-8")
+    result = greenware.build(PROGRAM, extremes=12)
+    assert [r.build for r in result.builds if r.param == "depth"] == ["depth-lowest", "depth-highest"]
+
+
+def test_a_cap_keeps_a_parameters_limits_before_its_suggested_ends(slab):
+    Path(PROGRAM).write_text(SUGGESTS, encoding="utf-8")
+    result = greenware.build(PROGRAM, extremes=5)
+    assert [r.build for r in result.builds][-2:] == ["depth-lowest", "depth-highest"]
+    assert result.not_built == ["depth at its suggested lowest, 0.1", "depth at its suggested highest, 0.2"]

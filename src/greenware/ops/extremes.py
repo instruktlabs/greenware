@@ -1,8 +1,8 @@
 """`build(program, extremes=N)`: the program built at the ends of what its declared parameters allow.
 
 The builds, in order: the defaults; then, in PARAMS order, each declared number or whole number alone at its lowest
-and its highest, each other option of a choice, and the other state of a toggle, with every other value at its
-default; at most N of them. Colours, seeds and plain values are left out and named; so are the combinations, counted.
+and its highest, then at the ends of the range it suggests, each other option of a choice, and the other state of a
+toggle, with every other value at its default; at most N of them. Colours, seeds and plain values are left out and named; so are the combinations, counted.
 Each build runs the program and goes through a normal build's checks (the declaration's refusals, the drawing's
 checks, the measures and their targets), and is written as a bundle under `out/<asset>.extremes/<build>/`. A build
 that missed a target is written with the failed marker a missed build's folder carries, so check and matrix refuse it.
@@ -37,6 +37,8 @@ TABLE_MARK = "greenware-extremes-2"
 SAID_CHARS = 400  # of one message in a row; extremes.json holds each whole
 MISSED_SHOWN = 3
 CELL_MOST, CELL_LEAST = 320, 96
+# A number's builds as the sheet shows them, and the folder name each one ends in.
+ENDS = ("lowest", "suggested lowest", "default", "suggested highest", "highest")
 LEFT_OUT_KINDS = {"color": "a colour", "seed": "a seed", "plain": "a plain value"}
 
 
@@ -44,7 +46,8 @@ class ExtremeRow(BaseModel):
     build: str = Field(description="the build's folder name under the answer's folder: default, height-lowest, ...")
     param: str | None = Field(description="the parameter changed from its default; None for the defaults")
     value: Any = Field(default=None, description="the value it was built with")
-    at: str = Field(description="default, lowest, highest, option or other state")
+    at: str = Field(description="default, lowest, highest, suggested lowest, suggested highest, option or other "
+                                "state")
     family: str | None = Field(default=None, exclude_if=lambda v: v is None,
                                description="the family the parameter is shared through")
     built: bool = Field(description="whether it drew: a build that missed a target drew, and is marked failed")
@@ -188,6 +191,9 @@ def plan(rows: dict) -> tuple[list[dict], list[str], int]:
             for at in ("lowest", "highest"):
                 if not _same(row[at], default):
                     add(name, at, row[at], at, row)
+            for at, value in zip(("lowest", "highest"), row.get("suggest") or ()):
+                if not any(_same(value, other) for other in (default, row["lowest"], row["highest"])):
+                    add(name, f"suggested {at}", value, f"suggested-{at}", row)
             if _same(row["lowest"], default) or _same(row["highest"], default):
                 left.append(f"{name}: its default, {_shown(default)}, is also its "
                             + ("lowest" if _same(row["lowest"], default) else "highest") + ", built once as the default")
@@ -211,7 +217,7 @@ def _shown_build(b: dict) -> str:
     from greenware.declare import _shown
 
     unit = f" {b['unit']}" if b.get("unit") else ""
-    if b["at"] in ("lowest", "highest"):
+    if b["at"] in ENDS:
         return f"{b['param']} at its {b['at']}, {_shown(b['value'])}{unit}"
     if b["at"] == "option":
         # Valid choices can share their first 60 characters. This is the record of omitted values.
@@ -422,7 +428,7 @@ def _one(program: str, b: dict, first, folder: Path, merge: str, trust: bool, fi
     the row, naming the parameter and the value, and never stops the rest."""
     from time import perf_counter
 
-    from greenware.declare import family_warnings
+    from greenware.declare import family_warnings, suggestion_warnings
     from greenware.errors import GreenwareError
     from greenware.measure.report import build_warnings
     from greenware.ops.build import author_asset, draw_asset, measure_drawn, preview_bundle, run_checked
@@ -454,7 +460,7 @@ def _one(program: str, b: dict, first, folder: Path, merge: str, trust: bool, fi
     shown_warnings, left = measures._record_warnings
     missed_said = {t["message"] for t in missed}
     warnings = [w for w in build_warnings(measures, shown_warnings, left) + family_warnings(ran.parameters)
-                if w not in missed_said]
+                + suggestion_warnings(ran.parameters) if w not in missed_said]
     count = len(warnings) - (1 if left else 0) + left  # the line that counts the record's warnings left out counts them
 
     error = None
@@ -526,7 +532,7 @@ def _most_visible(line, pictures, cameras) -> str:
 
 def _cells(rows: dict, results) -> list[list[int]]:
     """The sheet's rows of cells, as indices into results: for each varied parameter, its values in order with the
-    defaults in their place (a number's lowest, its default, its highest; a choice's options as declared)."""
+    defaults in their place (a number's from lowest to highest; a choice's options as declared)."""
     by_param: dict[str, list[int]] = {}
     for i, (_, full) in enumerate(results):
         if full["param"] is not None:
@@ -536,9 +542,7 @@ def _cells(rows: dict, results) -> list[list[int]]:
         row = rows[name]
         kind = row["kind"]
         if kind in ("number", "whole"):
-            order = {"lowest": 0, "highest": 2}
-            line = sorted(found, key=lambda i: order[results[i][1]["at"]])
-            line.insert(1 if results[line[0]][1]["at"] == "lowest" else 0, 0)
+            line = sorted([0, *found], key=lambda i: ENDS.index(results[i][1]["at"]))
         elif kind == "choice":
             from greenware.declare import _same
 
@@ -560,7 +564,7 @@ def _label(full: dict, rows: dict) -> str:
     row = rows[full["param"]]
     unit = f" {row['unit']}" if row.get("unit") else ""
     text = f"{full['param']} {_shown(full['value'])}{unit}"
-    if full["at"] in ("lowest", "highest"):
+    if full["at"] in ENDS:
         text += f", {full['at']}"
     if full.get("error"):
         text += ": missed a target" if full["built"] else ": did not build"

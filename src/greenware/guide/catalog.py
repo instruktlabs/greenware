@@ -1063,7 +1063,7 @@ def _api_entries() -> list[dict[str, Any]]:
             "Declare what a PARAMS value allows with `from greenware import declare`, so a value outside it is refused "
             "at build, never clamped, and the sidecar lists each one; a plain value still works. A family's shared "
             "values are declared once. suggest= on a number warns outside what usually looks right, and builds. Compare "
-            "the ends of each range with build(program, extremes=12).",
+            "the ends of each range, and of each suggested one, with build(program, extremes=12).",
             tags=("authoring", "program", "parameters"),
             aliases=("declared parameters", "slider", "range", "shared values", "palette"),
             contract={
