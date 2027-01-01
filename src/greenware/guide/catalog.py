@@ -1822,7 +1822,7 @@ def _fit_checks_entry() -> dict[str, Any]:
         "Check that things fit, and what they weigh",
         "Compare contact shapes with the drawn surface, clear a door through its whole swing, fit colliders along a bend.",
         tags=("technique", "collider", "clearance", "joint", "mass"),
-        aliases=("collider fit", "curved collider", "compound collider", "weight"),
+        aliases=("collider fit", "curved collider", "compound collider"),
         contract={
             "status": "Experimental: names and results may change between releases.",
             "shapes": f"{_signatures(fit, 'collider_fit')}, both ways",
