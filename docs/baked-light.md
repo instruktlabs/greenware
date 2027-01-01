@@ -60,11 +60,13 @@ def blurred(values):
 light = direct + np.vstack([blurred(part) for part in np.split(bounce, 2)])
 assert light.max() <= RANGE, "raise RANGE, or the brightest places are cut off"
 
-# 4. Put each square in its own place with a gutter of repeated edge texels, and store the square root.
+# 4. Put each square in its own place, with a gutter of repeated edge texels.
 GUTTER = 4
-stored = np.rint(255 * np.sqrt(np.clip(light / RANGE, 0, 1))).astype(np.uint8)
 atlas = np.hstack([np.pad(part.reshape(SIDE, SIDE, 3), ((GUTTER, GUTTER), (GUTTER, GUTTER), (0, 0)), mode="edge")
-                   for part in np.split(stored, 2)])
+                   for part in np.split(light, 2)])
+
+# 5. Store the square root, and read it back as the game would.
+atlas = np.rint(255 * np.sqrt(np.clip(atlas / RANGE, 0, 1))).astype(np.uint8)
 read = (atlas[GUTTER:-GUTTER, GUTTER:GUTTER + SIDE] / 255.) ** 2 * RANGE
 error = abs(read.reshape(-1, 3) - light[:SIDE * SIDE]).max()
 print(atlas.shape, "brightest", light.max().round(2), "largest error on the floor", error.round(4))
@@ -103,8 +105,13 @@ Many packers round UVs to save space. gltfpack keeps 12 bits unless told otherwi
 | 14 | 0.06 texel | 0.25 texel |
 
 A base map hides a shift of half a texel. Baked light does not where a chart is a few texels wide, or where many
-narrow charts meet on one smooth surface. In a fighting game's room, rounded UVs put stripes across the cushions, and
-keeping them as floats removed the stripes. In gltfpack that is `-vtf`. `greenware.optimize` and `--compress meshopt`
+narrow charts meet on one smooth surface.
+
+There is a second trap. gltfpack undoes its rounding with a `KHR_texture_transform` on each texture the material
+names. A light map that you attach yourself has no such transform, so it reads the wrong place.
+
+In a fighting game's room, rounded UVs put stripes across the cushions. Keeping them as floats, with gltfpack's `-vtf`,
+removed the stripes. Its notes do not say which of the two was at work. `greenware.optimize` and `--compress meshopt`
 keep UVs bit for bit.
 
 ## Check it, and know its limits

@@ -95,8 +95,9 @@ acceleration `a` strays from the straight line by up to `a dt² / 8`, halfway. A
 
     error = a / (8 r²)        keys a second = sqrt(a / (8 × error))
 
-Twice the keys give a quarter of the error. This invented kick is a 45 cm thigh and a 50 cm shin, with its keys on the
-joints' turns:
+That comes from a steady acceleration, which draws a parabola. Its middle lies `a (dt/2)² / 2` from the line between
+its ends, and `dt` is `1 / r`. Twice the keys give a quarter of the error. This invented kick is a 45 cm thigh and a
+50 cm shin, with its keys on the joints' turns:
 
 ```python
 import numpy as np

@@ -98,6 +98,26 @@ share a cause, such as a limit on the frame rate.
 **Test the reviewer too.** Give a review agent a version with one fault you planted before you trust its pass.
 [Test a reviewer](../src/greenware/guide/skills/greenware-check-asset/references/testing-a-reviewer.md) has the steps.
 
+**And test each check of your own.** Keep two cases beside it: a planted fault that it must flag, and the closest good
+case, which it must let through. One that had nothing to look at must say so, not report a clean zero.
+
+```python
+import numpy as np
+
+def slide(foot, planted):
+    """Metres a foot moved over the ground while planted, or None if it never was."""
+    foot, planted = np.asarray(foot, float), np.asarray(planted, bool)
+    both = planted[1:] & planted[:-1]
+    return float(np.linalg.norm(np.diff(foot, axis=0), axis=1)[both].sum()) if both.any() else None
+
+still, down = np.zeros((10, 2)), np.ones(10, bool)
+step = np.column_stack((np.linspace(0, .6, 10), np.zeros(10)))
+sliding = step * .02  # the planted fault: 12 mm
+assert slide(sliding, down) > .005          # flagged
+assert slide(still, down) == 0              # good
+assert slide(step, ~down) is None           # a foot in the air was not checked, which is no pass
+```
+
 ## Limits
 
 | | |

@@ -30,22 +30,11 @@ Tie a pass to what was looked at, by its `generation` or fingerprint. When the a
 Every check needs two cases beside it: its own planted fault, which it must flag, and the closest good case, which it
 must let through. A check that looked at nothing must say so and never report a clean zero.
 
-```python
-import numpy as np
+For a check that feet do not slide, those cases are:
 
-def slide(foot, planted):
-    """Metres a foot moved over the ground while planted, or None if it never was."""
-    foot, planted = np.asarray(foot, float), np.asarray(planted, bool)
-    both = planted[1:] & planted[:-1]
-    return float(np.linalg.norm(np.diff(foot, axis=0), axis=1)[both].sum()) if both.any() else None
-
-still, down = np.zeros((10, 2)), np.ones(10, bool)
-step = np.column_stack((np.linspace(0, .6, 10), np.zeros(10)))
-sliding = step * .02  # the planted fault: 12 mm
-assert slide(sliding, down) > .005          # flagged
-assert slide(still, down) == 0              # good
-assert slide(step, ~down) is None           # a foot in the air was not checked, which is no pass
-```
+- The planted fault: a foot that is down and moves 12 mm. It is flagged.
+- The closest good case: a foot that is down and still. It reads 0.
+- Nothing to look at: a foot that is never down. The answer is "not checked", not 0.
 
 ## What this has shown, and what it has not
 
