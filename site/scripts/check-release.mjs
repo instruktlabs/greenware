@@ -77,7 +77,7 @@ const expected = [
 // Only the versioned catalogue may enter the release. Never accept local studies.
 assert(!files.includes('library/studies.json'))
 assert.equal(files.includes('dove/index.html'),workshops)
-expected.push('examples/index.html','gallery/index.html','saltline/index.html','library/index.json','library/sources.json')
+expected.push('examples/index.html','gallery/index.html','saltline/index.html','crowd/index.html','library/index.json','library/sources.json')
 const library = JSON.parse(readText('library/index.json'))
 const catalog = shownExamples(record('../examples/index.json'), figure)
 const sources = JSON.parse(readText('library/sources.json'))
@@ -117,6 +117,8 @@ const expectedCovers = [
   'aurelian-800', 'aurelian-1600', 'tides-800', 'tides-1600', 'tides-2304',
   'gate-960', 'clock-960', 'pump-960', 'port-960', 'saltline-800', 'saltline-1600',
   'dove-800', 'dove-1600',
+  ...['ski-sim-800', 'ski-sim-1600', 'rough-house-800', 'rough-house-1600', 'objekt-62-800', 'objekt-62-1600', 'sperm-whale-800', 'sperm-whale-1600',
+    'plow-empire-800', 'plow-empire-1600', 'mongu-world-800', 'mongu-world-1600'].map(n => 'game-' + n),
 ]
 expected.push('stills/greenware-social.jpg')
 for (const cover of expectedCovers) expected.push('stills/' + cover + '.webp')
@@ -146,10 +148,11 @@ const expectedAssets = [
   ...(workshops && figure ? ['character-passes', 'dove-figure', 'figure.model', 'collections'] : []),
   ...(workshops ? ['dove', 'dove:css', 'model-bytes', 'thumb-stick',
     'GLTFLoader', 'three.module'] : ['meshopt_decoder.module']),
-  // Saltline's page carries the WebGPU build of three.js. Its motion data is one file per character.
+  // Saltline and the crowd share the WebGPU build of three.js, and every page shares its core. Saltline's motion data is one file per character.
+  'three.webgpu', 'three.core', 'crowd', 'crowd:css', 'faces:webp', 'garments:webp',
   'saltline', 'saltline:css', 'prepare.worker', 'redline:json', 'afterglow:json',
   // The example pages share one script and the index.
-  'availability', 'examples', 'examples:css', 'example-model', 'OrbitControls', 'modulepreload-polyfill', 'preload-helper', 'works',
+  'availability', 'examples', 'examples:css', 'example-model', 'OrbitControls', 'modulepreload-polyfill', 'preload-helper', 'works', 'transfer',
   'code', 'flight', 'graphics', 'index', 'library', 'sample', 'tides', 'ui', 'viewer',
   'code:css', 'index:css', 'ui:css',
   'instrument-sans-latin-wght-normal:woff2',
@@ -161,7 +164,7 @@ for (const name of new Set(expectedAssets)) {
   const matches = files.filter(f => new RegExp('^assets/' + base.replace('.', '\\.') + '-[a-zA-Z0-9_-]{8}\\.' + extension + '$').test(f))
   assert.equal(matches.length, expectedAssets.filter(n => n === name).length, 'Review the asset list for ' + name)
   expected.push(...matches)
-  if (extension === 'js' && !(workshops ? ['three.module'] : ['graphics', 'meshopt_decoder.module']).includes(base)) {
+  if (extension === 'js' && !['three.webgpu', 'three.core', ...(workshops ? ['three.module'] : ['graphics', 'meshopt_decoder.module'])].includes(base)) {
     authoredJsChunks.push(...matches)
     // Three.js Raycaster contains a level selection API key. The loader is vendor code.
     if (!['tides', 'flight', 'actor', 'GLTFLoader', 'saltline'].includes(base)) uiJsChunks.push(...matches)
@@ -186,7 +189,7 @@ if (!figure) {
 
 // Truthful preview wording and plain-words checks across all authored site content and authored JS bundles.
 const authoredTextFiles = [
-  'examples/index.html', 'gallery/index.html', 'saltline/index.html', ...(workshops ? ['dove/index.html'] : []),
+  'examples/index.html', 'gallery/index.html', 'saltline/index.html', 'crowd/index.html', ...(workshops ? ['dove/index.html'] : []),
   'index.html', '404.html', 'robots.txt', 'sitemap.xml', 'llms.txt', 'examples-index.v1.json',
   'docs/index.html', 'docs.md',
   'code/index.html', 'code.md',
@@ -373,6 +376,38 @@ for (const key of expectedModels) {
   assert.equal(parts.reduce((sum, p) => sum + gltf.accessors[p.indices].count, 0) / 3, item.triangles)
   assert.deepEqual((gltf.animations ?? []).map(a => a.name), item.clips)
   assert.equal(new Set((gltf.skins ?? []).flatMap(s => s.joints)).size, item.joints)
+}
+
+// The crowd keeps its own notes in the file: who is who, and where the joints are. Nothing else may come along.
+const crowd = record('src/data/crowd.json')
+for (const [kind, { file, bytes, sha256 }] of Object.entries(crowd)) {
+  assert.match(sha256, /^[a-f0-9]{64}$/)
+  assert.equal(file, 'crowd-' + sha256.slice(0, 12) + (kind === 'people' ? '.glb' : '.json'))
+  expected.push('models/' + file)
+  const buf = read('models/' + file)
+  assert.equal(digest(buf), sha256)
+  assert.equal(buf.length, bytes)
+  raw += buf.length
+}
+{
+  const file = 'models/' + crowd.people.file, buf = read(file), compressed = read(file + '.gz')
+  expected.push(file + '.gz')
+  assert(gunzipSync(compressed, { maxOutputLength: buf.length }).equals(buf), 'Invalid compressed crowd')
+  packed += compressed.length
+  assert.equal(buf.toString('ascii', 0, 4), 'glTF')
+  assert.equal(buf.readUInt32LE(8), buf.length)
+  const text = buf.toString('utf8', 20, 20 + buf.readUInt32LE(12)), gltf = JSON.parse(text)
+  assert.doesNotMatch(text, leakPattern, 'Private string in the crowd')
+  assert.doesNotMatch(text, /"uri"\s*:|\.gw\.py/, 'The crowd names its sources')
+  assert.deepEqual(Object.keys(gltf.extras), ['crowd'])
+  const looks = new Set(gltf.extras.crowd.people.map(p => p.name)), placed = JSON.parse(readText('models/' + crowd.places.file))
+  assert(placed.people.length >= 1000 && placed.people.every(p => looks.has(p.look)), 'The crowd and its places do not match')
+  for (const kind of ['faces', 'garments']) { // the sheets in the repository, unchanged
+    const shown = files.find(f => f.startsWith('assets/' + kind + '-') && f.endsWith('.webp'))
+    assert(read(shown).equals(readFileSync(`../tools/crowd/pictures/${kind}.webp`)), 'Changed picture sheet ' + kind)
+  }
+  const sheet = record('../tools/crowd/pictures/faces.json'), allowed = new Set(Object.values(sheet.groups).flat())
+  assert(placed.people.every(p => allowed.has(p.face)), 'Somebody wears a face that the sheet leaves out')
 }
 
 if (figure && existsSync('.local/film.json')) {

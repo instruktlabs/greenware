@@ -1,0 +1,41 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>Background crowd · Greenware</title>
+<meta name="description" content="Fourteen hundred people with different faces and clothes, drawn live in a few draw calls. Made in Python with Greenware.">
+<!--HEAD_SEO--></head>
+<body>
+<canvas tabindex="0" aria-label="A crowd in a stand. Drag to look around, scroll to move closer."></canvas>
+<header><a href="/examples/#item/example%3Abystanders">← Example</a><strong>Background crowd</strong><a href="https://github.com/instruktlabs/greenware/tree/main/tools/crowd">Code ↗</a></header>
+<main class="panel">
+  <div id="status" role="status">Loading the crowd…</div>
+  <div id="ready" hidden>
+    <dl>
+      <div><dt>In view</dt><dd id="view"></dd></div>
+      <div><dt>Draw calls</dt><dd id="draws"></dd></div>
+      <div><dt>Triangles</dt><dd id="triangles"></dd></div>
+      <div><dt>Frames a second</dt><dd id="pace"></dd></div>
+    </dl>
+    <label for="people">People <output id="many" for="people"></output></label>
+    <input id="people" type="range" min="50" step="50">
+    <label class="tick"><input id="pictures" type="checkbox" checked> Face and clothing textures</label>
+    <div class="row views">
+      <button type="button" id="cheer">Cheer</button><button type="button" id="near">Close up</button>
+      <button type="button" id="far">Far</button><button type="button" id="tour" aria-pressed="false">Tour</button>
+    </div>
+    <details>
+      <summary>Test the speed on this device</summary>
+      <p>Draws the crowd at 1920 × 1080 in several sizes, as fast as it can. It takes up to a minute or two.</p>
+      <div class="row"><button type="button" id="measure">Start the test</button></div>
+      <p id="progress" role="status"></p>
+      <table id="report" hidden><caption></caption><thead><tr><th scope="col">People</th><th scope="col">Camera still</th><th scope="col">Camera moving</th></tr></thead><tbody></tbody></table>
+    </details>
+    <details>
+      <summary>How it works</summary>
+      <p>Twelve people, thirteen faces and eight garments are mixed with different colours and sizes. All of them share one material, and each kind of person is one draw call at each level of detail.</p>
+      <p>The movement runs on the graphics card, so nobody needs a skeleton. An image generator made the face and clothing textures, and the faces are of invented adults.</p>
+      <p><a href="https://github.com/instruktlabs/greenware/blob/main/docs/instancing.md#a-crowd-in-a-few-draws">Read the guide ↗</a></p>
+    </details>
+  </div>
+</main>
+<noscript><p class="panel">The live crowd needs JavaScript.</p></noscript>
+<script type="module" src="/src/crowd.js"></script></body></html>

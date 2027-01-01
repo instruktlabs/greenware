@@ -1802,9 +1802,11 @@ def _technique_entries() -> list[dict[str, Any]]:
             "technique:crowds",
             "technique",
             "Crowds and other many-copy scenes",
-            "Spread looks over many instances so neighbours differ, and choose each one's level without flicker.",
+            "Spread looks over many instances so neighbours differ, and choose each one's level without flicker. "
+            "example:bystanders is a whole background crowd to start from.",
             tags=("technique", "crowd", "instance", "population", "variation", "level"),
-            aliases=("instancing", "instanced", "audience", "background characters", "hysteresis", "select_lods"),
+            aliases=("instancing", "instanced", "audience", "background characters", "background people", "bystanders",
+                     "hysteresis", "select_lods"),
             contract={
                 "looks": "from greenware.crowd import assign, select_lods. assign(places, faces=ids, outfits=ids, "
                          "repeat_m=1.5, seed=3) gives each place a face, an outfit and a loop phase, with equal faces "
@@ -1812,6 +1814,12 @@ def _technique_entries() -> list[dict[str, Any]]:
                 "levels": "select_lods(heights_px, [100, 40], previous=levels) gives each copy's level for this frame.",
                 "draw": "The game draws the copies, for example with InstancedMesh in three.js. Offset each copy's "
                         "clip by its phase.",
+                "people": "example:bystanders has twelve dressed adults at three levels in one small file, with a label "
+                          "on each vertex for its kind and limb, so one material tints and moves them all. Its "
+                          "README gives the labels. In a checkout, tools/crowd draws them in three.js.",
+                "pictures": "Faces and cloth can come from pictures made with any image tool, or from none. A checkout has two "
+                            "sheets to start with, in tools/crowd/pictures. "
+                            "The README of example:bystanders has the steps, and its pictures.py checks and fits them.",
                 "bake": "In a checkout, tools/bake_instances.py bakes a clip into textures with a separately installed "
                         "three-vat. See docs/instancing.md.",
             },

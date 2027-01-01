@@ -1,0 +1,12 @@
+{
+  "people": {
+    "file": "crowd-bdbe851a6c78.glb",
+    "bytes": 1007528,
+    "sha256": "bdbe851a6c787fc70d1e5eaa1d49e8059a5dc4090268cc3ce3646b3fae93c4bd"
+  },
+  "places": {
+    "file": "crowd-28bd553ef52d.json",
+    "bytes": 342123,
+    "sha256": "28bd553ef52d508521ef0765e5c0fc1a6432a539ffe7ef2833a2bd03614aedb0"
+  }
+}

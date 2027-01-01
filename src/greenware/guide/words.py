@@ -323,6 +323,8 @@ WORDS: tuple[tuple[str, tuple[str, ...]], ...] = (
     ("face variation", ("technique:figure-families",)),
     ("body type", ("technique:figure-families",)),
     ("character creator", ("technique:figure-families",)),
+    ("bystander", ("technique:crowds",)),
+    ("background people", ("technique:crowds",)),
     ("sound", ("api:gameplay",)),
     ("audio", ("api:gameplay",)),
     ("keyframe", ("api:clip", "api:moves", "api:bone")),

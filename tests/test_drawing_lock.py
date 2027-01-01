@@ -32,6 +32,14 @@ def _later(call):
     return thread, got
 
 
+def _asked(module, path, jobs):
+    """Wait until this many jobs stand in the queue. On a busy machine a thread can take a while to start."""
+    until = time.monotonic() + 5
+    while len(list(module.queue_path(path).glob("*"))) < jobs:
+        assert time.monotonic() < until, "the waiting job has not taken its place in the queue"
+        time.sleep(0.01)
+
+
 def test_four_shared_jobs_run_side_by_side_and_a_fifth_waits_for_a_place(lock):
     module, path = lock
     held = [module.take_shared(path) for _ in range(module.PLACES)]
@@ -48,6 +56,7 @@ def test_a_job_that_runs_alone_waits_for_the_shared_ones_and_keeps_new_ones_out(
     module, path = lock
     place, _ = module.take_shared(path)
     alone, got_alone = _later(lambda: module.take(path))
+    _asked(module, path, 1)
     time.sleep(0.3)
     assert not got_alone, "a job ran alone beside a shared one"
     assert any(module.queue_path(path).iterdir()), "the waiting job has not taken its place in the queue"
@@ -80,8 +89,10 @@ def test_a_shared_job_that_asked_first_goes_before_a_later_job_that_runs_alone(l
     module, path = lock
     first, _ = module.take(path)
     shared, got_shared = _later(lambda: module.take_shared(path))
+    _asked(module, path, 1)
     time.sleep(0.2)
     alone, got_alone = _later(lambda: module.take(path))
+    _asked(module, path, 2)
     time.sleep(0.3)
     assert not got_shared and not got_alone
     module._free(first)
