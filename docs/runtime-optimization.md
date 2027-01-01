@@ -65,6 +65,88 @@ stay in their original PNG form.
   a maximum linear error of half a step. Varying alpha stays in its original representation.
   Compact keeps standard glTF attribute types. Flat-shaded edges stay split.
 
+## Leave out UV sets that no map reads
+
+Greenware stores [named values](behaviours.md) in the UV sets after the first. No glTF material reads those, and a
+viewer copy has no sidecar to say what they mean. A material without any map has no use for its first set either.
+`--omit-unused-uvs`, or `omit_unused_uvs=True`, leaves out every set after the last one that a primitive's own
+material reads. It is off unless you ask, and the usual copy is then byte for byte what it was.
+
+Measured with the balanced profile, mesh compression and `--omit-test`:
+
+| Example | Usual copy | Without unused sets | |
+| --- | ---: | ---: | ---: |
+| Mallotus | 175,588 bytes | 116,504 bytes | −34% |
+| Pipit truck | 297,668 bytes | 216,404 bytes | −27% |
+| Surveyor | 913,788 bytes | 764,928 bytes | −16% |
+| Shelter, most of it a painted map | 1,632,092 bytes | 1,551,672 bytes | −5% |
+
+The decoded mesh shrinks too, by 16 to 41% in these four, which is memory on the graphics card. `omitted_uvs` in the
+report says how many primitives lost each set.
+
+Leave the option off when something outside the glTF material reads a set: wind, a part number or a value of your own
+in a shader, or a set for [baked light](baked-light.md) that no material names. A model without its first set cannot
+be given a texture later. Make another copy from the bundle then.
+
+## Give shadows a mesh of their own
+
+A shadow shows an outline, not seams and buttons, so a much smaller mesh can cast it. The eye never sees that mesh,
+and the detailed one stops casting. It pays when shadows draw a large share of the triangles, as with close figures
+and several shadow-casting lights. To find the most it can save, turn shadows off for a moment and time that first.
+
+It can also save nothing you would notice. In one fighting game, two figures' shadow triangles went from 918,954 to
+48,284. This is the game's own measurement of one pair, at 1440 × 810 with WebGPU on a laptop graphics card:
+
+| Time on the graphics card | Detailed shadows | Small shadow meshes |
+| --- | ---: | ---: |
+| Standing still, median | 2.82 ms | 2.10 ms |
+| Standing still, 95th percentile | 3.47 ms | 4.06 ms |
+| A moving exchange, median | 2.82 ms | 2.82 ms |
+| A moving exchange, 95th percentile | 4.26 ms | 4.13 ms |
+
+**In the moving exchange the median did not change**, with 95% fewer shadow triangles. Time your own busiest scene, in
+[both orders](qa.md#before-you-trust-a-difference), before keeping a second mesh up to date.
+
+In three.js 0.188, put the small mesh on a layer that only the light's camera sees, and let it share the skeleton:
+
+```js
+caster.bind(body.skeleton, body.bindMatrix)
+caster.layers.set(1)
+light.shadow.camera.layers.enable(1)
+caster.castShadow = true
+body.castShadow = false
+```
+
+Then check that it does not break through. Where the small mesh stands outside the one you see, its shadow falls on the
+figure as a dark patch. Pose both, and measure how far the small one is outside. This goes on from the sleeve in
+[Measure how far a reduced skin drifts](retopology.md#measure-how-far-a-reduced-skin-drifts):
+
+```python
+def outside(small, degrees):
+    """Metres the small mesh stands out from the full one: at its corners, and at the middles of its triangles."""
+    seen, caster = posed(full, degrees), posed(small, degrees)
+    a, b, c = seen[full[1]].transpose(1, 0, 2)
+    normals = np.zeros_like(seen)
+    for k in range(3):
+        np.add.at(normals, full[1][:, k], np.cross(b - a, c - a))
+    normals /= np.linalg.norm(normals, axis=1, keepdims=True)
+    found = []
+    for points in (caster, caster[small[1]].mean(axis=1)):
+        hit = project_surface(seen, full[1], points, max_distance=.1)
+        found.append(((points - hit.positions) * hit.sample(normals, unit=True)).sum(axis=1).max())
+    return found
+
+small = sleeve([0, .2, .25, .3, .35, .4, .6], 24)
+print(outside(small, 45))
+thinner = (small[0] * [.9, .9, 1], *small[1:])
+print(outside(thinner, 45))
+```
+
+At 45 degrees the corners stand out by 0.0 mm and the middles of the triangles by 3.5 mm, so corners alone would have
+passed it. The same mesh 10% thinner stays 0.9 mm inside. Keep what is left well below the light's shadow bias, over the
+widest poses of the game, and look at the figure under a low light. A mesh that is too thin lets light through where two
+parts meet.
+
 ## Verify in the destination
 
 Load the file using a WebP-capable glTF loader. For three.js, provide the mesh decoder if
