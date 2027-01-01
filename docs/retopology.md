@@ -98,6 +98,58 @@ Report requested and achieved triangles alongside vertices, material primitives,
 map memory and draw counts in the target. Consolidate compatible materials if draws dominate.
 Do not merge away an independently replaceable layer to meet an arbitrary number.
 
+## Measure how far a reduced skin drifts
+
+A reduced figure can match the original at rest and leave it in a bend. Pose both, then measure from each original
+vertex to the nearest reduced triangle. This sleeve has a joint halfway, and both reduced versions have the same 168
+vertices:
+
+```python
+import numpy as np
+from greenware.motion import Skeleton, deform, rotate
+from greenware.retopology import project_surface
+
+rig = Skeleton(("upper", "lower"), (None, "upper"), [[0, 0, 0], [0, 0, .3]])
+
+def sleeve(heights, sides):
+    z, turn = np.meshgrid(heights, np.arange(sides) * 2 * np.pi / sides, indexing="ij")
+    points = np.column_stack((.05 * np.cos(turn.ravel()), .05 * np.sin(turn.ravel()), z.ravel()))
+    k = np.arange((len(heights) - 1) * sides)
+    side = k // sides * sides + (k + 1) % sides
+    lower = np.clip((points[:, 2] - .25) / .1, 0, 1)
+    faces = np.vstack((np.column_stack((k, side, side + sides)), np.column_stack((k, side + sides, k + sides))))
+    return points, faces, np.column_stack((1 - lower, lower))
+
+def posed(part, degrees):
+    points, _, weights = part
+    return deform(points, np.tile([0, 1], (len(points), 1)), weights, rig.pose({"lower": rotate([1, 0, 0], degrees)}))
+
+full = sleeve(np.linspace(0, .6, 61), 48)
+for name, heights in (("even", np.linspace(0, .6, 7)), ("at the bend", [0, .2, .25, .3, .35, .4, .6])):
+    small = sleeve(heights, 24)
+    for degrees in (0, 45, 90):
+        drift = project_surface(posed(small, degrees), small[1], posed(full, degrees), max_distance=.1).distance_m
+        print(name, degrees, f"{drift.max() * 1000:.1f} mm")
+```
+
+| Rings | At rest | 45 degrees | 90 degrees |
+| --- | ---: | ---: | ---: |
+| Evenly spaced | 0.4 mm | 6.6 mm | 16.1 mm |
+| Close together at the bend | 0.4 mm | 4.8 mm | 8.0 mm |
+
+The pose at rest cannot tell the two apart. Use the part's own joints, weights and furthest poses, and look at the worst
+vertex and where it is, not only at an average.
+
+**If more poses do not help, pin points.** In a fighting game, one figure's reduced mesh was 10.0 mm out at the upper
+arm in an uppercut. Giving the simplifier more punches left that as it was. Keeping 112 more points around the
+shoulder and upper arm brought it to 4.4 mm. `guided_reduce` takes such points as `pinned=`. Both distances are the
+game's own measurements, at the original vertices.
+
+This measures one way only. A reduced triangle that bulges out between the original vertices is missed, so swap the
+two meshes and measure again. `project_surface` needs the `skin` extra, and refuses if any point is further than
+`max_distance`. The nearest surface can also be another layer, such as the body under a sleeve. Measure one shell at a
+time.
+
 ## Check the delivered animation between keys
 
 A safe rest shape can still fold during a bend, even when the faces at both endpoint keys pass.
