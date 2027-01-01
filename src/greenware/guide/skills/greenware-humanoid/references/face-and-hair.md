@@ -1,6 +1,6 @@
 # Finish the face and the hair
 
-Experimental: `greenware.motion.attach` may change between releases.
+Experimental: names and results may change between releases.
 
 Use this once the shape of the head is done. Each step ends in something to measure or to look at.
 
@@ -9,7 +9,7 @@ Use this once the shape of the head is done. Each step ends in something to meas
 A lash, a brow hair or a stitch follows one triangle under its root. Copying the nearest skin's movement to each of its
 points stretches it instead.
 
-```python
+```
 from greenware.motion.attach import attach_to_surface
 
 held = attach_to_surface(skin, triangles, roots, max_distance=.0005,        # metres

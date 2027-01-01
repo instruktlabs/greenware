@@ -1,6 +1,6 @@
 # Lashes, brows, hair and fine marks
 
-Experimental: `greenware.motion.attach` may change between releases.
+Experimental: names and results may change between releases.
 
 Small things on a face go wrong in small ways. A lash floats off a closing lid, a lock of hair gets longer as the head
 turns, a bald spot shows from one side only, and a painted seam turns to blocks up close. Each one has a number you can
@@ -275,7 +275,7 @@ jacket.material("badge", base_color="#b3202a", base_map=picture, alpha_mode="MAS
 
 Read smoothly and cut at a half, this disc is within 0.02 mm of a true circle, where a picture of the filled disc is
 0.58 mm off. Sharp corners become round: a square's were 0.35 mm off. Those figures come from the arrays, before any
-texture compression. The cut itself has no soft edge, so look at it from a distance too.
+texture compression. The cut itself has no soft edge, so look at it in your engine, from a distance too.
 
 ### Draw the line in your own shader
 
