@@ -19,7 +19,7 @@ __all__ = ["MapAgreement", "normal_map_agreement"]
 
 FEWEST = 30   # places that must lean along one side of the picture before its channel gets an answer
 LEVEL = .005  # a map slope below this is level: 128, the middle of an 8-bit channel, is not quite zero
-STEPS = 12    # towards the point straight out from the mesh; each at least halves what is left on slopes up to 45 degrees
+STEPS = 12    # towards the point straight out from the mesh; each at least halves what is left, up to 45 degrees
 
 
 @dataclass(frozen=True)
@@ -67,8 +67,8 @@ def _directions(image):
         raise ValueError(f"image needs uint8 values or fractions from 0 to 1, got {pixels.dtype}")
     pixels = reals(pixels[..., :3], "image")
     if pixels.min() < 0 or pixels.max() > 1:
-        raise ValueError(f"image has fractions from {pixels.min():g} to {pixels.max():g}. Store a direction from -1 to 1 "
-                         "as 0 to 1")
+        raise ValueError(f"image has fractions from {pixels.min():g} to {pixels.max():g}. "
+                         "Store a direction from -1 to 1 as 0 to 1")
     return pixels * 2 - 1
 
 
