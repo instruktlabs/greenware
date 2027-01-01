@@ -179,6 +179,16 @@ def _register_resources(mcp, *, collection: bool = False) -> None:
             )(_make_reader(skill_name, rel))
 
 
+def _long_answers() -> dict[str, int]:
+    """The most characters that discover and source may answer with. Claude Code puts a longer answer than 50,000 in a
+    file, unless the tool says that it can be that long. JSON writes a newline or a quote as two characters, so each
+    limit is doubled, with room for the fields beside the text."""
+    from greenware.guide.catalog import MAX_DETAIL_CHARS
+    from greenware.record.limits import LIMITS
+
+    return {"discover": 2 * MAX_DETAIL_CHARS + 10_000, "source": 2 * LIMITS["source_chars"] + 10_000}
+
+
 def server(everything: bool = False, *, collection: bool = False):
     """The MCP server. It lists the operations for the workspace's declared targets, or every one."""
     from fastmcp import FastMCP
@@ -199,8 +209,10 @@ def server(everything: bool = False, *, collection: bool = False):
     # Exclude those endpoints from registration, even when listing every other tool.
     ops = {key: op for key, op in load_all(collection=collection).items()
            if key not in COLLECTION or op.mcp}
+    long = _long_answers()
     for op in ops.values():
-        mcp.tool(_tool(op), name=op.name, output_schema=None)
+        mcp.tool(_tool(op), name=op.name, output_schema=None,
+                 meta={"anthropic/maxResultSizeChars": long[op.name]} if op.name in long else None)
     mcp.add_middleware(_refusals(ops))
     if not everything:
         mcp.add_middleware(_offered())

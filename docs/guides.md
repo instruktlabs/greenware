@@ -35,6 +35,9 @@ greenware build --program tools/guide_plant.gw.py
 For hair, start each card just inside the scalp and point its normal away from the head. Then turn the head and look at the
 temples, ears and crown.
 
+[Lashes, brows, hair and fine marks](lashes-and-hair.md) covers layers of cards, bare scalp, long hair on a turning head
+and lashes that stay on a moving lid.
+
 ## Shape the paths in Blender
 
 The [bridge](../tools/blender_guides.py) turns named paths into Bézier curves and samples them again after you edit them. It
