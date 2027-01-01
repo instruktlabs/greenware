@@ -107,7 +107,8 @@ def build(p):
     return a
 ```
 
-Play each clip slowly and look from the side and the front. Numbers do not show a stiff or a limping walk.
+Play each clip slowly and look from the side and the front. Numbers do not show a stiff or a limping walk. In `walk`
+the pole stands in the air ahead of the figure, because no hand holds it there.
 
 ## The walk
 
@@ -251,6 +252,8 @@ These came from comparing takes in a fighting game. Greenware does the first fou
 - The walk is for level ground at a steady speed. It has no stairs, slopes, turns, starts, stops or runs.
 - The soles are two points and the line between them. Look closely at a high heel, or a sole that curves up at the toe.
 - An arm that reaches straight back has no best side for its elbow. Keep the path away from there.
+- `review.catches` compares one sample with the next, so a quick step with few samples can be listed without a real
+  jerk. Short legs step quickly. Write the walk again with `hz=120`, and trust what is still listed there.
 - The feet keep their marks at the samples. Between them a player blends the turns, and a planted sole drifts by up to
   0.6 mm at 60 samples a second and 2.2 mm at 30, on a short, a middling and a tall figure. Look again after the game
   compresses its clips.

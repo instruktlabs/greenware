@@ -193,7 +193,8 @@ def test_the_free_foot_tips_a_little_past_its_push_off_and_then_levels(body, sha
 @pytest.mark.parametrize("body", ["plain", *BODIES])
 def test_a_review_of_two_loops_finds_nothing(body, share):
     rig, legs = figure(**BODIES.get(body, {}))
-    # Short legs step quicker. At 60 samples a second their longest step gets 24, and one tick of the shin is flagged.
+    # Short legs step quicker. At 60 samples a second their longest step gets 25, too few to judge: single ticks of the
+    # shin are listed, and none at 72, 120 or 240.
     hz = 72 if body == "short" and share == max(STEPS) else 60
     made = walk(rig, pelvis="hips", trunk="spine", **legs, step=share * (rig.pivots[0, 2] - .02), hz=hz)
     count = len(made.times) - 1
