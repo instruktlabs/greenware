@@ -116,12 +116,15 @@ It warns and changes nothing.
 | Side bend and turn of the whole trunk | 30 and 40 degrees | varies with the person |
 
 The limits are suggestions for trained people. Pass your own with `limits=` for a dancer, a stylised figure or an
-animal. Read the turn of a thigh from the bent knee, as `hip_angles` does. The thigh bone's own roll can be far off.
+animal. The hip is read in the order motion labs use, forward, then out, then turn, so you can set a pose beside a
+paper or a recording. Read the turn of a thigh from the bent knee, as `hip_angles` does. The thigh bone's own roll
+can be far off.
 
-1. **Move the pelvis, not only the leg.** A level pelvis forces the whole kick into one hip. Hold the foot and the
-   chest where they are, and search the tilt, turn and bank of the pelvis for the least total excess over the limits
-   at each key. Let the spine take about half of what is left. Turn the pelvis about the hip of the moving leg, so
-   that the leg keeps its reach.
+1. **Move the pelvis, not only the leg.** A level pelvis forces the whole kick into one hip. In one
+   [recorded head-height kick](https://doi.org/10.6084/m9.figshare.12925757.v1) the hip opened 53 degrees to the side
+   while the pelvis banked 62. Hold the foot and the chest where they are, and search the tilt, turn and bank of the
+   pelvis for the least total excess over the limits at each key. Let the spine take about half of what is left. Turn
+   the pelvis about the hip of the moving leg, so that the leg keeps its reach.
 2. **Scale the path to the leg.** A foot path drawn for one body opens a shorter leg further. Scale its height by leg
    length, then check the shortest and the longest legs, and check that the strike still lands where it should on a
    taller opponent.

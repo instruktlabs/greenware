@@ -1812,7 +1812,8 @@ def _technique_entries() -> list[dict[str, Any]]:
                 "hinge": "two_bone(root, joint, tip, target=, pole=, hinge=axis) rolls both links with the bend. axis is where a "
                          "right-handed turn folds the tip link back at rest: [1, 0, 0] for a knee on a figure that faces -Y.",
                 "measure": "hip_angles(rig, pose, pelvis=, thigh=, shin=, foot=) gives forward, out, turn and slack in "
-                           "degrees. slack is the roll of the thigh bone away from its knee and should be near 0. "
+                           "degrees, in the order motion labs use, so papers and recordings compare directly. "
+                           "slack is the roll of the thigh bone away from its knee and should be near 0. "
                            "trunk_angles(rig, pose, pelvis=, chest=) gives side and trunk_turn.",
                 "warn": "past_range(angles, limits=None) lists what is outside SUGGESTED_RANGE. It never changes a pose.",
                 "correct": "Open the pelvis into the move with the foot and chest held, and scale the foot's path to the "

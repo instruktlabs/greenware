@@ -96,6 +96,46 @@ def test_hip_angles_have_the_same_signs_on_both_legs(side):
     assert _angles(rig).turn is None and _angles(rig).slack is None  # a straight leg shows no turn
 
 
+# One adult's right leg at its widest in six recorded karate kicks: the thigh's turn in the pelvis as x, y, z, w,
+# then the forward, out and turn that the motion lab's own software gave for that frame.
+# B0367 version 1, CC0, https://doi.org/10.6084/m9.figshare.12925757.v1
+RECORDED = {
+    "front, pad": ([-.4706, .2154, -.0278, .8552], [59.6, 23.2, -9.7]),
+    "low, pad": ([-.0347, .3561, .0948, .9290], [10.1, 40.9, -15.4]),
+    "high, pad": ([-.2545, .4688, -.0188, .8457], [43.8, 53.4, -20.3]),
+    "front, air": ([-.6486, .2760, -.0625, .7065], [89.6, 28.1, -17.8]),
+    "low, air": ([-.3955, .3835, -.0454, .8334], [57.8, 42.5, -18.0]),
+    "high, air": ([-.5096, .4642, -.1433, .7101], [85.2, 53.6, -27.1]),
+}
+
+
+def _turned(x, y, z, w):
+    return rotate([x, y, z], 2 * np.degrees(np.arctan2(np.linalg.norm([x, y, z]), w)))
+
+
+@pytest.mark.parametrize("side", [-1, 1])
+@pytest.mark.parametrize("kick", RECORDED)
+def test_hip_angles_agree_with_a_motion_lab(kick, side):
+    (x, y, z, w), lab = RECORDED[kick]
+    rig = Skeleton(("hips", "thigh", "shin", "foot"), (None, "hips", "thigh", "shin"),
+                   [[0, 0, 1], [.1 * side, 0, .9], [.1 * side, 0, .5], [.1 * side, 0, .08]])
+    # The recorded leg is the right one. Its mirror image must read the same on the left.
+    thigh = _turned(x, -y * side, -z * side, w)
+    read = _angles(rig, hips=rotate([1, 2, 3], 40), thigh=thigh, shin=rotate([1, 0, 0], 70))
+    np.testing.assert_allclose([read.forward, read.out, read.turn], lab, atol=.1)
+    assert read.slack == pytest.approx(0, abs=1e-6)
+
+
+def test_a_leg_straight_out_to_the_side_reads_calmly():
+    # Forward has no meaning there, so a hair's breadth either way must not swing it from front to back.
+    rig, fold = _leg(), rotate([1, 0, 0], 60)
+    for wide in (88, 92):
+        for ahead in (-3, 3):
+            read = _angles(rig, thigh=rotate([1, 0, 0], ahead) @ rotate([0, 1, 0], -wide), shin=fold)
+            assert read.out > 84 and abs(read.forward) < 25 and read.turn is None
+            assert [line.split()[0] for line in past_range(read)] == ["out"]
+
+
 def test_the_pelvis_takes_part_of_a_kick_off_the_hip():
     rig = _leg()
     thigh, fold, tilt = rotate([1, 0, 0], 70), rotate([1, 0, 0], 60), rotate([1, 0, 0], 50)
