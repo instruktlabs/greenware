@@ -10,7 +10,7 @@ from dataclasses import dataclass
 import numpy as np
 
 from .bind import Skeleton
-from .ik import _alignment, _unit, _vector
+from .ik import _unit, _vector
 
 # Where to look twice, in degrees. Resting adults reach less, and a fast kick by a trained person
 # reaches further. docs/rigging.md gives the sources.
@@ -27,10 +27,14 @@ SUGGESTED_RANGE = {
 class HipAngles:
     """One thigh in the pelvis, in degrees. Zero is the resting pose with the thigh straight down.
 
-    `forward` is negative behind the body. `out` is negative across the midline. `turn` is positive with
-    the knee turned outward, read from the plane of the bent knee, and None when the knee is too straight
-    to show one. `slack` is how far the thigh bone's own roll sits from that plane, which should be
-    near zero.
+    The order is the one motion labs use, forward, then out, then turn, so a figure from a paper or a
+    recording compares directly. `forward` is negative behind the body. `out` is negative across the
+    midline. `turn` is positive with the knee turned outward, read from the plane of the bent knee, and
+    None when the knee is too straight to show one. Near straight out to the side `forward` and `turn`
+    stop meaning anything, so past 75 degrees of `out` the first fades to 0 and the second is None.
+    `out` never passes 90. A thigh raised higher than that to the side reads as `out` coming back down
+    with `forward` near 180, so a `forward` like that means the leg is too high to the side.
+    `slack` is how far the thigh bone's own roll sits from the knee's plane, which should be near zero.
     """
     forward: float
     out: float
@@ -75,21 +79,19 @@ def hip_angles(rig: Skeleton, pose, *, pelvis: str, thigh: str, shin: str, foot:
     turned = [to @ pose[at[name]][:3, :3] for name in (thigh, shin)]
     along = _unit(turned[0] @ (knee - hip))
     below = _unit(turned[1] @ (ankle - knee))
-    swing = np.degrees(np.arccos(np.clip(along @ -up, -1., 1.)))
-    flat = np.array([along @ front, along @ left])
-    flat *= swing / max(np.linalg.norm(flat), 1.e-9)
     side = 1. if (hip - rig.pivots[at[pelvis]]) @ left >= 0 else -1.
+    out = side * np.degrees(np.arcsin(np.clip(along @ left, -1., 1.)))
+    clear = min(1., (90. - abs(out)) / 15.)
+    forward = clear * np.degrees(np.arctan2(along @ front, along @ -up))
     hinge = np.cross(along, below)
     turn = slack = None
     if np.linalg.norm(hinge) > np.sin(np.radians(12.)) or along @ below < 0:
-        rest = _unit(knee - hip)
-        level = _square(left, rest)
-        # The hinge a knee has when the thigh swings there by the shortest way, then the one it has.
-        plain = _square(_alignment(rest, along, left) @ level, along)
-        own = _square(turned[0] @ level, along)
-        turn = side * _degrees(hinge, plain, along)
+        # Going forward and then out leaves the knee's hinge level with the pelvis.
+        if clear == 1.:
+            turn = side * _degrees(hinge, _square(left, along), along)
+        own = _square(turned[0] @ _square(left, _unit(knee - hip)), along)
         slack = _degrees(own, hinge, along)
-    return HipAngles(float(flat[0]), float(side * flat[1]), turn, slack)
+    return HipAngles(float(forward), float(out), turn, slack)
 
 
 def trunk_angles(rig: Skeleton, pose, *, pelvis: str, chest: str,

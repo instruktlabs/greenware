@@ -1693,6 +1693,179 @@ def _deformation_tools_entry() -> dict[str, Any]:
     )
 
 
+def _motion_checks_entry() -> dict[str, Any]:
+    return _entry(
+        "technique:motion-checks",
+        "technique",
+        "Slides, catches and floating in a clip",
+        "Measure a sampled clip: foot travel in each stance, one-frame catches, jumps that do not fall. Experimental.",
+        tags=("technique", "animation", "clip", "walk", "jump"),
+        aliases=("foot slide", "foot_travel", "catches", "free_fall"),
+        contract={
+            "read": "In greenware.motion.review. rig = Skeleton.from_built(asset), poses = [asset.pose('walk', t) for t in "
+                    "times]. For a take, rig, times, poses = from_take(take) and up=(0, 1, 0).",
+            "feet": "foot_travel(times, carried(rig, poses, {'foot_L': sole_points})) gives mm for each stance. "
+                    "Give velocity= for a walk in place.",
+            "catches": "catches(times, turns(rig, poses), leave_out=[...]) names joint and time. blip and jump are faults. "
+                       "snap is a landing or a hit: leave out the ones you meant.",
+            "jumps": "free_fall(times, body_centre(joints), airborne). The pelvis alone misleads.",
+            "walk": "beside_walk(walk_measures(...)) is a guide for a neutral walk, never a pass mark.",
+            "verify": "Play the clip at full speed too. See docs/motion-checks.md.",
+        },
+        example="stances = foot_travel(times, carried(rig, poses, soles))\n"
+                "print(*catches(times, turns(rig, poses)), sep='\\n')",
+    )
+
+
+def _posed_surface_entry() -> dict[str, Any]:
+    from greenware.measure import posed
+
+    return _entry(
+        "technique:posed-surface",
+        "technique",
+        "Check a dressed body in its poses",
+        "Find lost volume, new crossings, inside-out cloth, drifting clothes and bones that pull the skin apart.",
+        tags=("technique", "deformation", "clothing", "crossing"),
+        aliases=("posed_volume", "new_crossings", "inside_out", "cloth_drift", "pulled_apart"),
+        contract={
+            "status": "Experimental: names and results may change between releases.",
+            "import": "from greenware.measure import posed. Positions in metres, at rest and from motion.deform.",
+            "surface": _signatures(posed, "posed_volume", "new_crossings"),
+            "clothes": _signatures(posed, "inside_out", "cloth_drift"),
+            "bones at fault": _signatures(posed, "pulled_apart"),
+        },
+        limitations=("seen can miss an opening narrower than 18 degrees. Raise views.",
+                     "inside_out needs single-sided cloth."),
+        example="found = posed.new_crossings(rest, now, faces); print(found.at[found.seen > .1])",
+    )
+
+
+def _lashes_and_hair_entry() -> dict[str, Any]:
+    from greenware.motion import attach
+
+    return _entry(
+        "technique:lashes-and-hair",
+        "technique",
+        "Lashes, hair and fine marks",
+        "Keep lashes, brow hairs and stitches on a moving lid or cloth, layer hair cards, draw fine marks that stay sharp.",
+        tags=("technique", "experimental", "character", "face", "hair"),
+        aliases=("eyelash", "eyebrow", "stitches", "hairline", "bald spot", "stitch", "brow hair", "attach_to_surface"),
+        contract={
+            "status": "Experimental: names and results may change between releases.",
+            "attach": "greenware.motion." + _signatures(attach, "attach_to_surface") + ". Then .pose(vertices) gives "
+                      "roots and turns, .carry(vertices, points, root) whole lashes.",
+            "shape keys": "full - rest at w, and half - (rest + full) / 2 at 4 * w * (1 - w).",
+            "hair": "Cap, dark underlayer, volume, edge cards, flyaways. Count bare scalp with picking.pick_surface.",
+            "marks": "Split the mesh at a colour border, lay strips for stitches, or cut out a distance picture.",
+            "guide": "references/face-and-hair.md in the greenware-humanoid skill",
+        },
+        limitations=("Lashes that cross are not found.",),
+        example="held = attach.attach_to_surface(skin, faces, roots, max_distance=.0005)",
+    )
+
+
+def _normal_map_entry() -> dict[str, Any]:
+    from greenware.measure import normal_maps
+
+    return _entry(
+        "technique:normal-map-check",
+        "technique",
+        "Check a baked normal map against the detailed surface",
+        "Say whether a normal map leans the way the detailed mesh does, channel by channel, and how deep its relief is.",
+        tags=("technique", "normal map", "bake", "check"),
+        aliases=("normal_map_agreement", "flipped green", "bake check"),
+        contract={
+            "status": "Experimental: names and results may change between releases.",
+            "import": "from greenware.measure import normal_maps. Meshes as greenware.read(bundle) gives them, the image "
+                      "as rows of texels, V = 0 first.",
+            "call": _signatures(normal_maps, "normal_map_agreement"),
+            "result": "agree, red, green: shares from 0 to 1. Near 0 in one channel is a flip, near a half is the wrong "
+                      "picture. NaN: too little leans that way. strength: 1 is the same depth.",
+        },
+        limitations=("Needs the skin extra. Both meshes in one place and one unit. Compares directions, not pixels.",),
+        example="normal_maps.normal_map_agreement(part.positions, part.indices, part.normals, part.uv0, image, detail, "
+                "faces, max_distance=.01).green",
+    )
+
+
+def _broken_pieces_entry() -> dict[str, Any]:
+    from greenware.geom import breaks
+
+    return _entry(
+        "technique:broken-pieces",
+        "technique",
+        "Break a solid into two pieces that fit",
+        "Snap a plank, crack a pillar or split a casting into two closed pieces with matching broken faces.",
+        tags=("technique", "broken", "fracture", "boolean", "damage"),
+        aliases=("break_apart", "snapped", "splinters", "shatter", "destructible", "broken in two"),
+        contract={
+            "call": _signatures(breaks, "break_apart"),
+            "import": "from greenware.geom.breaks import break_apart",
+            "pieces": "behind, ahead: each has solid (closed), or outside and broken as two open parts so the broken "
+                      "face takes its own material, and volume in cubic metres.",
+            "rough": "metres either side of the break. Add grain=(x, y, z) for splinters. Leave it out for stone.",
+            "swap": "One bundle per piece, each with its own collider and mass, swapped in by the game. Damage "
+                    "states share one collision. See docs/broken-pieces.md.",
+        },
+        limitations=("Two pieces only. A break that leaves a third is refused. Experimental: names and results may "
+                     "change.",),
+        example="stub, tip = break_apart(box(1, .1, .02), at=(0, 0, 0), along=(1, 0, 0), rough=.03, grain=(1, 0, 0))",
+    )
+
+
+def _fit_checks_entry() -> dict[str, Any]:
+    from greenware.measure import colliders, fit
+
+    return _entry(
+        "technique:fit-checks",
+        "technique",
+        "Check that things fit, and what they weigh",
+        "Compare contact shapes with the drawn surface, clear a door through its whole swing, fit colliders along a bend.",
+        tags=("technique", "collider", "clearance", "joint", "mass"),
+        aliases=("collider fit", "curved collider", "compound collider"),
+        contract={
+            "status": "Experimental: names and results may change between releases.",
+            "shapes": f"{_signatures(fit, 'collider_fit')}, both ways",
+            "travel": f"{_signatures(fit, 'joint_clearance')}: gap, at and a proven bound. fit.travel_clearance takes "
+                      "arrays.",
+            "pieces": f"{_signatures(colliders, 'fit_capsules', 'fit_boxes', 'fill_outline')}, for "
+                      "a.collider(**piece, name=)",
+            "mass": f"{_signatures(fit, 'asset_mass')}, from your own kg per cubic metre",
+            "guide": "docs/fit-checks.md",
+        },
+        limitations=("It reports and never fails a build.",),
+        example="joint_clearance('out/cabinet', 'door').gap",
+    )
+
+
+def _walk_and_hold_entry() -> dict[str, Any]:
+    from greenware.motion import holds
+
+    return _entry(
+        "technique:walk-and-hold",
+        "technique",
+        "Walk, and hold something with both hands",
+        "Write a looping walk that rolls from heel to toe, and keep one or two hands fixed to a moving object.",
+        tags=("technique", "skeleton", "motion", "character", "clip"),
+        aliases=("walk cycle", "gait", "carry a crate", "two-handed grip"),
+        contract={
+            "status": "Experimental: names and results may change between releases.",
+            "walk": "from greenware.motion.walk import Leg, walk. walk(rig, pelvis=, left=Leg(thigh, shin, foot, heel, "
+                    "toe, toes), right=, step=, pace=, trunk=) gives times, rotations and translations for asset.clip, "
+                    "one loop on the spot. Move the figure by travel a loop.",
+            "hold": "from greenware.motion.holds import Arm, Grip, hold, release. hold(rig, path, chest=, arms=, "
+                    "grips=, give='object' or 'chest', on=, prop=, held=) solves both arms from the object's path. "
+                    "Read moved, lean, elbows and wrists.",
+            "one hand": f"{_signatures(holds, 'release')}: a hand's share as it lets go",
+            "exported": "greenware.motion.walk.joint_tracks(rig, rotations, translations) gives performance() tracks.",
+            "guide": "docs/walking-and-holding.md",
+        },
+        limitations=("Level ground, steady pace, steps up to 0.8 of hip height. Nothing stops limbs or the object "
+                     "passing through the body.",),
+        example="steps = walk(rig, pelvis='hips', left=left, right=right, trunk='chest')",
+    )
+
+
 def _technique_entries() -> list[dict[str, Any]]:
     from greenware.guide.texture_examples import examples
     from greenware.measure import bends, proportions
@@ -1761,14 +1934,13 @@ def _technique_entries() -> list[dict[str, Any]]:
             contract={
                 "bones": "Mend the weights first. Then add near and far with bone(): children of the parent, with the "
                          "child's own at= and toward=, and no role.",
-                "shares": "t is the child's old share and s = 3t. Parent, near, far, child: s <= .5 gives 1-s, s, 0, 0. "
-                          "s >= 2.5 gives 0, 0, 3-s, s-2. Otherwise k = round(s), d = s-k, and k-1, k, k+1 get "
-                          "(.5-d)**2/2, .75-d*d, (.5+d)**2/2.",
+                "shares": "turn_shares(t) of greenware.motion.shares (experimental), with t the child's old share, gives "
+                          "parent, near, far, child. For a forearm twist, t is the distance along it.",
                 "layers": "The same shares on skin, clothes, footwear and shadow mesh, by mesh(weights=) or skin(over=). "
                           "Automatic and smooth weights do not work with helpers.",
-                "motion": "Near and far turn 1/3 and 2/3 of the child's turn from rest. Key them in every clip, and again "
-                          "after a retarget: without tracks they stay at rest, which is worse than none. At a hip, share "
-                          "swing and twist separately.",
+                "motion": "Near and far turn part_turn(q, 1/3) and part_turn(q, 2/3) of the child's turn q from rest. Key "
+                          "them in every clip, and again after a retarget: without tracks they stay at rest, which is "
+                          "worse than none. axis= and twist= share a twist apart from the swing, as a hip needs.",
                 "verify": "Pose the deepest bend with greenware.read(bundle).pose(clip, t), not the test sweep.",
             },
             limitations=("The crease gets tighter and the surface can meet itself.",),
@@ -1812,7 +1984,8 @@ def _technique_entries() -> list[dict[str, Any]]:
                 "hinge": "two_bone(root, joint, tip, target=, pole=, hinge=axis) rolls both links with the bend. axis is where a "
                          "right-handed turn folds the tip link back at rest: [1, 0, 0] for a knee on a figure that faces -Y.",
                 "measure": "hip_angles(rig, pose, pelvis=, thigh=, shin=, foot=) gives forward, out, turn and slack in "
-                           "degrees. slack is the roll of the thigh bone away from its knee and should be near 0. "
+                           "degrees, in the order motion labs use, so papers and recordings compare directly. "
+                           "slack is the roll of the thigh bone away from its knee and should be near 0. "
                            "trunk_angles(rig, pose, pelvis=, chest=) gives side and trunk_turn.",
                 "warn": "past_range(angles, limits=None) lists what is outside SUGGESTED_RANGE. It never changes a pose.",
                 "correct": "Open the pelvis into the move with the foot and chest held, and scale the foot's path to the "
@@ -2023,6 +2196,13 @@ def _technique_entries() -> list[dict[str, Any]]:
         ),
         _surface_tools_entry(),
         _deformation_tools_entry(),
+        _posed_surface_entry(),
+        _motion_checks_entry(),
+        _lashes_and_hair_entry(),
+        _normal_map_entry(),
+        _broken_pieces_entry(),
+        _fit_checks_entry(),
+        _walk_and_hold_entry(),
     ]
 
 
@@ -2306,6 +2486,10 @@ def _operation_extras() -> dict[str, dict[str, str]]:
                       f"extremes makes 1 to {MOST_BUILDS} builds and names any the cap left out",
             "example": "build(program='programs/crate.gw.py', params={'width': 0.5})",
             "aliases": ("extremes", "variants", "each parameter", "parameter range"),
+        },
+        "api:build_many": {
+            "example": "build_many(programs=['programs/props'])",
+            "aliases": ("batch build", "build all", "build a folder", "many programs", "rebuild changed"),
         },
         "api:discover": {
             "limits": f"a search gives {searched} matches unless limit (1 to {MAX_SEARCH_LIMIT}) asks for fewer; "

@@ -128,7 +128,8 @@ Keep the report and source private. Check the licence and give any required cred
   vertex colours and directions. All preserve positions, UVs, joints, weights and authored keys.
 - Read `required`. Supply MeshoptDecoder when listed, or try `--no-meshopt` without Node.
   A WebP texture requires support in the loader and browser. Use `--omit-test` to leave the
-  default diagnostic sweep out of the viewer. Use `--level 1` for an existing asset far level.
+  default diagnostic sweep out of the viewer. `--omit-unused-uvs` also leaves out UV sets that no map
+  reads. Keep them if your own shader uses a named value. Use `--level 1` for an existing asset far level.
 - Compare `output_bytes` with `rgba_mip_bytes` and inspect the largest `images` rows.
   Check highlights, seams and silhouettes up close and moving away. Play each action in the
   destination, including between contact keys. Compare render calls there. A smaller file

@@ -6,7 +6,7 @@ Use these when the part is right at rest and wrong when it bends, and neither be
 They are NumPy helpers in `greenware.motion`, and `posed` is in `greenware.measure`. They take positions from
 `deform(...)` or a built clip and return measurements or offsets. Greenware does not put the offsets in a bundle: add
 them as shape keys in the engine.
-`discover("deformation correctives")` gives the signatures of those in `greenware.motion`, and `help(posed)` the rest.
+`discover(ids=["technique:deformation-correctives", "technique:posed-surface"])` gives the signatures.
 
 | Question or fault | Use |
 | --- | --- |
