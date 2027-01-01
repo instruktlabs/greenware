@@ -74,7 +74,13 @@ class Bend:
     fallback: bool
 
 
-def two_bone(root, joint, tip, *, target, pole) -> Bend:
+def _frame(along, hinge):
+    y = _unit(along)
+    x = _unit(hinge - y * (hinge @ y))
+    return np.column_stack((x, y, np.cross(x, y)))
+
+
+def two_bone(root, joint, tip, *, target, pole, hinge=None) -> Bend:
     """Aim the tip at target while bending the middle joint toward a pole point.
 
     Supply all five positions in one unrotated bind space. If the chain
@@ -82,6 +88,12 @@ def two_bone(root, joint, tip, *, target, pole) -> Bend:
     its inverse. Excess reach is clamped without stretching. A collinear
     pole falls back to the bind bend or a deterministic perpendicular.
     Apply upper about root and lower about joint, in that hierarchy.
+
+    Without `hinge`, each link takes the shortest turn to its new direction. That leaves the
+    upper link rolled away from the bend whenever the pole is off to one side, so the joint bends
+    sideways and the skin between them is wrung. For a knee or an elbow, give `hinge`: the axis
+    it bends about at rest, where a right-handed turn folds the tip link back. Both links then
+    roll with the bend. The solved positions are the same.
     """
     root = _vector(root, "root")
     joint = _vector(joint, "joint")
@@ -121,6 +133,14 @@ def two_bone(root, joint, tip, *, target, pole) -> Bend:
         corner = root + along * axis + height * side
     end = root + extent * axis
     normal = np.cross(axis, side)
+    if hinge is not None:
+        hinge = _vector(hinge, "hinge")
+        if min(np.linalg.norm(np.cross(hinge, v)) / np.linalg.norm(v) for v in (first, second)) <= \
+                .1 * np.linalg.norm(hinge) or not np.linalg.norm(hinge):
+            raise ValueError("hinge must point across both links, not along one")
+        upper = _frame(corner - root, -normal) @ _frame(first, hinge).T
+        lower = upper.T @ _frame(end - corner, -normal) @ _frame(second, hinge).T
+        return Bend(upper, lower, corner, end, float(np.linalg.norm(end - target)), fallback)
     upper = _alignment(first, corner - root, normal)
     lower = _alignment(second, upper.T @ (end - corner), upper.T @ normal)
     return Bend(upper, lower, corner, end, float(np.linalg.norm(end - target)), fallback)

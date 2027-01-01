@@ -34,6 +34,17 @@ results in `.greenware/notes.md`, tell the user and try another route if possibl
 - Change the fit of a finished outfit with one function of position that the body and every garment pass through. Layers then keep their order. Moving one layer alone opens gaps where it overlapped another.
 - Establish a stable skin-driven outfit before enabling simulation. Fit collision capsules to the exported body. Check cloth in the same pose sequence with simulation off and on. Measure edge stretch against garment rest lengths and inspect slipping, clipping and pins. Include a usable skinned outfit when compute support is unavailable.
 
+## Keep skin and soft tissue natural
+
+Look at the chest, spine, shin, shoulder and ankle from half a metre, in colour and in clay. Shading can hide a ridge or invent one. Compare the lightest and the darkest skin, women and men.
+
+- **No corner at the midline.** A section written in `abs(x)` meets its mirror image at a corner, which shows as a folded line down the breastbone and spine. Round the floor of the fold over about 5 to 12 mm. Smoothing also fills it: on nine women it took away a quarter of the depth between the breasts. Measure the depth before and after and give it back over a wider, rounded dip, so that cleavage stays as noticeable with soft sides. Give clothing over it the same change, pulled a little straighter, then look steeply down the neckline. Skin that ends just under a hem can leave a gap there, so run it further down. For a single hard crease on a finished mesh, `soften_folds` in `greenware.measure.patch` opens it.
+- **No flat-sided limbs.** Around a shin the surface should turn steadily. On 18 fighters, 31 to 37 degrees of turn within 12 degrees of bearing read as a ridge from knee to ankle, and 21 to 27 did not.
+- **Relief at its real size.** Skin furrows are [0.005 to 0.1 mm deep](https://pmc.ncbi.nlm.nih.gov/articles/PMC9838641). A colour patch used as height, or a pore map stretched over a body, reads as dents. Let patches change colour only.
+- **Sweat as a film.** Small mirror-smooth beads turn black where they do not face a light and look like pits on dark skin. Vary the roughness gently instead.
+- **Shade from shape.** Work out how much light a fold loses from how deep it lies. Do not paint a line. Use less of it on the darkest skin, where it would hide the form.
+- **Hair along the limb.** Lean body hair one way, vary its length, and thin it out up the thigh. Two crossed layers read as scratches.
+
 ## Validate the exported character
 
 1. Start with a neutral turntable, then inspect shoulder raise, elbow flex, fist closure, a walking step and a planted turn. Review the actual exported GLB in the target viewer. Check knees from the side, swing arms against the opposite leg, and follow the support foot through contact and lift.

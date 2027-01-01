@@ -48,8 +48,96 @@ The resulting turns go directly on the upper and lower bones. Do not apply the u
 The solver preserves segment lengths. It projects impossible targets to the reachable range and
 reports the distance in `error_m`. The deterministic fallback resolves a collinear pole or missing
 direction. When the chain is straight, give it a small bend and a stable pole before interpolation.
-Test for abrupt changes of side. Limits, body balance, joint twist and contact timing are author
-choices. A human knee, a bird's leg and a folding cab do not share them.
+Test for abrupt changes of side. Limits, body balance and contact timing are author choices. A human
+knee, a bird's leg and a folding cab do not share them. For a knee or an elbow, also give the solver
+its [hinge](#let-the-thigh-turn-with-the-knee).
+
+### Let the thigh turn with the knee
+
+A solver can put the knee in the right place and still leave the thigh bone rolled. Each link takes the shortest
+turn to its new direction, which ignores the way the knee bends. With the pole off to one side the knee then bends
+sideways, and the skin between the hip and the knee is wrung like a cloth. It looks like bad weights, and no weights
+mend it. Give `two_bone` the axis that the knee bends about at rest:
+
+```python
+from greenware.motion import Skeleton, hip_angles, past_range, two_bone
+
+leg = Skeleton(("hips", "thigh", "shin", "foot"), (None, "hips", "thigh", "shin"),
+               [[0, 0, 1], [.1, 0, .9], [.1, -.01, .5], [.1, 0, .08]])  # a left leg that faces -Y
+MOVES = {"step ahead": ([.1, -.3, .25], [.1, -1, .55]),
+         "knee out": ([.15, -.3, .3], [.45, -.8, .6]),
+         "round kick": ([.72, -.3, .85], [.5, -.3, 1.6])}
+
+def hip(move, hinge):
+    target, pole = MOVES[move]
+    bend = two_bone(*leg.pivots[1:], target=target, pole=pole, hinge=hinge)
+    pose = leg.pose({"thigh": bend.upper, "shin": bend.lower})
+    return hip_angles(leg, pose, pelvis="hips", thigh="thigh", shin="shin", foot="foot")
+
+for move in MOVES:
+    plain, hinged = hip(move, None), hip(move, [1, 0, 0])
+    print(move, round(abs(plain.slack)), "->", round(abs(hinged.slack)), past_range(hinged))
+```
+
+| Move | Thigh bone off its own knee | With `hinge` |
+| --- | --- | --- |
+| step ahead | 0 degrees | 0 degrees |
+| knee out | 31 degrees | 0 degrees |
+| round kick | 49 degrees | 0 degrees |
+
+- The hinge is the axis about which a right-handed turn folds the lower link back. For a knee on a figure that faces
+  -Y it is +X on both legs. An elbow that hangs down folds the other way, so its hinge is -X.
+- The joint positions are the same with and without it. Give the foot its own turn afterwards, because the shin now
+  rolls too.
+- On a rig you cannot solve again, such as a game's own animation, put a surface bone at the hip as a child of the
+  thigh. Turn it about the thigh's length until it lines up with the knee, and move the thigh's weights to it. Keep
+  trusting the knee until it is within about 5 to 15 degrees of straight, then ease to the foot's direction.
+- The hip takes the turn, so share it there with [helper bones](#keep-a-deep-bend-full-with-helper-bones). A limp leg
+  can roll right round. Turn the surface by 0.9 times the sine of the angle there, so that it never jumps at half a turn.
+
+On dressed fighters this was the cause of most of what looked like poor skinning. In a high kick the thigh bones of
+all 18, women and men, sat 97 to 117 degrees off the knee. The skin between the top of the thigh and the knee wound
+round by 69 to 89 degrees. With the surface turned to the knee it winds by 11 to 13 there, and by 2 to 4 in a low or
+spinning kick.
+
+### Check the pose before the skin
+
+No skin makes an impossible angle look natural. Before you change weights, padding or a garment, measure the pose.
+`hip_angles` and `trunk_angles` read one pose of a rig, and `past_range` lists what lies outside `SUGGESTED_RANGE`.
+It warns and changes nothing.
+
+| Angle | Look twice past | Resting adults reach about |
+| --- | --- | --- |
+| Thigh behind the body | 25 degrees | [17](https://pmc.ncbi.nlm.nih.gov/articles/PMC8167346/) |
+| Thigh in front | 115 degrees | 128, measured with the knee bent |
+| Thigh out to the side | 50 degrees | 33 |
+| Thigh across the midline | 25 degrees | 14 |
+| Turn of the thigh, either way | 40 degrees | 42 to 44, or [inward 38 for women and 29 for men](https://pmc.ncbi.nlm.nih.gov/articles/PMC6089031/) in college athletes |
+| Side bend and turn of the whole trunk | 30 and 40 degrees | varies with the person |
+
+The limits are suggestions for trained people. Pass your own with `limits=` for a dancer, a stylised figure or an
+animal. Read the turn of a thigh from the bent knee, as `hip_angles` does. The thigh bone's own roll can be far off.
+
+1. **Move the pelvis, not only the leg.** A level pelvis forces the whole kick into one hip. Hold the foot and the
+   chest where they are, and search the tilt, turn and bank of the pelvis for the least total excess over the limits
+   at each key. Let the spine take about half of what is left. Turn the pelvis about the hip of the moving leg, so
+   that the leg keeps its reach.
+2. **Scale the path to the leg.** A foot path drawn for one body opens a shorter leg further. Scale its height by leg
+   length, then check the shortest and the longest legs, and check that the strike still lands where it should on a
+   taller opponent.
+3. **Ease the knee with the foot.** When a planted foot is handed from one solver to another, blend the direction of
+   the knee over the same time. A knee that switches at the end jumps in one frame.
+4. **Then mend the surface**, in the order weights, helper bones, corrective offsets.
+5. **Test every correction again, switched off, after the pose or the roll changes.** On the same fighters a tuck
+   under the seat and flesh that lagged behind the outer hip both looked necessary while the thigh was wrung. Once it
+   turned with the knee, both made the shape worse and were removed.
+6. **Judge it beside the same body standing**, in the same view and light with the camera fixed to the bone. Use a
+   light, a short and a heavy body. A groove between two muscles belongs there if it is also there at rest and stays
+   straight.
+
+A muscle can have a bone of its own, at its belly, that swells a little with effort. For a glute, 8% at full drive
+back and out was enough. Keep it inside the outline of the muscle. Used to fill a gap, it pushes out a ridge on a
+fuller body.
 
 ### Fit and flex
 
@@ -178,17 +266,20 @@ two dressed characters the hips used 1/3 and 2/3 of the swing, with .12 and .45 
 follows a twisting thigh. In a front kick the worst 5% of the seat went from 43% of its distance from the hip joint to 92%
 on one, and from 47% to 93% on the other.
 
-**Know what it costs.** A fuller joint has less room, so its surface can now meet itself and its crease is tighter. In
-a spinning kick, with the leg swung back and twisted, visible inside-out cloth rose from 0.98 to 1.66 cm² on one
-character and from 0.84 to 2.08 cm² on another. Strongly compressed triangles in the crease went from about 2% to 6%
-in high kicks. A narrow hand-over gains less: over 10 cm, on 31 rings of 24 points, this sleeve at 130 degrees has
-3.8% of its triangles squeezed below half their length with helpers and 3.2% without.
+**Know what it costs.** A fuller joint has less room, so its surface can now meet itself and its crease is tighter.
+In a spinning kick, with the leg swung back and twisted, visible inside-out cloth rose from 0.98 to 1.66 cm² on one
+character and from 0.84 to 2.08 cm² on another. Strongly compressed triangles in the crease went from about 2% to
+6% in high kicks. Most of that came from the pose. With the thigh [turned with the
+knee](#let-the-thigh-turn-with-the-knee) and the pelvis opened into the kick, the cloth showed 0.31 and 0.33 cm². A
+narrow hand-over gains less: over 10 cm, on 31 rings of 24 points, this sleeve at 130 degrees has 3.8% of its
+triangles squeezed below half their length with helpers and 3.2% without.
 
 - Plan a contact where the surface now meets, such as the midline between the thighs, and a small press where the thigh meets
   the belly.
 - A crease that runs out to the outline looks like a sharp point. Give the sides of the joint part of the wide fold at its
   back, so that the crease ends inside the outline. Rescaling the ring at the fold barely helps.
-- Helpers change only the surface. If a joint folds further than a real one, correct the pose.
+- Helpers change only the surface. If a joint folds further than a real one,
+  [correct the pose](#check-the-pose-before-the-skin) first.
 - Bones and weights look the same on every renderer. A correction that only runs in GPU compute is missing on the fallback.
 
 **Measure more than one thing**, because one can improve while another gets worse: the distance kept from the joint,
