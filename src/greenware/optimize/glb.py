@@ -92,8 +92,8 @@ def _leave_out_unread_uvs(doc):
     gone = {}
     for mesh in doc["meshes"]:
         for prim in mesh["primitives"]:
-            read = [binding.get("texCoord", 0) for binding, _ in
-                    _bindings({"materials": [doc["materials"][prim["material"]]]})]
+            own = [doc["materials"][prim["material"]]] if "material" in prim else []
+            read = [binding.get("texCoord", 0) for binding, _ in _bindings({"materials": own})]
             kept = max(read, default=-1) + 1  # glTF numbers the sets from 0 with no gap
             for name in [n for n in prim["attributes"] if n.startswith("TEXCOORD_")]:
                 if int(name.removeprefix("TEXCOORD_")) >= kept:

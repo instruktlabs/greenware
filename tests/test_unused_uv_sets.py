@@ -124,6 +124,13 @@ def test_a_set_two_primitives_share_stays_for_the_one_that_reads_it():
     np.testing.assert_array_equal(accessor(doc, binary, printed["attributes"]["TEXCOORD_0"]), [[0, 0], [1, 0], [0, 1]])
 
 
+def test_a_primitive_without_a_material_reads_none():
+    doc, binary = parse_glb(triangles(material("plain"), material("printed", baseColorTexture=0)))
+    del doc["meshes"][0]["primitives"][0]["material"]
+    made, _, _ = shrunk(pack_glb(doc, binary), omit_unused_uvs=True)
+    assert [sets(p) for p in made["meshes"][0]["primitives"]] == [[], ["TEXCOORD_0"]]
+
+
 def test_a_built_asset_gets_smaller_and_keeps_its_maps(workspace):
     from greenware.optimize.__main__ import main
 

@@ -12,6 +12,8 @@ from greenware.measure import normal_maps
 from greenware.measure.normal_maps import normal_map_agreement
 from greenware.motion import rotate
 
+pytest.importorskip("igl")
+
 CORNERS = np.array([(-.5, 0, -.5), (.5, 0, -.5), (.5, 0, .5), (-.5, 0, .5)])
 PLATE = [(0, 1, 2), (0, 2, 3)]
 FRONT = np.tile([0., -1, 0], (4, 1))
