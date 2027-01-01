@@ -1793,7 +1793,7 @@ def _technique_entries() -> list[dict[str, Any]]:
                           "on each vertex for its kind and limb, so one material tints and moves them all. Its "
                           "README gives the labels. In a checkout, tools/crowd draws them in three.js.",
                 "pictures": "Faces and cloth can come from pictures made with any image tool, or from none. "
-                            "docs/generated-crowd-pictures.md has prompts, checks and the fitting steps.",
+                            "The README of example:bystanders has the steps, and its pictures.py checks and fits them.",
                 "bake": "In a checkout, tools/bake_instances.py bakes a clip into textures with a separately installed "
                         "three-vat. See docs/instancing.md.",
             },

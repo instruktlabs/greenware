@@ -43,6 +43,8 @@ python examples/bystanders/pictures.py check clothes.png --kind garments --grid 
 
 It names each tile that will not fit well, and the words to add to your next request. It finds heads that are cut off, uneven light, a busy background and cloth that has a colour. Look at the sheet yourself as well. The script cannot tell if an ear is missing or if two people look alike.
 
+Look for a face that resembles a real person, such as an actor or a politician. It can happen even when the prompt asks for invented people. Make the sheet again if you find one.
+
 If one tile is bad, ask for the whole sheet again. Replacing a single tile often gives a face with other light.
 
 ## 4. Say where things are

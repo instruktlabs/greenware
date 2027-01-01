@@ -6,7 +6,7 @@
 
 `check` names the tiles to make again. `mark` draws rulers on every tile, for you to read where the eyes or the hem
 are. `fit` moves those places to where the model has them, and writes the picture and its record. No step uses a
-network or an image tool: any tool, or a person, may have made the sheet. docs/generated-crowd-pictures.md explains it.
+network or an image tool: any tool, or a person, may have made the sheet. The README has the steps.
 """
 import argparse
 import json
