@@ -11,7 +11,8 @@ For curved seams, thickness and backing surfaces, see [Fit a trim piece](fitted-
 For a captured motion on an exported rig, with contacts and events, see [Put a motion on a rig](portable-motion.md).
 For a fast move that loses its shape between keys, see
 [How many keys a fast move needs](portable-motion.md#how-many-keys-a-fast-move-needs).
-For feet that slide, joints that catch and jumps that float, see [Check a clip](motion-checks.md). It is experimental.
+For feet that slide, joints that catch and jumps that float, see [Check a clip](motion-checks.md). To write a walk, or
+keep both hands on an object, see [Walk and hold](walking-and-holding.md). Both are experimental.
 For an eyelid, a ripple or a dent that joints do badly, see [Add shape keys](shape-keys.md).
 For lashes on a moving lid, layered hair and seams that stay sharp up close, see
 [Lashes, brows, hair and fine marks](lashes-and-hair.md). It is experimental.
@@ -36,6 +37,7 @@ For a room whose lights never move, see [Bake light into a texture](baked-light.
 | Compare GLB files from any program | [Compare two GLB files](studio.md) (experimental) | Move one part, and read which node the changes fall on. |
 | Draw an asset from a photo's camera | [Match a camera](landmarks.md) (experimental) | Hold one marked point back and read its error. |
 | Make many people from one figure | [Figure families](../src/greenware/guide/skills/greenware-humanoid/references/figure-families.md) | Build one new person. Look at the face from three sides, at least 900 pixels tall. |
+| Make a figure walk or carry something | [Walk and hold](walking-and-holding.md) (experimental) | Watch the soles and knees from the side, slowly. Read how far the object had to move. |
 | Break a prop in two | [Broken pieces](broken-pieces.md) (experimental) | Look at both broken ends. Check each piece has its own collider. |
 | Build a folder of programs | [Build many at once](authoring.md#build-a-folder-of-programs) (experimental) | Read the refused rows. The others are built. |
 | Save a version or remix it | [Collections](collections.md) | Record the reviewed generation. Keep its credit through the next edit. |

@@ -137,6 +137,8 @@ greenware picture --bundle out/ribbon --clay
 - A motion made elsewhere goes onto the exported GLB instead, with its contacts and events on one
   clock. Follow [references/imported-motion.md](references/imported-motion.md) to retarget it, review
   it or pose a short set by hand. `discover(ids=["technique:portable-motion"])` gives the calls.
+- For a looping walk, or hands fixed to a pole, crate or bat, `discover(ids=["technique:walk-and-hold"])` gives
+  the calls (experimental). Look at the result from the side and the front before you keep it.
 - Measure a clip before you call it done. `discover(ids=["technique:motion-checks"])` gives foot travel in each stance,
   one-frame catches with their joint and time, and whether a jump falls. Name the landings you meant.
 - When an added layer of motion ends, fade it to exactly zero before the base motion takes over, or the joint jumps.

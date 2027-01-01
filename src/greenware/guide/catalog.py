@@ -1838,6 +1838,34 @@ def _fit_checks_entry() -> dict[str, Any]:
     )
 
 
+def _walk_and_hold_entry() -> dict[str, Any]:
+    from greenware.motion import holds
+
+    return _entry(
+        "technique:walk-and-hold",
+        "technique",
+        "Walk, and hold something with both hands",
+        "Write a looping walk that rolls from heel to toe, and keep one or two hands fixed to a moving object.",
+        tags=("technique", "skeleton", "motion", "character", "clip"),
+        aliases=("walk cycle", "gait", "carry a crate", "two-handed grip"),
+        contract={
+            "status": "Experimental: names and results may change between releases.",
+            "walk": "from greenware.motion.walk import Leg, walk. walk(rig, pelvis=, left=Leg(thigh, shin, foot, heel, "
+                    "toe, toes), right=, step=, pace=, trunk=) gives times, rotations and translations for asset.clip, "
+                    "one loop on the spot. Move the figure by travel a loop.",
+            "hold": "from greenware.motion.holds import Arm, Grip, hold, release. hold(rig, path, chest=, arms=, "
+                    "grips=, give='object' or 'chest', on=, prop=, held=) solves both arms from the object's path. "
+                    "Read moved, lean, elbows and wrists.",
+            "one hand": f"{_signatures(holds, 'release')}: a hand's share as it lets go",
+            "exported": "greenware.motion.walk.joint_tracks(rig, rotations, translations) gives performance() tracks.",
+            "guide": "docs/walking-and-holding.md",
+        },
+        limitations=("Level ground, steady pace, steps up to 0.8 of hip height. Nothing stops limbs or the object "
+                     "passing through the body.",),
+        example="steps = walk(rig, pelvis='hips', left=left, right=right, trunk='chest')",
+    )
+
+
 def _technique_entries() -> list[dict[str, Any]]:
     from greenware.guide.texture_examples import examples
     from greenware.measure import bends, proportions
@@ -2174,6 +2202,7 @@ def _technique_entries() -> list[dict[str, Any]]:
         _normal_map_entry(),
         _broken_pieces_entry(),
         _fit_checks_entry(),
+        _walk_and_hold_entry(),
     ]
 
 
