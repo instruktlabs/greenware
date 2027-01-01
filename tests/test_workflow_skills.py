@@ -52,6 +52,50 @@ def test_importing_motion_is_taught_in_one_skill():
     assert not lines & set(character["references/motion.md"].splitlines())
 
 
+def test_the_figure_family_example_warns_outside_its_suggestion_and_its_measure_finds_the_fold(workspace):
+    from greenware.measure.bends import region_bends
+
+    text = skill_files("greenware-humanoid")["references/figure-families.md"]
+    assert "references/figure-families.md" in read_skill("greenware-humanoid")
+    program = text.split("```python\n")[1].split("```")[0]
+
+    def bend(**params):
+        result = sdk("build", program="programs/mask.gw.py", text=program, params=params)
+        assert not result.get("error"), result
+        part, = read(Path(result["bundle"])).parts
+        x, _, z = part.positions.T
+        cheek = (abs(abs(x) - .036) < .015) & (abs(z + .02) < .02)
+        found = region_bends(part.positions, part.indices, {"cheek": cheek}, height=.0002)["cheek"].bend_deg
+        return found, [w for w in result["warnings"] if "suggested" in w]
+
+    good, quiet = bend()
+    inside, still_quiet = bend(cheek=.004)
+    outside, warned = bend(cheek=.012)
+    assert quiet == still_quiet == [] and len(warned) == 1 and "cheek is 0.012" in warned[0]
+    assert inside < good + 2 and outside > good + 4, (good, inside, outside)
+
+
+def test_the_cast_example_shows_everyone_at_one_scale(workspace):
+    """Each face fills as much of its cell as it does on its own: the same camera and size for everyone."""
+    import numpy as np
+    from PIL import Image
+
+    mask, cast = (block.split("```")[0] for block in
+                  skill_files("greenware-humanoid")["references/figure-families.md"].split("```python\n")[1:3])
+    Path("programs/mask.gw.py").write_text(mask, encoding="utf-8")
+    result = sdk("build", program="programs/cast.scene.gw.py", text=cast)
+    assert not result.get("error"), result
+    people = ("first", "long_nose", "full_cheeks")
+    drawn = sdk("picture", bundle=result["bundle"], name="faces", each=True, views=[
+        {"at": who, "from": "front", "distance": 1, "ortho_height": .26, "size": 256} for who in people])
+    assert not drawn.get("error"), drawn
+    sheet = Path(drawn["pictures"][0])
+    cells = [np.asarray(Image.open(sheet.with_name(f"faces.{n}.png")).convert("RGB")).astype(int) for n in (1, 2, 3)]
+    wide = [int((abs(c[20:200] - c[2, 2]).sum(axis=2) > 24).any(axis=0).sum()) for c in cells]
+    assert max(wide) - min(wide) <= 1 and abs(wide[0] / 256 - .14 / .26) < .02, wide
+    assert abs(cells[0] - cells[1]).max() > 24, "the nose is longer"
+
+
 def test_worked_rig_and_reflow_examples_can_be_inspected_after_build(workspace):
     for name in sorted(WORKED):
         program = read_skill(name).split("```python\n")[1].split("```")[0]

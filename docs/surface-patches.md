@@ -61,6 +61,49 @@ print("turned over:", got.opposed, "worst angle:", np.nanmax(got.angle_deg))
 that a normal points through, which happens on narrow ones beside a sharp edge and is not always a fault. Mend what
 made the bad normal where you can: computing all normals again also rounds your hard edges.
 
+## Measure how sharply an area bends
+
+A change that suits one shape can put a crease in the next. Measure the same area on a shape you trust and on the new one.
+
+```python
+from greenware.measure.bends import region_bends
+
+smooth, grid = sheet(41)
+dented = smooth.copy()
+dented[:, 2] += .02 * np.exp(-(dented[:, 0] / .006) ** 2)
+area = {"middle": abs(smooth[:, 0]) < .03}
+before, after = (region_bends(p, grid, area, height=.0002)["middle"] for p in (smooth, dented))
+print("bend", before.bend_deg, "->", after.bend_deg, "sharpest at", after.at)
+```
+
+`bend_deg` is the angle that 99 in 100 edges stay under, so one stray edge does not decide it. `height` leaves out
+triangles that are nearly a line, whose direction means nothing. It compares shapes. It does not know which creases
+belong there.
+
+## Measure how much a body holds and how far round it is
+
+```python
+from greenware.measure.proportions import enclosed_volume, girth
+
+turn, height = np.meshgrid(np.arange(48) * np.pi / 24, np.linspace(0, .5, 21))
+radius = .06 - .02 * np.exp(-((height - .2) / .08) ** 2)     # a limb that narrows at 20 cm
+ring = np.arange(960).reshape(20, 48)
+after = np.roll(ring, -1, axis=1)
+limb = np.column_stack(((radius * np.cos(turn)).ravel(), (radius * np.sin(turn)).ravel(), height.ravel()))
+limb = np.vstack((limb, [[0, 0, 0], [0, 0, .5]]))            # the middles of the two ends
+skin = np.vstack([np.column_stack([a.ravel() for a in f]) for f in (
+    (ring, after, after + 48), (ring, after + 48, ring + 48),
+    (after[0], ring[0], np.full(48, 1008)), (ring[-1] + 48, after[-1] + 48, np.full(48, 1009)))])
+print("litres", 1000 * enclosed_volume(limb, skin))
+for z in (.2, .4):
+    print("round", girth(limb, skin, at=(0, 0, z), along=(0, 0, 1)).tape)
+```
+
+- `enclosed_volume` needs a closed surface and names the place where one is open. Pass the body without its clothes,
+  because space that two pieces share counts twice.
+- `girth` cuts square to `along` and measures the one outline that goes around `at`, so the other leg is left out.
+  `tape` is a tape pulled tight and bridges hollows. `outline` follows them. The body can be open elsewhere.
+
 ## Open a fold that is too sharp
 
 ```python

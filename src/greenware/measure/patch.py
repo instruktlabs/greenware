@@ -24,8 +24,9 @@ def _sides(faces):
     return faces[:, [[0, 1], [1, 2], [2, 0]]].reshape(-1, 2)
 
 
-def _hinges(faces, count):
-    """The two triangles at each shared edge. Refuses an edge with a third triangle, or two that face opposite ways."""
+def _joined(faces, count):
+    """The two sides that meet at each shared edge, as rows of `_sides`. Refuses an edge with a third triangle, or two
+    triangles that face opposite ways."""
     sides = _sides(faces)
     code = np.sort(sides, axis=1) @ [count, 1]
     order = np.argsort(code, kind="stable")
@@ -40,6 +41,12 @@ def _hinges(faces, count):
         k = turned[0]
         raise ValueError(f"triangles {a[k] // 3} and {b[k] // 3} face opposite ways at the edge {_edge(sides, a[k])}. "
                          "Swap two corners of the one that is turned over")
+    return a, b
+
+
+def _hinges(faces, count):
+    """The two triangles at each shared edge, under the same refusals."""
+    a, b = _joined(faces, count)
     return np.column_stack((a // 3, b // 3))
 
 

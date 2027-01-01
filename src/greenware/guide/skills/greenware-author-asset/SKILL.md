@@ -152,12 +152,13 @@ midpoint of its opposing inner faces. `measure` gives each socket's `position_m`
 
 A `PARAMS` value a person or a game may slide can say what it allows, after `from greenware import declare`:
 `"width": declare.number(0.6, 0.3, 1.2, step=0.05, unit="m")`, or `declare.whole`, `choice`, `toggle`, `color`,
-`seed`. A value outside it is refused at build, never clamped, and the sidecar lists each with the value built with.
+`seed`. A value outside is refused, never clamped; outside `suggest=(0.45, 0.8)` it warns. The sidecar
+lists each with the value built with.
 `greenware source --program programs/lidded_box.gw.py --params` lists them, from the built bundle when there is one.
 Values a family of assets shares are declared once, `SKIER = declare.family("skier", ...)` in a module beside them,
 and each program writes `PARAMS = {**SKIER, ...}`; replacing one of them for one asset builds with a warning.
 Once a program declares one, `build(program, extremes=12)` (`--extremes 12` on the command line) builds the defaults
-and each declared value alone at its lowest and highest (or each option), into `out/<name>.extremes/`: one row each,
+and each value alone at its limits and `suggest` ends (or each option), into `out/<name>.extremes/`: one row each,
   naming a build that fails or misses a target, and one sheet at one scale. Each row shows the default and
   alternatives from whichever of front, right or above shows the most change. Look at the sheet
 before calling a range done.

@@ -1061,26 +1061,26 @@ def _api_entries() -> list[dict[str, Any]]:
             "api",
             "PARAMS",
             "Declare what a PARAMS value allows with `from greenware import declare`, so a value outside it is refused "
-            "at build, never clamped, and the sidecar lists each one; a plain value still works. A family's shared "
-            "values are declared once. Compare the ends of each range with build(program, extremes=12).",
+            "at build, never clamped, and the sidecar lists each one; a plain value still works. Compare the ends of "
+            "each range with build(program, extremes=12).",
             tags=("authoring", "program", "parameters"),
             aliases=("declared parameters", "slider", "range", "shared values", "palette"),
             contract={
                 "default": "what a plain value was: build(p) sees it, and params= at build replaces it",
-                "step": "enforced: a value off the steps from lowest is refused, and a highest off them is a bad "
-                        "declaration. A value within a millionth of a step is taken and built as given, not moved",
+                "step": "enforced: a value off the steps from lowest is refused, and so is a highest off them. A "
+                        "value within a millionth of a step is built as given, not moved",
+                "suggest": "(from, to) that usually looks right. Outside it a build warns",
                 "options": "text, numbers, True or False, at most 64. 1 and 1.0 are one option; True and 1 are two",
                 "family": "SKIER = declare.family('skier', ...) in a module beside the programs; each program writes "
                           "PARAMS = {**SKIER, ...}, and its sidecar records the family's module, digest and values. "
-                          "A program that replaces one of them builds with a warning, and its sidecar records it under "
-                          "the family's replaced",
+                          "Replacing one builds with a warning, and the sidecar records it under the family's replaced",
                 "describe": "one line, at most 200 characters",
             },
             limitations=("One bundle's parameters, with the values it was built with: source(program, params=True), "
                          "or the sidecar's params and families.",
                          "A scene warns when its assets took one family with different values or declarations.",
-                         "Changing only a description or a unit changes the fingerprint and the output id, though the "
-                         "geometry is the same: both cover the sidecar."),
+                         "Changing only a description or a unit changes the fingerprint and the output id, not the "
+                         "geometry: both cover the sidecar."),
             example="PARAMS = {'height': declare.number(1.78, 1.5, 2.0, step=0.01, unit='m', describe='standing "
                     "height'), 'skis': declare.choice('race', ['race', 'park']), 'coat': declare.color('#C03020'), "
                     "'seed': declare.seed(7)}\nsource('programs/skier.gw.py', params=True)",
@@ -1659,6 +1659,7 @@ def _surface_tools_entry() -> dict[str, Any]:
                                _signatures(slivers, "condition_slivers"), _signatures(fairing, "fairing_mask"))),
             "values": "; ".join((_signatures(diffusion, "diffuse_field"), _signatures(exposure, "exposure"))),
             "seams": "Weld repeated vertices first, or a pull opens the seam.",
+            "bends, volume, girth": "technique:figure-families",
         },
         limitations=("Some need the skin or runner extra. The refusal gives the command.",),
         example="hit = picking.pick_surface(seen, faces, [[320.5, 240.5]])  # seen: x, y in pixels, then depth",
@@ -1694,6 +1695,7 @@ def _deformation_tools_entry() -> dict[str, Any]:
 
 def _technique_entries() -> list[dict[str, Any]]:
     from greenware.guide.texture_examples import examples
+    from greenware.measure import bends, proportions
 
     return [
         _entry(
@@ -1772,6 +1774,52 @@ def _technique_entries() -> list[dict[str, Any]]:
             limitations=("The crease gets tighter and the surface can meet itself.",),
             example="a.clip('bend', times=[0, 1], rotations={'lower': [rest, q], 'near': [rest, q_third], "
                     "'far': [rest, q_two_thirds]})",
+        ),
+        _entry(
+            "technique:figure-families",
+            "technique",
+            "Many people from one figure",
+            "Vary faces and bodies from one base without folds, ridges or patches that the first person never had.",
+            tags=("technique", "character", "face", "variation", "humanoid"),
+            aliases=("character creator", "many characters", "different faces", "different bodies", "body types",
+                     "cast sheet", "lineup", "side by side", "region_bends", "enclosed_volume", "girth"),
+            contract={
+                "base": "Put each correction in the shared base by vertex, never under one person's name. Keep a good "
+                        "feature whole and let others choose it: the average of two can fold.",
+                "place": "Put folds, hairlines and detail maps at landmarks of the head they are on. Store colours as a "
+                         "ratio to the skin or hair they were painted for.",
+                "controls": "build(program, extremes=12) moves each control to its ends. Measure those builds, give the "
+                            "few controls that fold a suggest= range, and leave the others free.",
+                "check": f"{_signatures(bends, 'region_bends')} on the new person and on one who looks right.",
+                "body": f"{_signatures(proportions, 'enclosed_volume')} against the mass, about a litre a kilogram; "
+                        f"{_signatures(proportions, 'girth')}, whose tape is a waist or an arm.",
+                "cast": "Place everyone in a scene and give picture one view each, with the same ortho_height.",
+                "guide": "references/figure-families.md in the greenware-humanoid skill",
+            },
+            limitations=("region_bends finds folds, not a poor likeness or a pale patch. Look at each head at 900 pixels or "
+                         "more.", "The greenware.measure helpers are experimental: names and results may change."),
+            example="PARAMS = {'cheek': declare.number(0.0, -0.01, 0.012, unit='m', suggest=(-0.004, 0.004))}",
+        ),
+        _entry(
+            "technique:joint-pose",
+            "technique",
+            "Check a pose before its skin",
+            "Stop a thigh or upper arm twisting against its own knee or elbow, and find hips posed past what a body can do.",
+            tags=("technique", "skeleton", "motion", "joint", "deformation", "character"),
+            aliases=("twisted thigh", "leg twists in a kick", "joint limits", "range of motion", "impossible pose"),
+            contract={
+                "import": "from greenware.motion import two_bone, hip_angles, trunk_angles, past_range",
+                "hinge": "two_bone(root, joint, tip, target=, pole=, hinge=axis) rolls both links with the bend. axis is where a "
+                         "right-handed turn folds the tip link back at rest: [1, 0, 0] for a knee on a figure that faces -Y.",
+                "measure": "hip_angles(rig, pose, pelvis=, thigh=, shin=, foot=) gives forward, out, turn and slack in "
+                           "degrees. slack is the roll of the thigh bone away from its knee and should be near 0. "
+                           "trunk_angles(rig, pose, pelvis=, chest=) gives side and trunk_turn.",
+                "warn": "past_range(angles, limits=None) lists what is outside SUGGESTED_RANGE. It never changes a pose.",
+                "correct": "Open the pelvis into the move with the foot and chest held, and scale the foot's path to the "
+                           "leg. Then mend weights, add helper bones, and try older corrections switched off.",
+            },
+            limitations=("The ranges are suggestions for trained adults.",),
+            example="bend = two_bone(hip, knee, ankle, target=goal, pole=ahead, hinge=[1, 0, 0])",
         ),
         _entry(
             "technique:crowds",
