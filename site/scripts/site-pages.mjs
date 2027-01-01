@@ -128,6 +128,27 @@ export const GAMES = [
     made: 'The villages, the wildlife and the title you can climb are made with Greenware.' },
 ]
 
+// What the newest release adds. Rewrite it for each release. `doc` is a file in docs/, `page` a page of this site.
+export const NEWS = {
+  version: '0.1.8',
+  items: [
+    { title: 'A crowd of different people', page: '/crowd/', link: 'See the crowd',
+      text: 'Make many people from one figure, each with their own build, face and clothes. Draw hundreds of them at once.' },
+    { title: 'Walks and carried things', doc: 'walking-and-holding.md', experimental: true,
+      text: 'Write a walk that fits a figure\u2019s own legs. Keep both hands on a pole, a crate or a bat.' },
+    { title: 'Motion you can measure', doc: 'motion-checks.md', experimental: true,
+      text: 'Find feet that slide, joints that catch and jumps that float before the clip reaches your game.' },
+    { title: 'Props that break', doc: 'broken-pieces.md', experimental: true,
+      text: 'Snap a plank, crack a pillar or split a casting into two pieces that fit each other.' },
+    { title: 'Doors that clear, colliders that fit', doc: 'fit-checks.md', experimental: true,
+      text: 'Check a door through its whole swing. Compare contact shapes with the surface you see.' },
+    { title: 'A whole folder at once', doc: 'authoring.md#build-a-folder-of-programs', experimental: true,
+      text: 'Build many programs in one call. One that fails does not stop the rest.' },
+  ],
+  before: { text: 'Do your models use normal maps? Their direction changed in this version.',
+    doc: 'upgrading.md#from-017-or-earlier-to-018', link: 'Read the upgrade notes' },
+}
+
 export const PLATFORM_MATRIX = Object.freeze([
   {
     target: 'three.js (Chrome / Chromium)',
@@ -2306,6 +2327,17 @@ export function enrichHomeHtml(html, { released = false, indexable, figure = tru
               : `<span class="mono">${escapeHtml(g.status ?? 'In development')}</span>`}
           </article>`).join('\n          ')
 
+  const docLink = (doc, label) =>
+    `<a class="text-link" href="${REPO_BLOB}docs/${doc}" target="_blank" rel="noopener noreferrer">${escapeHtml(label)} ${svgIcon('up')}</a>`
+  const staticNews = NEWS.items.map(n => `<article class="new">
+            <h3>${escapeHtml(n.title)}</h3>
+            <p>${escapeHtml(n.text)}</p>
+            <div class="actions">${n.page
+              ? `<a class="text-link" href="${n.page}">${escapeHtml(n.link)} ${svgIcon('arrow')}</a>`
+              : docLink(n.doc, 'Read the guide')}${n.experimental ? '<span class="mono">Experimental</span>' : ''}</div>
+          </article>`).join('\n          ')
+  const staticNewsBefore = `${escapeHtml(NEWS.before.text)} ${docLink(NEWS.before.doc, NEWS.before.link).replace('text-link', 'inline-link').replace(/ <svg.*<\/svg>/s, '')}.`
+
   const staticComparison = `${formatNumber(models.sparse.triangles)} triangles (3 arches, ${formatMb(models.sparse.bytes)}) vs ${formatNumber(models.aurelian.triangles)} triangles (6 arches, ${formatMb(models.aurelian.bytes)}) · ${models.aurelian.primitives} mesh primitives. Both builds come from aurelian.gw.py.`
 
   const staticDestinations = PLATFORM_MATRIX.map((row, idx) =>
@@ -2344,6 +2376,9 @@ export function enrichHomeHtml(html, { released = false, indexable, figure = tru
     .replace('<!--STATIC_HERO_COUNTER-->', staticHeroCounter)
     .replace('<!--STATIC_CARDS-->', staticCards)
     .replace('<!--STATIC_GAMES-->', staticGames)
+    .replace('<!--NEWS_VERSION-->', NEWS.version)
+    .replace('<!--STATIC_NEWS-->', staticNews)
+    .replace('<!--STATIC_NEWS_BEFORE-->', staticNewsBefore)
     .replace('<!--STATIC_COMPARISON-->', escapeHtml(staticComparison))
     .replace('<!--STATIC_DESTINATIONS-->', staticDestinations)
     .replace('<!--STATIC_HANDOVER-->', staticHandover)

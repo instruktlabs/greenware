@@ -150,6 +150,16 @@ h2{font-size:clamp(2.1rem,3.04vw,3.55rem)}
 .game .text-link,.game>.mono{display:inline-flex;align-items:center;min-height:44px;margin-top:.3rem}
 .game .text-link{color:var(--green)}
 .game>.mono{color:var(--soft)}
+.news{padding-block:clamp(48px,5.43vw,108px)}
+.news h2{font-size:clamp(2.8rem,5.3vw,6.1rem);margin-top:.43em;line-height:1.01;max-width:14ch}
+.news-list{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:0 var(--gap);margin-top:clamp(30px,3vw,56px)}
+.new{display:flex;flex-direction:column;border-top:1px solid var(--rule);padding-block:1.3rem clamp(1.5rem,2.2vw,2.6rem)}
+.new h3{font-size:clamp(1.25rem,1.6vw,1.95rem);letter-spacing:-.04em;line-height:1.14;margin-bottom:.5em}
+.new p{max-width:38ch;color:var(--soft);font-size:clamp(.89rem,1.03vw,1.21rem);letter-spacing:-.01em;line-height:1.53}
+.new .actions{margin-top:auto;padding-top:.5rem;flex-wrap:wrap;gap:0 1.2rem}
+.new .text-link{color:var(--green);min-height:44px}
+.new .mono{color:var(--soft)}
+.news .fine{margin-top:1.3rem;max-width:58ch}
 .gallery-tail{margin:clamp(26px,2.6vw,53px) 0 clamp(41px,4.1vw,76px)}
 #how,.engines,.closing{padding-block:clamp(48px,5.43vw,108px)}
 #how h2,.engines h2,.closing h2{font-size:clamp(2.8rem,5.3vw,6.1rem);margin-top:.43em;line-height:1.01}
@@ -221,6 +231,7 @@ details{border-top:1px solid var(--rule);padding:1rem 0}
   .intro p{width:95%;font-size:clamp(.96rem,1.65vw,1rem);margin-bottom:1.25rem}
   .intro .button,.intro .text-link{font-size:.86rem}
   h1{font-size:6.85vw}
+  .news-list{grid-template-columns:1fr 1fr}
   #type{display:none}
   .experiment,.split{gap:4%}
   .source pre{padding:1rem;font-size:1.18vw}
@@ -250,6 +261,7 @@ details{border-top:1px solid var(--rule);padding:1rem 0}
   .section-head{flex-wrap:wrap;padding:1.6rem 0 1.2rem}
   .choices button{font-size:.8rem}
   .cards,.experiment,.split,.game-list{grid-template-columns:1fr;gap:1.95rem}
+  .news-list{grid-template-columns:1fr}
   .cards.cards>.entry:nth-child(n){grid-column:auto}
   .entry .picture{aspect-ratio:1.59}
   .entry p{max-width:40ch;font-size:.96rem}
@@ -260,8 +272,8 @@ details{border-top:1px solid var(--rule);padding:1rem 0}
   .study{height:min(114vw,540px);min-height:350px}
   .source pre{font-size:clamp(.67rem,2.6vw,.78rem);padding:.79rem}
   .source{margin-block:1rem}
-  #how h2,.games h2,.engines h2,.closing h2{font-size:clamp(2.4rem,10.78vw,4.36rem)}
-  .game p{font-size:.96rem}
+  #how h2,.games h2,.news h2,.engines h2,.closing h2{font-size:clamp(2.4rem,10.78vw,4.36rem)}
+  .game p,.new p{font-size:.96rem}
   .game h3{font-size:1.62rem}
   .recipe .fine{min-height:0}
   .closing,footer{flex-wrap:wrap}
