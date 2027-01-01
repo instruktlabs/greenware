@@ -68,8 +68,8 @@ The default merges by material. Use `merge="group"` for a slot per group with on
   `check` and `matrix` refuse that folder, and the next build that meets its targets clears what Greenware wrote there.
 - **Joints.** Closed parts whose boxes overlap can still have daylight between them. Look at a joint from a clean
   side and measure it. Where a bracket holds two parts apart, measure the bracket's pieces.
-- **Breaking, fitting and weighing** have experimental helpers: a solid snapped in two, a few colliders along a bend,
-  a door's clearance. `discover(ids=["technique:broken-pieces", "technique:fit-checks"])`.
+- **Breaking and fitting** have experimental helpers: a solid snapped in two, colliders along a bend, a door's
+  clearance. `discover(ids=["technique:broken-pieces", "technique:fit-checks"])`.
 - **Selecting parts.** `measure`'s `gap` takes two parts: a group name that names one part in the whole asset, or a
   part id as a string (from 0, in part order; `<asset>.parts.json` maps them), each drawn at the level asked.
   `picture`'s `parts` take group names, drawing every part of each, and refuse a part id; `sheet`'s `parts` take
@@ -118,7 +118,7 @@ greenware sheet --bundle out/<asset> --sides front left --parts lid
 greenware build_many --programs programs/props
 ```
 
-One refused program does not stop the rest of `build_many`: read its rows.
+`build_many` goes on past a refused program: read its rows.
 
 Windows PowerShell 5.1 strips the quotes inside JSON, so there each is written `\"`; PowerShell 7 and bash take the
 lines as shown.
@@ -201,8 +201,8 @@ next: sheet takes bundle, sides, distances, parts, values, device, wind, clay. d
 $ greenware sheet --bundle out/lidded_box --sides front
 ```
 
-Read the message and the `next:` line together. A refusal raised inside your own
-program names the file and line.
+Read the message and the `next:` line together. The message names the fault, and
+a refusal raised inside your own program names it there with the file and line.
 For winding errors, check the named triangles and their neighbors before flipping a whole surface.
 
 ## Facts that are easy to get wrong
@@ -211,7 +211,7 @@ For winding errors, check the named triangles and their neighbors before flippin
   GLB's under `gltf`. Do not mix them.
   `greenware.read(bundle)` gives each part in the asset's frame. An attachment point takes its
   part's frame moved to `at`, and its front is its own `-Y`.
-- **Derived coordinates** from shared dimension variables stay right when a dimension changes; nudged literals do not.
+- **Derived coordinates** from shared dimension variables stay right when one changes; nudged literals do not.
 - **Booleans** take any closed shapes and one another's results, never a ribbon. A tool flush with a face leaves a
   float32 skin, so it overshoots by 1-2 mm.
 - **Materials.** An undeclared name draws gray and warns. Shared materials keep `draw_calls` low. Names differing only
