@@ -27,6 +27,17 @@ greenware compare_views --out reviews/<asset> --before out/<asset>/pictures/befo
 - Report a change with its picture. The numbers do not say whether it was intended, and no value of them means
   that an asset is right: `measure`, `check` and `matrix` answer that.
 
+## Is the Difference Real?
+
+- Draw the same moment twice with nothing changed, and compare those first. That is the noise, and a real change is
+  larger. If two Greenware pictures of one build differ, find out why before going on.
+- In a game, also reset the scene and go straight to the same moment. If that picture differs, cloth, springs,
+  particles or averaging over frames depend on what came before. Reach the moment the same way both times.
+- Time two versions in both orders. If the sign of the difference changes with the order, none was measured.
+
+A pass from a reviewer counts once that reviewer has found a fault you planted: [Test a
+reviewer](testing-a-reviewer.md).
+
 To compare a render with a photo, find where the photo was taken from first, with
 `discover(ids=["technique:camera-match"])`. To compare two GLB files instead of pictures, such as before and after
 another tool changed one, `discover(ids=["technique:studio"])` draws both from the same cameras under one light.

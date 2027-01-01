@@ -72,6 +72,32 @@ Give at least two views the same `sequence`, `camera`, `light` and `split`, and 
 
 At most 64 marks are kept for a picture, those missing from the other side first. If more than 65,536 pixels stand out, only the brightest are looked at, and `cutoff` is then above the value you gave.
 
+## Before you trust a difference
+
+**Draw the same moment twice.** Change nothing between the two and compare them. What differs is noise: random
+samples, automatic exposure, a texture still loading. A change you want to claim has to be larger than that.
+`compare_views` takes this as [a pair named `repeat`](vision.md#test-whether-detail-stays-on-a-surface).
+
+**Then reset the scene and draw it a third time.** Clear everything that remembers earlier frames, such as cloth,
+springs, particles and averaging over frames, and go straight to the same moment. If this one differs when the first
+two did not, the picture depends on how you got there. Reach that moment the same way before and after the change.
+
+**Time two versions in both orders.** The one that runs second finds a warmer machine. One shader change in a fighting
+game was timed three times with WebGPU, as the median of 60 frames:
+
+| Drawn first | Before the change | After it | Seems to cost |
+| --- | --- | --- | --- |
+| After | 19.9 ms | 17.3 ms | −2.6 ms |
+| Before | 15.6 ms | 8.8 ms | −6.8 ms |
+| After | 8.4 ms | 8.9 ms | +0.5 ms |
+
+The version that had not changed went from 19.9 to 8.4 ms, more than any effect of the change, so these runs say nothing
+about its cost. If the sign changes with the order, report that no difference was measured. Runs that agree can still
+share a cause, such as a limit on the frame rate.
+
+**Test the reviewer too.** Give a review agent a version with one fault you planted before you trust its pass.
+[Test a reviewer](../src/greenware/guide/skills/greenware-check-asset/references/testing-a-reviewer.md) has the steps.
+
 ## Limits
 
 | | |
