@@ -51,7 +51,7 @@ The [page](../tools/crowd/page.js) draws them with [crowd.js](../tools/crowd/cro
 
 ### What it costs
 
-Measured on 31 December 2026 on a laptop in Chrome 158, at 1920 x 1080 with 4 samples. Each value is the middle one of 24 sets of ten frames, in milliseconds for one frame, and the first row is the same scene without the crowd. The page's own `Measure` button repeats it.
+Measured on 31 December 2026 on a laptop in Chrome 158, at 1920 x 1080 with 4 samples. Each value is the middle one of 24 sets of ten frames, in milliseconds for one frame, and the first row is the same scene without the crowd. The page's own `Measure` button repeats it. To judge by eye, drag the page's `People` slider, switch the pictures off and on, or press `Tour`.
 
 | People placed | Camera | In view | Draws | Triangles | GTX 1660 Ti | With pictures | Radeon Vega 10 | With pictures |
 | ---: | --- | ---: | ---: | ---: | ---: | ---: | ---: | ---: |

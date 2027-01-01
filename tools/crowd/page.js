@@ -5,6 +5,7 @@
  * ?people=600         draw this many of the people in crowd.json
  * ?plain              leave the picture sheets out
  * ?view=close|far|side, ?time=2.5   a fixed view and moment, for a picture that comes out the same again
+ * ?tour               move the camera along the stand and back
  * ?measure            measure at once
  */
 import * as THREE from 'three/webgpu';
@@ -152,8 +153,22 @@ try {
   };
   if (measuring) await run();
   else {
-    const crowd = new Crowd(file, people, sheets);
-    scene.add(crowd.group);
+    let crowd = null, now = 0;
+    const pictured = Boolean(faces || garments);
+    /** Draw the first `many` people. They are in no order, so a part of the list is also a mixed crowd. */
+    const fill = (many, pictures) => {
+      if (crowd) { scene.remove(crowd.group); crowd.dispose(); }
+      crowd = new Crowd(file, people.slice(0, many), pictures ? sheets : {});
+      scene.add(crowd.group);
+      $('many').textContent = many.toLocaleString();
+      window.crowd = crowd;
+    };
+    Object.assign($('people'), { max: people.length, value: people.length });
+    Object.assign($('pictures'), { checked: pictured, disabled: !pictured });
+    const refill = () => fill(Number($('people').value), $('pictures').checked);
+    $('people').oninput = $('pictures').onchange = refill;
+    $('choose').hidden = false;
+    refill();
     const controls = new OrbitControls(camera, renderer.domElement);
     const go = (view) => { controls.target.set(...look(VIEWS[view])); controls.update(); };
     const fit = () => {
@@ -165,25 +180,36 @@ try {
     addEventListener('resize', fit);
     fit();
     go(VIEWS[ask.get('view')] ? ask.get('view') : 'far');
-    let now = 0;
+    let touring = ask.has('tour');
     const cheer = () => crowd.cheer(now, FOCUS);
     $('cheer').onclick = cheer;
-    $('near').onclick = () => go('close');
-    $('far').onclick = () => go('far');
+    const visit = (view) => { touring = false; go(view); };
+    $('near').onclick = () => visit('close');
+    $('far').onclick = () => visit('far');
+    $('tour').onclick = () => { touring = !touring; if (!touring) go('far'); };
     $('measure').onclick = () => run().catch(fail);
     const still = ask.has('time');
     if (still) crowd.cheer(0, FOCUS);
+    let since = performance.now(), frames = 0, busy = 0;
     renderer.setAnimationLoop((ms) => {
+      const start = performance.now();
       now = still ? Number(ask.get('time')) : ms / 1000;
-      controls.update();
+      if (touring) travel((now / 24) % 1);
+      else controls.update();
       crowd.update(camera, renderer.domElement.height, now);
       renderer.render(scene, camera);
+      busy += performance.now() - start;
+      frames++;
+      if (ms - since > 500) {
+        $('pace').textContent = `${Math.round(frames * 1000 / (ms - since))} frames a second, `
+          + `${(busy / frames).toFixed(1)} ms of script in each`;
+        [since, frames, busy] = [ms, 0, 0];
+      }
       const s = crowd.seen;
-      $('seen').textContent = `${s.people.toLocaleString()} of ${people.length.toLocaleString()} people, `
+      $('seen').textContent = `${s.people.toLocaleString()} of ${crowd.look.length.toLocaleString()} people in view, `
         + `${s.draws} draws, ${s.triangles.toLocaleString()} triangles`;
       document.body.dataset.ready = 'yes';
     });
-    window.crowd = crowd;
     window.view = { camera, controls, renderer, scene, go };
   }
 } catch (error) { fail(error); }
