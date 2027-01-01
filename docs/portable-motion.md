@@ -81,7 +81,69 @@ The rig holds the source's SHA-256. After any change to the asset, bind it again
 writing it. A skin needs one root joint, a different name for each joint, no scale or matrix on a joint and no moved node
 above the root. Bake those in the source first. An animation of the same name is never replaced.
 
+Never scale a parent bone unevenly, even in a player that allows it. Stretch a parent to `s` times its length, and a
+limb that hangs from it grows by `sqrt(s² cos² a + sin² a)` at an angle `a` to that stretch. With `s` at 1.2, a limb
+is 20% longer in line with the parent, 5.4% longer at 60 degrees and its own length at 90, so it changes length as it
+turns.
+
 `read_performance` compares the record with the file's own joints and keys, so a file edited on one side only is refused.
+
+## How many keys a fast move needs
+
+A player goes straight from one key to the next, so a fast curve loses its corners. Over a gap `dt`, a path with an
+acceleration `a` strays from the straight line by up to `a dt² / 8`, halfway. At `r` keys a second that is:
+
+    error = a / (8 r²)        keys a second = sqrt(a / (8 × error))
+
+That comes from a steady acceleration, which draws a parabola. Its middle lies `a (dt/2)² / 2` from the line between
+its ends, and `dt` is `1 / r`. Twice the keys give a quarter of the error. This invented kick is a 45 cm thigh and a
+50 cm shin, with its keys on the joints' turns:
+
+```python
+import numpy as np
+
+def ease(t, start, length):
+    s = np.clip((t - start) / length, 0, 1)
+    return s**3 * (10 - 15 * s + 6 * s * s)
+
+def joints(t):  # hip and knee, in radians: the thigh swings up while the shin folds, then snaps out
+    hip = np.radians(100) * ease(t, 0, .3)
+    return hip, hip - np.radians(95) * ease(t, 0, .18) + np.radians(90) * ease(t, .14, .16)
+
+def foot(hip, shin):  # a 45 cm thigh and a 50 cm shin
+    return np.column_stack((.45 * np.sin(hip) + .5 * np.sin(shin), -.45 * np.cos(hip) - .5 * np.cos(shin)))
+
+t = np.linspace(0, .36, 36001)
+path = foot(*joints(t))
+speed = np.gradient(path, t, axis=0)
+peak = np.linalg.norm(np.gradient(speed, t, axis=0), axis=1)[2:-2].max()
+print(f"{np.linalg.norm(speed, axis=1).max():.1f} m/s, {peak:.0f} m/s2")
+for rate in (15, 30, 60, 120):
+    worst = 0
+    for shift in np.arange(64) / 64:  # the keys can fall anywhere on the kick
+        keys = (np.arange(-1, .36 * rate + 2) + shift) / rate
+        played = foot(*(np.interp(t, keys, turn) for turn in joints(keys)))
+        worst = max(worst, np.linalg.norm(played - path, axis=1).max())
+    print(rate, f"{worst * 1000:.1f} mm, rule {peak / 8 / rate**2 * 1000:.1f} mm")
+```
+
+Its foot reaches 14.8 m/s and 308 m/s². The furthest it got from its true path, wherever the keys fell, was:
+
+| Keys a second | Measured | The rule |
+| ---: | ---: | ---: |
+| 15 | 132.8 mm | 170.9 mm |
+| 30 | 35.9 mm | 42.7 mm |
+| 60 | 9.2 mm | 10.7 mm |
+| 120 | 2.3 mm | 2.7 mm |
+
+The rule reads a little high here because a joint that turns steadily between two keys follows its curve exactly. To
+keep this foot within 5 mm takes `sqrt(308 / (8 × .005))`, or 88 keys a second.
+
+- The rule needs the acceleration of the real move. Take it from a track with many more keys than you mean to keep. One
+  read from the sparse keys is too low.
+- Noise in a capture looks like a large acceleration. Smooth it first, or the rule asks for far too many keys.
+- The error is nothing at a key, so put one on the moment of contact.
+- It measures the path only. Timing, blending and the game's own frame rate are separate.
 
 ## Choose the next take and join it
 

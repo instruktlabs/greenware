@@ -90,6 +90,9 @@ Sheets have no saved cameras. Repeat with `kind="sheet"` alone to see the finish
 **What an edit changed.** `compare_views` measures two saved pictures of one view. See
 [references/picture-comparison.md](references/picture-comparison.md).
 
+**Test the reviewer.** Before you trust a pass from another agent, give it a copy with one planted fault and a copy
+you know is good. See [references/testing-a-reviewer.md](references/testing-a-reviewer.md).
+
 **Engines.** `matrix(bundle="out/<asset>", engines=[...])`, or no `engines` for the declared targets (of `unreal`,
 `unity`, `godot`, `blender`, `three`), imports the bundle into each and reads it back: it passes with `ok: true` and
 no mismatches. For one engine, inspect its `picture.png` and `sheet-*.png` under the bundle's
