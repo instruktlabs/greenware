@@ -3,7 +3,7 @@ import './examples.css'
 import catalog from '../../examples/index.json'
 import { copy, pick, safe } from './ui'
 import type { ModelView } from './example-model'
-import { pages, play, polished } from './collections'
+import { play, polished } from './collections'
 import { copyCommand, waitingNote } from './availability'
 
 type Entry = typeof catalog.examples[number]
@@ -18,6 +18,9 @@ const showcases:Record<string,string>={'example:gallery/tides':'tides','example:
 if (__FIGURE__) showcases['example:pumpvault']='bane'
 const featured=['example:gallery/tides','example:berth',...(__FIGURE__?['example:pumpvault']:[]),'example:saltline','example:dove',
   'example:aurelian',...(__FIGURE__?['example:bane']:[]),'example:saltline/redline','example:saltline/afterglow','example:dove/joshua','example:gallery/armillary','example:dove/kestrel','example:gallery/griffin','example:dove/culvert','example:gallery/lion','example:dove/scrub','example:bystanders','example:surveyor','example:pipit']
+/** The crowd's example is a set of people, so it is an asset. Its page is a scene, so it is listed there too. */
+const crowd={title:'Background crowd',description:'1,400 people in a stand, made from twelve figures, with a mix of faces, builds and clothes.'}
+const isIn=(r:Entry,kind:string)=>r.tags.includes(kind)||kind==='scene'&&showcases[r.id]==='crowd'
 const rank=(r:Entry)=>featured.includes(r.id)?featured.indexOf(r.id):featured.length
 const subject:Record<string,string>={tides:'Solar clock',...(__FIGURE__?{bane:'Bane · Fan art'}:{}),aurelian:'Aurelian',saltline:'Explore and spar',dove:'Ride or walk',crowd:'1,400 people, live'}
 let sources:Promise<Record<string,string>>|undefined
@@ -38,11 +41,11 @@ function browse() {
   // The library is described in English. Letters it cannot match find nothing, not everything.
   const found = !query.length && input.value.trim() ? [] : rows.filter(r=>(!filter.value || workshop(r)===filter.value) &&
     // Match the start of a word, so "lion" does not bring a pavilion.
-    query.every(q=>(' '+[r.title, subject[showcases[r.id]]||"", r.entry, ...r.tags,r.description].join(' ').toLowerCase().replace(/[^a-z0-9]+/g,' ')).includes(' '+q)))
-  const results = found.filter(r=>r.tags.includes(mode)), other = mode==='scene'?'asset':'scene', elsewhere = found.length-results.length
+    query.every(q=>(' '+[r.title, subject[showcases[r.id]]||"", showcases[r.id]==='crowd'?crowd.title:"", r.entry, ...r.tags,r.description].join(' ').toLowerCase().replace(/[^a-z0-9]+/g,' ')).includes(' '+q)))
+  const results = found.filter(r=>isIn(r,mode)), other = mode==='scene'?'asset':'scene', elsewhere = found.length-results.length
   for (const button of document.querySelectorAll<HTMLButtonElement>('[data-mode]')) {
     button.setAttribute('aria-pressed',String(button.dataset.mode===mode))
-    pick('span',button).textContent=String(found.filter(r=>r.tags.includes(button.dataset.mode!)).length)
+    pick('span',button).textContent=String(found.filter(r=>isIn(r,button.dataset.mode!)).length)
   }
   const count=(n:number,what:string)=>n+' '+what+(n===1?'':'s')
   // A lion is an asset. Someone looking among the scenes should still find it.
@@ -52,11 +55,13 @@ function browse() {
   cards.classList.toggle('assets',mode==='asset')
   cards.innerHTML=results.map((r,place)=>{
     const key=showcases[r.id]
-    const poster=key && !pages.includes(key)?'/stills/'+key+'-800.webp':media[r.id].poster
+    // A scene shows its own picture, with its sky, water and light. The library's pictures are of the bare model.
+    const poster=key && key!=='crowd'?'/stills/'+key+'-800.webp':media[r.id].poster
+    const {title:name,description}=mode==='scene'&&key==='crowd'?crowd:r
     return `<article><a href="${key?play(key):href(r)}">
       <img src="${safe(poster)}" loading="${place<6?'eager':'lazy'}" alt="">
-      <span>${key?subject[key]:r.tags.includes('fan-art')?'Fan art · Not CC0':safe(named[workshop(r)]||title(workshop(r)))}</span><strong>${safe(r.title)}</strong></a>
-      ${mode==='scene'?`<p>${safe(r.description)}</p>`:''}
+      <span>${key?subject[key]:r.tags.includes('fan-art')?'Fan art · Not CC0':safe(named[workshop(r)]||title(workshop(r)))}</span><strong>${safe(name)}</strong></a>
+      ${mode==='scene'?`<p>${safe(description)}</p>`:''}
       ${key?`<div><a href="${play(key)}">Open scene ↗</a><a href="${href(r)}">${key==='crowd'?'Inspect people':'Inspect setting'} &amp; code</a></div>`:''}</article>`
   }).join('')
 }

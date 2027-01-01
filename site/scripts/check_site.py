@@ -425,6 +425,15 @@ def check(browser, url, out, mobile):
         assert not errors, errors
         assert not [(p,s) for p,s in requests if s>=400],requests
         assert len(set(p for p,s in requests if p.endswith('.glb.gz')))==6
+        # Every scene with a page of its own is among the scenes, and shows the scene rather than the bare model.
+        page.goto(url + "/examples/", wait_until="networkidle")
+        pictures = page.evaluate('''() => Object.fromEntries([...document.querySelectorAll('#cards article')].map(
+            card => [card.querySelector('a').getAttribute('href'), card.querySelector('img').getAttribute('src')]))''')
+        assert {"/saltline/", "/crowd/"} <= set(pictures), pictures
+        assert pictures["/saltline/"] == "/stills/saltline-800.webp", pictures
+        assert find("#status").text_content() == f"{len(pictures)} scenes", find("#status").text_content()
+        find('#cards a[href="/crowd/"] img').evaluate("img => img.decode()")
+        snap("31-scenes")
         # The background crowd draws, follows its controls and leaves the page alone.
         page.goto(url + "/examples/#item/example%3Abystanders", wait_until="networkidle")
         assert find("#complete").get_attribute("href") == "/crowd/"
