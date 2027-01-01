@@ -11,8 +11,8 @@ functions are experimental, so their names and results may change between releas
 
 ## A complete example
 
-Save this as `porter.gw.py` and run `greenware build --program porter.gw.py`. It is a plain jointed figure with three clips: a
-walk, the same walk with a pole in both hands, and a pole that goes from two hands to one.
+Save this as `porter.gw.py` and run `greenware build --program porter.gw.py`. It is a plain jointed figure with three
+clips: a walk, the same walk with a pole in both hands, and a pole that goes from two hands to one.
 
 ```python
 import numpy as np

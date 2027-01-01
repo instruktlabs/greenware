@@ -136,8 +136,8 @@ class _Stride:
         a, b = self.links
         return np.degrees(np.arccos(np.clip((squared - a * a - b * b) / (2 * a * b), -1., 1.)))
 
-    # The free foot takes up the rate of both turns. A slower one leaves the knee too straight on that side, and a faster
-    # one throws the foot too far round in the air, so a large turn is no faster than a middling one.
+    # The free foot takes up the rate of both turns. A slower one leaves the knee too straight on that side, and a
+    # faster one throws the foot too far round in the air, so a large turn is no faster than a middling one.
     def _landing(self, f):
         rate = min(self.strike, .32)
         return _hermite(f / FLAT, (-self.strike, 1.5 * rate, 2 * rate), (0., 0., 0.))

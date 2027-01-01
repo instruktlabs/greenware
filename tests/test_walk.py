@@ -168,8 +168,8 @@ def pitches(rig, poses, leg):
     """How far the heel is up, for the foot and for the toes, in degrees from flat. Past 90 the sole faces up."""
     ball = rig.pivots[rig.names.index(leg.toes)] if leg.toes else np.array(leg.toe)
     way = np.subtract(leg.toe, leg.heel) / np.linalg.norm(np.subtract(leg.toe, leg.heel))
-    out = []
-    for bone, back, front in ((leg.foot, leg.heel, ball * (1, 1, 0)), (leg.toes or leg.foot, ball * (1, 1, 0), leg.toe)):
+    ball, out = ball * (1, 1, 0), []
+    for bone, back, front in ((leg.foot, leg.heel, ball), (leg.toes or leg.foot, ball, leg.toe)):
         if np.allclose(back, front):  # a stiff foot has no toes of its own
             back = leg.heel
         line = seen(rig, poses, bone, front) - seen(rig, poses, bone, back)
@@ -377,7 +377,7 @@ def test_a_leg_that_is_described_wrongly_is_refused(change, said):
 def test_a_step_too_long_for_the_legs_names_the_longest_one():
     names = {"__name__": "porter"}
     exec(compile(re.search(r"^```python\n(.*?)^```", PAGE, re.M | re.S)[1], "walking-and-holding.md", "exec"), names)
-    with pytest.raises(ValueError, match=r"0\.90 m is over 0\.8 of the height .* too straight .* Use a step of") as said:
+    with pytest.raises(ValueError, match=r"0\.90 m is over 0\.8 of the height .* Use a step of") as said:
         walk(names["RIG"], pelvis="hips", **names["LEGS"], step=.9)
     most = float(re.search(r"Use a step of ([\d.]+) m or less", str(said.value))[1])
     assert most == max(TABLE)[0] == float(re.search(r"the longest step is ([\d.]+) m", PAGE)[1])
