@@ -120,6 +120,47 @@ the other, with the shared frame once.
 swing. A poor foot roll bends it, straightens it as the hips pass over the shoe and bends it again. That can be smooth
 enough for `catches` to stay silent, and still read as a hitch in every step. Leave it out for jumps and crouches.
 
+## Bring a raised foot down
+
+A game can break a move off at any moment: a kick is blocked from too close, or a hit lands first. The foot may then be
+a metre up, and the step that plants feet wants it on the floor. Closing the whole gap at once folds the leg in a
+single frame. Let the foot fall instead, no faster than a speed in metres a second:
+
+```python
+def come_down(height, hz, top=3.6, gather=43.):
+    """The height of a foot in each picture drawn, from the moment the move breaks off."""
+    heights, speed = [height], 0.
+    while heights[-1] > 0:
+        speed = min(top, speed + gather / hz)
+        heights.append(max(0., heights[-1] - speed / hz))
+    return np.array(heights)
+
+for name, fall in (("at once:", [0.]), ("at 3.6 m/s:", come_down(.9, 60)[1:])):
+    height = np.concatenate((np.full(18, .9), fall, np.zeros(18)))
+    path = np.column_stack((0 * height, 0 * height, height))
+    print(name, *catches(np.arange(len(path)) / 60, {"foot": path}))
+```
+
+```text
+at once: foot at 0.300 s: jump of 900 mm
+at 3.6 m/s: foot at 0.567 s: snap of 3.55e+03 mm/s
+```
+
+The `jump` is the fault. The `snap` that is left is the foot meeting the floor.
+
+- **Count time, not pictures.** A limit of 6 cm a picture works out about the same at 60 pictures a second, and nowhere else:
+
+  | Pictures a second | 0.9 m at 6 cm a picture | 0.9 m at 3.6 m/s |
+  | --- | --- | --- |
+  | 20 | 0.75 s | 0.30 s |
+  | 60 | 0.25 s | 0.30 s |
+  | 144 | 0.10 s | 0.29 s |
+
+- **Start each step from where the foot was last drawn.** If a second step takes over and starts from the clip's foot,
+  the foot pops back up. In the game these numbers come from, that was 12 to 15 cm.
+- **Choose your own speed.** 3.6 m/s and 43 m/s² suited kicks in one fighting game. A tired or careful figure is slower.
+- Then [turn the helper bones](rigging.md#turn-the-added-bones-last), since the leg has a new bend.
+
 ## Jumps: does the body fall?
 
 While nothing touches the ground, the centre of the body moves at a steady speed over the ground and falls at 9.81
@@ -202,6 +243,9 @@ walk should lie outside it, and so do children, runs, stairs and turns.
 ## What these do not catch
 
 - A foot that goes through a step or a prop. `floor` takes a height for each sample or point, and no shape.
+- What the game adds. Blends, planted feet and landings come after the clip. Record the pose as it is drawn and check
+  that too, at a slow and a fast picture rate. Break moves off as well: a strike blocked from too close, a hit in the
+  middle of a kick, a landing cut short. Clips played to their end never show those faults.
 - Skin. A joint can be still while the surface over it pops. See
   [check the pose before the skin](rigging.md#check-the-pose-before-the-skin).
 - A motion that is smooth, planted and lifeless. Balance, weight and timing still need your eye.

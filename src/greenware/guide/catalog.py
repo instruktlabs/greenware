@@ -1710,6 +1710,8 @@ def _motion_checks_entry() -> dict[str, Any]:
                        "snap is a landing or a hit: leave out the ones you meant.",
             "jumps": "free_fall(times, body_centre(joints), airborne). The pelvis alone misleads.",
             "walk": "beside_walk(walk_measures(...)) is a guide for a neutral walk, never a pass mark.",
+            "in a game": "Check the pose as drawn too, with moves broken off. Limit a foot that comes down to metres a "
+                         "second, not to a distance per frame.",
             "verify": "Play the clip at full speed too. See docs/motion-checks.md.",
         },
         example="stances = foot_travel(times, carried(rig, poses, soles))\n"
@@ -1733,6 +1735,7 @@ def _posed_surface_entry() -> dict[str, Any]:
             "surface": _signatures(posed, "posed_volume", "new_crossings"),
             "clothes": _signatures(posed, "inside_out", "cloth_drift"),
             "bones at fault": _signatures(posed, "pulled_apart"),
+            "swollen thigh": "Under loose shorts, often a fold in the cloth. docs/pose-correctives.md measures it.",
         },
         limitations=("seen can miss an opening narrower than 18 degrees. Raise views.",
                      "inside_out needs single-sided cloth."),
@@ -1941,6 +1944,7 @@ def _technique_entries() -> list[dict[str, Any]]:
                 "motion": "Near and far turn part_turn(q, 1/3) and part_turn(q, 2/3) of the child's turn q from rest. Key "
                           "them in every clip, and again after a retarget: without tracks they stay at rest, which is "
                           "worse than none. axis= and twist= share a twist apart from the swing, as a hip needs.",
+                "in a game": "If the game solves the limb again, as to plant a foot, work near and far out after that.",
                 "verify": "Pose the deepest bend with greenware.read(bundle).pose(clip, t), not the test sweep.",
             },
             limitations=("The crease gets tighter and the surface can meet itself.",),
@@ -1990,6 +1994,8 @@ def _technique_entries() -> list[dict[str, Any]]:
                 "warn": "past_range(angles, limits=None) lists what is outside SUGGESTED_RANGE. It never changes a pose.",
                 "correct": "Open the pelvis into the move with the foot and chest held, and scale the foot's path to the "
                            "leg. Then mend weights, add helper bones, and try older corrections switched off.",
+                "in a game": "Turn helper and surface bones after the game's last correction of the limb, or the skin "
+                             "keeps the old bend.",
             },
             limitations=("The ranges are suggestions for trained adults.",),
             example="bend = two_bone(hip, knee, ankle, target=goal, pole=ahead, hinge=[1, 0, 0])",

@@ -131,6 +131,56 @@ for pull in pulled_apart(rest, bent, faces, np.tile([0, 1], (len(rest), 1)), wei
 - **Bones that do nothing.** `np.bincount(joints.ravel(), weights.ravel(), minlength=len(names))` adds up what each
   bone carries. One with less than a whole vertex's worth moves nothing you can see, or pulls at a few strays.
 
+## Tell a fold in the cloth from the body
+
+The front of loose shorts hangs well ahead of the hip joint. Cloth that turns evenly with the thigh folds in under the
+belt and stands out below it, which reads as a swollen thigh. Before you slim the leg, hide the shorts and look at the
+skin alone in the same pose. If the swelling has gone, measure the cloth. Take its side outline from belt to hem, lay a
+straight edge along it and read the deepest hollow:
+
+```python
+from itertools import combinations
+from greenware.motion.shares import turn_shares
+
+def notch(outline):
+    """The deepest hollow behind a straight edge, in metres. Rows of (forward, up), from the top down."""
+    p, deepest = np.asarray(outline, float), 0.
+    for a, c in combinations(range(len(p)), 2):
+        (forward, up), rows = p[c] - p[a], p[a:c] - p[a]
+        deepest = max(deepest, (up * rows[:, 0] - forward * rows[:, 1]).max() / np.hypot(forward, up))
+    return deepest
+
+HIP = [0, 0, .92]
+hips = Skeleton(("hips", "near", "far", "thigh"), (None, "hips", "hips", "hips"), [[0, 0, 1], HIP, HIP, HIP])
+front = np.column_stack((np.zeros(32), np.full(32, -.12), np.linspace(.99, .68, 32)))  # 12 cm ahead of the joint
+even = np.clip((.99 - front[:, 2]) / .25, 0, 1)                                        # the thigh's share, belt to hem
+
+def worn(degrees, sooner):
+    turns = {"near": degrees / 3, "far": degrees * 2 / 3, "thigh": degrees}
+    pose = hips.pose({name: rotate([1, 0, 0], -angle) for name, angle in turns.items()})
+    shares = turn_shares(1 - (1 - even) ** (1 + sooner), 3)
+    return deform(front, np.tile(range(4), (len(front), 1)), shares, pose)[:, 1:] * [-1, 1]
+
+for degrees in (30, 60, 90):
+    print(degrees, [round(1000 * notch(worn(degrees, sooner))) for sooner in (0, 1, 2.5)])
+```
+
+| Thigh lifted by | Even | `sooner` = 1 | `sooner` = 2.5 |
+| --- | --- | --- | --- |
+| 30 degrees | 31 mm | 23 mm | 20 mm |
+| 60 degrees | 45 mm | 22 mm | 32 mm |
+| 90 degrees | 27 mm | 0 mm | 3 mm |
+
+- **Hand the front of the cloth to the thigh sooner.** A higher `sooner` does that and leaves both ends where they
+  were. Some hollow is right, because a lifted thigh makes a corner with the belly.
+- **Tune it at several bends.** The strongest setting is best at 30 degrees here, and worse than the middle one at 60.
+  The right amount depends on the garment, so do not copy a number.
+- **Leave the seam and the belt alone.** Fade the change out at the centre seam, or its stitches zigzag, and in the
+  strip under the belt, or a belly comes through when the knee is high.
+- **Check the heaviest bodies too.** In one fighting game the hollow on nine men went from 19 to 32 mm down to 9 to 16
+  in a fighting stance, and from 42 to 64 mm down to 14 to 29 in a duck. On the two heaviest, skin and shorts then
+  crossed in more frames. Those are the game's own measurements, with its own cloth and its own amount.
+
 ## Compare a correction with the shape you want
 
 Give both the same vertices in the same order, in one frame that moves with the body. `target` can come from a
@@ -219,6 +269,8 @@ Compute the normals again for the corrected poses, and play the motion in the en
 Look at the start, the reversals and the deepest bend, with and without the correction from the same camera. A
 correction that opens a crease can push the surface through clothing next to it.
 
+- **Look at the worst frame.** Pictures at even times miss it. Count `new_crossings` in every frame of a move, then draw
+  the frame with the most from each camera the game uses. More crossings that nobody can see may be a fair price.
 - **Drive it by every angle that matters.** A shoulder corrected by the lift of the arm alone is wrong whenever the
   collarbone is somewhere else at that lift, and that differs between the way up and the way down. Measure both ways.
 - **Pick its region by place, not by bone.** Where a garment's panels meet, vertices of two bones can share one place.

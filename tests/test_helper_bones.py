@@ -103,9 +103,29 @@ def test_the_program_builds_and_its_clip_drives_the_helpers(workspace):
     assert not audit_motion(asset, substeps=4).problems
 
 
-@pytest.mark.parametrize("query", ["helper bone", "twist bone", "hip collapse", "boot clips through ankle"])
+def test_helpers_left_at_the_clip_s_bend_put_the_skin_out_of_place_by_what_the_guide_says():
+    section = GUIDE.split("### Turn the added bones last\n")[1].split("\n### ")[0]
+    names = {}
+    code = re.findall(r"^```python\n(.*?)^```", section, re.M | re.S)[0]
+    exec(compile(code, "rigging.md, added bones", "exec"), names)
+    rows = re.findall(r"^\| (\d+) degrees \| (\d+) degrees \| (\d+) mm \|$", section, re.M)
+    assert len(rows) == 3
+    for clip, solved, out in (map(int, row) for row in rows):
+        fresh = names["skin"](solved, solved)
+        assert round(1000 * np.linalg.norm(names["skin"](solved, clip) - fresh, axis=1).max()) == out
+
+
+@pytest.mark.parametrize("query", ["helper bone", "twist bone", "hip collapse", "boot clips through ankle",
+                                   "thigh bent off its bone"])
 def test_the_words_for_the_fault_lead_to_helper_bones(query):
     assert discover(query=query).model_dump()["matches"][0]["id"] == "technique:helper-bones"
+
+
+def test_a_thigh_that_bends_backwards_leads_to_the_order_of_the_corrections():
+    matches = discover(query="thigh bends backwards after a kick").model_dump()["matches"]
+    assert [match["id"] for match in matches[:2]] == ["technique:joint-pose", "technique:helper-bones"]
+    pose, helpers = discover(ids=["technique:joint-pose", "technique:helper-bones"]).model_dump()["entries"]
+    assert "last correction of the limb" in str(pose) and "solves the limb again" in str(helpers)
 
 
 def test_the_skills_put_weights_first_then_helpers_then_offsets():

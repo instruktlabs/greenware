@@ -44,6 +44,8 @@ A short list of moves for one player often comes out better as key poses written
 - Let the hips and ribcage lead a strike and let the hand arrive last. A punch thrown from the arm alone reads as weightless.
 - Put the contact window in the clip, and test that the move table and the clip agree on it.
 - Pin a planted foot to the ground in the player and solve the leg to it. [Measure](#measure-the-clip) how far each planted foot travels in a whole stance, in millimetres, as well as its speed.
+- Give a foot that is still high time to come down. Limit that step to a speed in metres a second, about 3.6 for a kick, and not to a distance per frame, which changes with the frame rate. Start it from where the foot was last drawn. Then turn the helper, roll and surface bones, because the leg has a new bend.
+- Test moves that the game breaks off, such as a kick blocked from too close, on the pose as it is drawn. The clip alone never shows these faults.
 - Blend by carrying over the pose and speed at the moment of the change and fading that difference out. Measure the largest one-frame change in joint speed at every change of clip and compare it with the sharpest moment inside either clip.
 - A turn on the spot needs steps. A stop needs a last step, and no travel once both feet are down.
 - When a figure is struck, move the head and chest first, away from the blow, then the feet. Scale the push by the strength of the strike.

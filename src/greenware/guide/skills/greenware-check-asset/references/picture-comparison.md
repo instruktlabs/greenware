@@ -33,6 +33,9 @@ greenware compare_views --out reviews/<asset> --before out/<asset>/pictures/befo
   larger. If two Greenware pictures of one build differ, find out why before going on.
 - In a game, also reset the scene and go straight to the same moment. If that picture differs, cloth, springs,
   particles or averaging over frames depend on what came before. Reach the moment the same way both times.
+- If the pictures before and after an edit are exactly alike, first check that the game loaded the edit. A server that
+  does not watch your folder goes on serving the old code. Read the file it serves, or change something loud, such as
+  a colour.
 - Time two versions in both orders. If the sign of the difference changes with the order, none was measured.
 
 A pass from a reviewer counts once that reviewer has found a fault you planted: [Test a
