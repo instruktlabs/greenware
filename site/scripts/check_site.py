@@ -223,11 +223,11 @@ def check(browser, url, out, mobile):
         find('#library input').fill("")
         find('#categories button').nth(1).click()
         lessons = check_group('technique')
-        assert len(lessons) == 10 and 'example:frostwater/pioneer' in lessons
+        assert len(lessons) == 11 and 'example:frostwater/pioneer' in lessons
         find('#categories button').nth(2).click()
         pieces = check_group('component')
         assert len(pieces) == 94 and 'example:frostwater/pioneer' not in pieces
-        assert len(lessons) + len(pieces) == 104
+        assert len(lessons) + len(pieces) == 105
         find('#library input').fill("lion")
         find('#entries summary').first.click()
         assert "example:gallery/lion" in find('#entries').inner_text()
