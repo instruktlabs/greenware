@@ -45,13 +45,13 @@ The [page](../tools/crowd/page.js) draws them with [crowd.js](../tools/crowd/cro
 - **Motion in the vertex shader.** Each vertex says which limb it belongs to. People sway, look around, clap and raise their arms, and the seed gives each one a different rhythm. A cheer starts near the point you give and reaches people further away later.
 - **Shade in the vertex colours.** It is baked from each person's shape, so no extra shadow pass is needed for the crowd.
 - **Levels by size on screen.** They follow the same rule as `select_lods`. People outside the view are left out, and a list that has not changed is not sent to the graphics card again.
-- **Optional pictures.** [Generated pictures for a crowd](generated-crowd-pictures.md) adds faces and cloth with two small sheets.
+- **Optional pictures.** Two small sheets add faces and cloth. [Two are ready to use](../tools/crowd/pictures/README.md), and [Generated pictures for a crowd](generated-crowd-pictures.md) shows how to make your own.
 
 `crowd.js` needs three.js r188 and `WebGPURenderer`, which uses WebGL 2 where WebGPU is missing. The older `WebGLRenderer` cannot run its shader. For a game on that renderer, keep the packed file and `choose.js`, and write the same motion as a GLSL shader. In another engine, read the labels from the packed file.
 
 ### What it costs
 
-Measured on 31 December 2026 on a laptop in Chrome 158, at 1920 x 1080 with 4 samples. Each value is the middle one of 24 sets of ten frames, in milliseconds for one frame, and the first row is the same scene without the crowd. The page's own `Measure` button repeats it.
+Measured on 31 December 2026 on a laptop in Chrome 158, at 1920 x 1080 with 4 samples. Each value is the middle one of 24 sets of ten frames, in milliseconds for one frame, and the first row is the same scene without the crowd. The page's own `Measure` button repeats it. To judge by eye, drag the page's `People` slider, switch the pictures off and on, or press `Tour`.
 
 | People placed | Camera | In view | Draws | Triangles | GTX 1660 Ti | With pictures | Radeon Vega 10 | With pictures |
 | ---: | --- | ---: | ---: | ---: | ---: | ---: | ---: | ---: |

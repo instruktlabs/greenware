@@ -82,7 +82,7 @@ from the live frame. Shadow maps and reflections can submit geometry again.
 By default (`GREENWARE_SITE_INDEX` unset or `0`), builds stay in private-preview mode
 (`noindex, nofollow`, `X-Robots-Tag`, `Disallow: /`). Set `GREENWARE_SITE_INDEX=1` for
 the indexable `https://greenware.dev` production build. That covers the gallery, the example library and
-the Saltline and Dove Wash pages, which are in the site map. The five original showcase GLBs
+the Saltline, background crowd and Dove Wash pages, which are in the site map. The five original showcase GLBs
 carry CC0-1.0 labels and Apache-2.0 code links. Dove Wash and the Saltline town and characters are CC0-1.0 too. Bane stays labeled as fan art of a
 third-party character excluded from CC0-1.0 and Apache-2.0. His program is `example:bane`.
 
@@ -99,6 +99,16 @@ passes.reflect(observer, camera)           // before each reflection capture
 ```
 
 Call `reflect` whenever the main camera's layers change. Check the result in Model details: the character's shadow map and reflection rows should each read 1 draw. `scripts/test-passes.mjs` checks vertex agreement under a pose, the layer routing and restore on a neutral test figure.
+
+## The background crowd
+
+`/crowd/` draws the [bystanders example](../examples/bystanders/README.md) with the code and the picture sheets in [tools/crowd](../tools/crowd/). Only the packed people and their places are staged. Run the example's commands from the repository root with `--people 1400`, then in `site/`:
+
+```sh
+node scripts/stage-crowd.mjs ../out/crowd/people.glb ../out/crowd/crowd.json
+```
+
+This writes two files to `public/models/` and their names and digests to `src/data/crowd.json`. Commit that record. If nothing changed, a rebuild on the same system gives the same two files and leaves the record as it is.
 
 ## Update a work
 

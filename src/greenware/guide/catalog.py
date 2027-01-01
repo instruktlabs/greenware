@@ -1792,7 +1792,8 @@ def _technique_entries() -> list[dict[str, Any]]:
                 "people": "example:bystanders has twelve dressed adults at three levels in one small file, with a label "
                           "on each vertex for its kind and limb, so one material tints and moves them all. Its "
                           "README gives the labels. In a checkout, tools/crowd draws them in three.js.",
-                "pictures": "Faces and cloth can come from pictures made with any image tool, or from none. "
+                "pictures": "Faces and cloth can come from pictures made with any image tool, or from none. A checkout has two "
+                            "sheets to start with, in tools/crowd/pictures. "
                             "The README of example:bystanders has the steps, and its pictures.py checks and fits them.",
                 "bake": "In a checkout, tools/bake_instances.py bakes a clip into textures with a separately installed "
                         "three-vat. See docs/instancing.md.",

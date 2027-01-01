@@ -3,5 +3,5 @@
 export const polished = ['aurelian', 'berth', 'gallery', 'pumpvault', 'saltline', 'dove']
 
 /** Scenes with a page of their own. The others open in the home page's viewer. */
-export const pages = ['saltline', 'dove']
+export const pages = ['saltline', 'dove', 'crowd']
 export const play = (key: string) => pages.includes(key) ? '/' + key + '/' : '/#view/' + key + '/play'

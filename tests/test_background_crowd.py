@@ -324,3 +324,41 @@ def test_mark_draws_ruler_pages_and_never_writes_over_marks(crowd, tmp_path):
     assert set(blank["tiles"][0]) == {"left_eye", "right_eye", "nose", "mouth", "chin"}
     marks.write_text("mine", encoding="utf-8")
     assert crowd["pictures"].main(ask) == 0 and marks.read_text(encoding="utf-8") == "mine"
+
+
+SHEETS = ROOT / "tools" / "crowd" / "pictures"
+
+
+@pytest.mark.parametrize("kind, high", [("faces", 256), ("garments", 512)])
+def test_the_ready_made_sheets_match_their_records(crowd, kind, high):
+    record = json.loads((SHEETS / f"{kind}.json").read_text(encoding="utf-8"))
+    sheet = cv2.imdecode(np.fromfile(SHEETS / record["picture"], np.uint8), cv2.IMREAD_UNCHANGED)
+    assert sheet.shape == (record["rows"] * high, record["columns"] * 256, 4)
+    assert len(record["tiles"]) == record["rows"] * record["columns"]
+    assert record["source"]["made_with"] and record["source"]["prompt"] and "CC0" in record["source"]["rights"]
+    if kind == "garments":
+        assert [t["shape"] for t in record["tiles"]] == list(crowd["place"].SHAPES)
+        return
+    used = {t for group in record["groups"].values() for t in group}
+    for n in range(len(record["tiles"])):  # a tile that no group uses is empty, so that nobody can wear it by mistake
+        row, column = divmod(n, record["columns"])
+        shows = sheet[row * high:(row + 1) * high, column * 256:(column + 1) * 256, 3].max()
+        assert shows == (255 if n in used else 0), n
+
+
+def test_the_placed_crowd_says_which_sheets_it_was_made_for(tmp_path):
+    shutil.copytree(EXAMPLE, tmp_path / "bystanders", ignore=shutil.ignore_patterns("__pycache__"))
+    shutil.copytree(SHEETS, tmp_path / "sheets")
+
+    def place(*more):
+        subprocess.run([sys.executable, "-B", tmp_path / "bystanders/place.py", "out/crowd.json", "--people", "80", *more],
+                       cwd=tmp_path, check=True, capture_output=True, timeout=60)
+        return json.loads((tmp_path / "out/crowd.json").read_text(encoding="utf-8"))
+
+    plain = place()
+    assert plain["pictures"] == {} and {p["face"] for p in plain["people"]} == {0}
+    shown = place("--faces", "sheets/faces.json", "--garments", "sheets/garments.json")
+    assert shown["pictures"] == {"faces": "../sheets/faces.json", "garments": "../sheets/garments.json"}
+    groups = json.loads((SHEETS / "faces.json").read_text(encoding="utf-8"))["groups"]
+    faces = {p["face"] for p in shown["people"]}
+    assert len(faces) > 8 and faces <= set(groups["broad"]) | set(groups["slim"])

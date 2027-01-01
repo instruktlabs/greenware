@@ -2066,7 +2066,7 @@ export function buildSitemapXml(walkthroughs, workshops = false) {
 }
 
 /** The pages with an index.html of their own. Dove Wash needs the reviewed workshops. */
-export const sitePages = workshops => ['gallery', 'examples', 'saltline', ...(workshops ? ['dove'] : [])]
+export const sitePages = workshops => ['gallery', 'examples', 'saltline', 'crowd', ...(workshops ? ['dove'] : [])]
 const POLISHED = ['aurelian', 'berth', 'gallery', 'pumpvault', 'saltline', 'dove']
 
 /** The library and play pages share the header, footer, search and sharing tags of the rest of the site. */

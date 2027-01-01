@@ -8,7 +8,9 @@
   canvas { display: block; }
   #panel { position: fixed; left: 12px; top: 12px; background: #ffffffe6; padding: 10px 12px; border-radius: 6px; max-width: 46rem; }
   #panel button { font: inherit; margin: 6px 6px 0 0; }
-  #seen { font-variant-numeric: tabular-nums; }
+  #panel label { margin-right: 14px; white-space: nowrap; }
+  #panel input[type=range] { width: 15rem; vertical-align: middle; }
+  #seen, #pace, #many { font-variant-numeric: tabular-nums; }
   #report { white-space: pre; font: 12px/1.4 ui-monospace, monospace; margin: 8px 0 0; overflow: auto; max-height: 70vh; }
   #report:empty { display: none; }
 </style>
@@ -22,7 +24,12 @@
 </script>
 <div id="panel">
   <div id="seen">Loading…</div>
-  <button id="cheer">Cheer</button><button id="near">Close view</button><button id="far">Far view</button>
+  <div id="pace"></div>
+  <div id="choose" hidden>
+    <label>People <input id="people" type="range" min="50" step="50"> <span id="many"></span></label>
+    <label><input id="pictures" type="checkbox"> Pictures of faces and clothes</label>
+  </div>
+  <button id="cheer">Cheer</button><button id="near">Close view</button><button id="far">Far view</button><button id="tour">Tour</button>
   <button id="measure">Measure</button>
   <pre id="report"></pre>
 </div>

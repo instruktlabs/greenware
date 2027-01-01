@@ -14,12 +14,12 @@ const gallery = document.body.dataset.page === 'gallery', place = gallery ? 'Gal
 // Earlier links to workshop entries that are now in the example library.
 const moved:Record<string,string>={}
 const studies:Record<string,string>={}
-const showcases:Record<string,string>={'example:gallery/tides':'tides','example:berth':'aurelian','example:saltline':'saltline','example:dove':'dove'}
+const showcases:Record<string,string>={'example:gallery/tides':'tides','example:berth':'aurelian','example:saltline':'saltline','example:dove':'dove','example:bystanders':'crowd'}
 if (__FIGURE__) showcases['example:pumpvault']='bane'
 const featured=['example:gallery/tides','example:berth',...(__FIGURE__?['example:pumpvault']:[]),'example:saltline','example:dove',
-  'example:aurelian',...(__FIGURE__?['example:bane']:[]),'example:saltline/redline','example:saltline/afterglow','example:dove/joshua','example:gallery/armillary','example:dove/kestrel','example:gallery/griffin','example:dove/culvert','example:gallery/lion','example:dove/scrub','example:surveyor','example:pipit']
+  'example:aurelian',...(__FIGURE__?['example:bane']:[]),'example:saltline/redline','example:saltline/afterglow','example:dove/joshua','example:gallery/armillary','example:dove/kestrel','example:gallery/griffin','example:dove/culvert','example:gallery/lion','example:dove/scrub','example:bystanders','example:surveyor','example:pipit']
 const rank=(r:Entry)=>featured.includes(r.id)?featured.indexOf(r.id):featured.length
-const subject:Record<string,string>={tides:'Solar clock',...(__FIGURE__?{bane:'Bane · Fan art'}:{}),aurelian:'Aurelian',saltline:'Explore and spar',dove:'Ride or walk'}
+const subject:Record<string,string>={tides:'Solar clock',...(__FIGURE__?{bane:'Bane · Fan art'}:{}),aurelian:'Aurelian',saltline:'Explore and spar',dove:'Ride or walk',crowd:'1,400 people, live'}
 let sources:Promise<Record<string,string>>|undefined
 const input = pick<HTMLInputElement>('input')
 const filter = pick<HTMLSelectElement>('nav select')
@@ -57,7 +57,7 @@ function browse() {
       <img src="${safe(poster)}" loading="${place<6?'eager':'lazy'}" alt="">
       <span>${key?subject[key]:r.tags.includes('fan-art')?'Fan art · Not CC0':safe(named[workshop(r)]||title(workshop(r)))}</span><strong>${safe(r.title)}</strong></a>
       ${mode==='scene'?`<p>${safe(r.description)}</p>`:''}
-      ${key?`<div><a href="${play(key)}">Open scene ↗</a><a href="${href(r)}">Inspect setting &amp; code</a></div>`:''}</article>`
+      ${key?`<div><a href="${play(key)}">Open scene ↗</a><a href="${href(r)}">${key==='crowd'?'Inspect people':'Inspect setting'} &amp; code</a></div>`:''}</article>`
   }).join('')
 }
 
@@ -108,8 +108,8 @@ async function route() {
   full.hidden=!key
   if(key){
     full.href=play(key)
-    full.textContent='Play the full scene'
-    pick('#description').append(' The counts below are for the setting alone, without its characters or effects.')
+    full.textContent=key==='crowd'?'Open the live crowd':'Play the full scene'
+    pick('#description').append(key==='crowd'?' The counts below are for the twelve people on their own.':' The counts below are for the setting alone, without its characters or effects.')
   }
   const folder=workshop(row)
   file.replaceChildren(...[row.entry,...Object.values(catalog.workshops[folder as keyof typeof catalog.workshops]??Object.keys(studies).filter(p=>p.startsWith(folder+'/')).map(p=>p.slice(folder.length+1)))

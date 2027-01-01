@@ -63,12 +63,19 @@ export class Crowd {
     this.nextPulse = (this.nextPulse + 1) % PULSES;
   }
 
+  /** Draw only the first `count` people from the next update on. A new Crowd would have to build its shaders again. */
+  limit(count) {
+    this.count = Math.min(count, this.look.length);
+    this.level.fill(-1, this.count);
+  }
+
   #layOut(file, people) {
     const index = new Map(file.people.map((p, k) => [p.name, k]));
     const count = people.length;
     this.rows = new Float32Array(count * FLOATS);
     this.look = new Uint16Array(count);
     this.level = new Int8Array(count).fill(-1);
+    this.count = count;
     this.balls = new Float32Array(count * 4); // middle and radius, with room for raised arms
     const wearing = new Array(file.people.length).fill(0);
     people.forEach((p, i) => {
@@ -120,7 +127,7 @@ export class Crowd {
     const eye = camera.matrixWorld.elements, scale = heightPx * camera.projectionMatrix.elements[5] / 2;
     for (const levels of this.slots) for (const slot of levels) { slot.count = 0; slot.changed = false; }
     const { balls, look, level, rows } = this;
-    for (let i = 0; i < look.length; i++) {
+    for (let i = 0; i < this.count; i++) {
       const x = balls[i * 4], y = balls[i * 4 + 1], z = balls[i * 4 + 2];
       if (!inView(planes, x, y, z, balls[i * 4 + 3])) { level[i] = -1; continue; }
       const far = Math.hypot(x - eye[12], y - eye[13], z - eye[14]);
