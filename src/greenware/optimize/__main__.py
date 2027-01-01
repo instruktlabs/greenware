@@ -15,6 +15,8 @@ def main(argv=None):
     ap.add_argument("--profile", choices=("exact", "balanced", "compact"), default="balanced")
     ap.add_argument("--no-meshopt", dest="meshopt", action="store_false", help="Do not require Node or MeshoptDecoder")
     ap.add_argument("--omit-test", action="store_true", help="Remove only the generated diagnostic test motion")
+    ap.add_argument("--omit-unused-uvs", action="store_true",
+                    help="Remove the texture coordinates and named values that no material map uses")
     ap.add_argument("--max-bytes", type=int, help="Refuse to deliver a larger GLB")
     ap.add_argument("--json", action="store_true", help="Print the complete report")
     args = vars(ap.parse_args(argv))

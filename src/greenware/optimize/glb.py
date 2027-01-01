@@ -83,6 +83,25 @@ def _only_this_level(doc):
                 del prim["attributes"][name]
 
 
+def _leave_out_unread_uvs(doc):
+    """Drop the texture coordinate sets past the last one a primitive's own material samples a map with.
+
+    Greenware keeps named values in the sets after the first, which no glTF material reads. Returns how many
+    primitives lost each set. _compact then drops an accessor that no primitive refers to any more.
+    """
+    gone = {}
+    for mesh in doc["meshes"]:
+        for prim in mesh["primitives"]:
+            read = [binding.get("texCoord", 0) for binding, _ in
+                    _bindings({"materials": [doc["materials"][prim["material"]]]})]
+            kept = max(read, default=-1) + 1  # glTF numbers the sets from 0 with no gap
+            for name in [n for n in prim["attributes"] if n.startswith("TEXCOORD_")]:
+                if int(name.removeprefix("TEXCOORD_")) >= kept:
+                    del prim["attributes"][name]
+                    gone[name] = gone.get(name, 0) + 1
+    return dict(sorted(gone.items()))
+
+
 def _references(doc):
     """All accessor references written by Greenware. Each is an editable field."""
     for mesh in doc["meshes"]:
@@ -202,14 +221,17 @@ def _counts(doc):
                 animations=[a["name"] for a in doc.get("animations", [])])
 
 
-def encode(raw, *, profile, compress, omit_test):
+def encode(raw, *, profile, compress, omit_test, omit_unused_uvs=False):
     doc, binary = parse_glb(raw)
     if doc.get("extensionsRequired") or len(doc["buffers"]) != 1:
         raise bad_bundle("use a full, ordinary Greenware build as the web source")
     meshopt._layout(doc)
     _only_render_extras(doc)
     _only_this_level(doc)
+    omitted = _leave_out_unread_uvs(doc) if omit_unused_uvs else None
     coded, summary = _maps(doc, binary, 'balanced' if profile == 'compact' else profile)
+    if omitted is not None:
+        summary["omitted_uvs"] = omitted
     if profile == 'compact':
         summary['shading'] = _shading(doc, binary, coded)
     data = _compact(doc, binary, coded, omit_test)
