@@ -16,9 +16,21 @@ Check a zero-rotation T-pose first. It should reproduce the character's neutral 
 
 Review neutral standing, walk, a directional turn, run, low crouch, jump and land. Include a tested action at the extremes of arm and leg movement relevant to the character. Examine front, side and three-quarter views on each exported proportion. Look for:
 
-- Support foot contact and travel. Check for skating, toe or heel penetration, excessive hip height, and knee snaps. A different target leg length or stance can require a contact-aware pelvis or leg adjustment after rotation transfer.
+- Support foot contact and travel. Measure each stance in millimetres, as [below](#measure-the-clip). Check for skating, toe or heel penetration, excessive hip height, and knee snaps. A different target leg length or stance can require a contact-aware pelvis or leg adjustment after rotation transfer.
 - Smooth playback, supported skeleton names and bind alignment. Check the transition into and out of a clip, and loop closure when the clip will repeat.
 - Preserved motion through the spine and neck joints between the hips and the shoulders.
+
+### Measure the clip
+
+`greenware.motion.review` is experimental. It reads the same times and poses for every check, and never changes the clip. For a take on a GLB, `rig, times, poses = from_take(take)` gives them, and each check then needs `up=(0, 1, 0)`. For a built asset use `Skeleton.from_built(asset)` and `asset.pose(clip, t)`.
+
+- **Feet.** `foot_travel(times, carried(rig, poses, soles))` gives millimetres of travel for each stance. Look at any stance of 10 mm or more. Do not rely on a speed: a foot that drifts at 3 cm a second is slow, and slides 2 cm in a stance of 0.7 seconds. Follow the same sole points throughout, because the lowest point of each frame runs along the shoe as the foot rolls.
+- **Catches.** `catches(times, turns(rig, poses))` names the joint and the time. A `blip` or a `jump` comes and goes in one frame, with no build-up, and is nearly always a fault. A `snap` is a sudden change of speed: a strike that lands makes one. Name the landings you meant in `leave_out=`, then explain or mend the rest.
+- **Push-off.** `rebends` finds a walking knee that bends, straightens and bends again before the swing. Roll the foot later, or release the ball of the foot more gradually.
+- **Jumps.** `free_fall` compares the body's centre with a true fall while no foot touches. Use `body_centre`, not the pelvis: in a full tuck the pelvis of a true jump is about 8 cm off the arc.
+- **A neutral walk.** `beside_walk(walk_measures(...))` names what few people do. It is a guide, never a pass mark for a style.
+
+Mend the source of a fault, then run every check again. Pinning a foot can move the catch to the knee.
 
 To keep an approved clip in the GLB with its contacts and events, use `greenware.motion.interchange`. Call `discover(ids=["technique:portable-motion"])` for the calls and their frame.
 
@@ -31,7 +43,7 @@ A short list of moves for one player often comes out better as key poses written
 - Write each clip as a few named poses with times, and compile them to sampled joint rotations and pelvis positions. Keep the poses as the source, so timing can change without editing samples.
 - Let the hips and ribcage lead a strike and let the hand arrive last. A punch thrown from the arm alone reads as weightless.
 - Put the contact window in the clip, and test that the move table and the clip agree on it.
-- Pin a planted foot to the ground in the player and solve the leg to it. Measure how far each planted foot slides, in metres per second.
+- Pin a planted foot to the ground in the player and solve the leg to it. [Measure](#measure-the-clip) how far each planted foot travels in a whole stance, in millimetres, as well as its speed.
 - Blend by carrying over the pose and speed at the moment of the change and fading that difference out. Measure the largest one-frame change in joint speed at every change of clip and compare it with the sharpest moment inside either clip.
 - A turn on the spot needs steps. A stop needs a last step, and no travel once both feet are down.
 - When a figure is struck, move the head and chest first, away from the blow, then the feet. Scale the push by the strength of the strike.

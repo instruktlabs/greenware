@@ -17,7 +17,7 @@ ENTRY_KINDS = ("kind", "api", "geom", "technique", "guide", "example")
 MAX_SEARCH_LIMIT = 12
 MAX_DETAIL_IDS = 20  # entries one ids request gives in full
 # characters of the entries one ids request gives, so the twenty largest still come whole (the test holds them to it)
-MAX_DETAIL_CHARS = 64_000
+MAX_DETAIL_CHARS = 128_000
 MAX_UNKNOWN_ECHO = 80
 CLOSED = "boolean-operand"  # the tag of every part kind that draws a closed solid: cut, join and intersect take it
 

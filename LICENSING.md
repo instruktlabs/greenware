@@ -45,6 +45,10 @@ Third-party components keep their own terms. Check the files that accompany the 
 - The [native notice index](src/greenware/notices/native.md) links the Rust and dependency inventory to the archived texts. The native extension is optional.
 - The site lists font and viewer credits in `/identity/notices.txt`. Engine applications and their SDKs have their own terms.
 - The separate Blender add-on uses Blender's Python API. Consult the [Blender license FAQ](https://www.blender.org/support/faq/) before distributing that add-on. The downloadable models can be used independently of the add-on.
+- The walk ranges in `greenware.motion.review` are 30 numbers worked out from [3D gait recordings of 138 able-bodied
+  adults](https://doi.org/10.6084/m9.figshare.24192480.v1) by Van Criekinge and others, under CC0 1.0. Greenware contains
+  none of the recordings.
+- The body shares in `BODY_PARTS` in the same file are published measurements (Winter, after Dempster 1955), cited as facts.
 
 Review the notices in the actual package and engine exports before distribution.
 
