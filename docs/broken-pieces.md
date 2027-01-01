@@ -12,7 +12,7 @@ Save this as `programs/plank.gw.py`:
 from greenware import Asset, box
 from greenware.geom.breaks import break_apart
 
-PARAMS = {"show": "whole", "seed": 4}  # show is whole, snapped, left or right
+PARAMS = {"show": "whole", "seed": 4, "density": 700.0}  # show is whole, snapped, left or right
 
 
 def build(p):
@@ -21,11 +21,10 @@ def build(p):
     a.material("fresh_wood", base_color="#d9b98a", roughness=.8)
     plank = box(1.2, .14, .025)
     left, right = break_apart(plank, at=(.1, 0, 0), along=(1, 0, 0), rough=.05, grain=(1, 0, 0), facets=10, seed=p.seed)
-    wood = 700  # kilograms in a cubic metre
     if p.show == "whole":
         a.part(plank, group="whole", material="old_wood")
         a.collision(["whole"], shape="box")
-        a.gameplay(mass_kg=wood * 1.2 * .14 * .025)
+        a.gameplay(mass_kg=p.density * 1.2 * .14 * .025)
         return a
     pieces = {"left": (left, -.6, .1), "right": (right, .1, .6)}
     shown = pieces if p.show == "snapped" else [p.show]
@@ -34,7 +33,7 @@ def build(p):
         a.part(piece.outside, group=name, material="old_wood")
         a.part(piece.broken, group=name, material="fresh_wood")
         a.collider(box(end - start, .14, .025), name=name + "_body", at=((start + end) / 2, 0, 0))
-    a.gameplay(mass_kg=wood * sum(pieces[name][0].volume for name in shown))
+    a.gameplay(mass_kg=p.density * sum(pieces[name][0].volume for name in shown))
     return a
 ```
 
@@ -66,7 +65,8 @@ Each piece has three shapes and a volume.
   coordinates on both pieces. On the sides of splinters, V runs along the break's direction.
 - `solid` is both together, as one closed part with one material. Where the solid has vertex colours or named values,
   its broken face is white and 0.
-- `volume` is in cubic metres. Multiply it by the material's density for `mass_kg`.
+- `volume` is in cubic metres. Multiply it by your material's density, in kilograms for each cubic metre, for
+  `mass_kg`. The 700 above is a placeholder.
 
 `outside` and `broken` are each an open sheet, and only the pair is closed. `measure` lists them as open parts, and
 `targets(closed=...)` refuses them. Use `solid` where you need that check.
@@ -131,4 +131,4 @@ pieces that need their own colliders, use separate bundles.
   not. Use `drop()` in `levels()` for a group that nobody needs to see from far away.
 - **A small solid far from its origin** can be refused, because corners are 32-bit numbers and a face comes out too
   thin. Model it near its own origin and place it later.
-- **A flat break along one of the solid's own faces** is refused. Move `at` by a millimetre.
+- **A flat break along one of the solid's own faces** may be refused. Move `at` by a millimetre.

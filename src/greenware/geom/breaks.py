@@ -15,17 +15,15 @@ from __future__ import annotations
 
 import math
 from dataclasses import dataclass
+from typing import TYPE_CHECKING
 
 import numpy as np
 
 from greenware._arrays import real, reals, whole
-from greenware.author.kinds import Shape, cut, intersect, mesh
-from greenware.author.streams import streams
-from greenware.draw.orient import _coherent_shells, _edge_neighbours
 from greenware.errors import Fault, GreenwareError
-from greenware.geom.ops import box_project_uv
-from greenware.measure.proportions import enclosed_volume
-from greenware.readback import draw
+
+if TYPE_CHECKING:
+    from greenware.author.kinds import Shape
 
 __all__ = ["BrokenPiece", "break_apart"]
 
@@ -33,6 +31,7 @@ MOST_FACETS = 64
 JITTER = .2  # of a facet's width. From .25 two neighbours could trade places and fold the sheet
 LEAST_GRAIN = .5  # the grain's share along the break's direction: 60 degrees away from it
 ON_EDGE = 2e-6  # of the solid's size: how far from an edge a corner may lie and still be on it
+TOO_THIN = "the break leaves a face too thin to draw, or parts that touch only along an edge"
 NUDGE = "move at= by 0.001 m in the direction of along=, or choose another seed="
 
 
@@ -64,6 +63,9 @@ def break_apart(solid, *, at, along, rough, grain=None, facets=8, seed=0) -> tup
 
     Returns (the piece behind, the piece ahead). Both are drawn at full detail.
     """
+    from greenware.author.kinds import Shape, mesh
+    from greenware.readback import draw
+
     if not isinstance(solid, Shape):
         raise TypeError("break_apart() takes a shape such as box(...)")
     if _weighted(solid):
@@ -104,7 +106,7 @@ def break_apart(solid, *, at, along, rough, grain=None, facets=8, seed=0) -> tup
         try:
             return pair, sum(_bodies(np.concatenate([side.corners for side in piece])) for piece in pair)
         except Fault as e:
-            raise Fault("the break leaves parts that touch only along an edge", NUDGE) from e
+            raise Fault(TOO_THIN, NUDGE) from e
 
     def fits(rough) -> bool:
         try:
@@ -122,7 +124,13 @@ def break_apart(solid, *, at, along, rough, grain=None, facets=8, seed=0) -> tup
         raise Fault(f"the break leaves {bodies} pieces, not two, and a smoother one would too: it crosses the solid in "
                     "more than one place", "move at= or turn along= so that it crosses once, or break that part of the "
                     "solid before you join() it to the rest")
-    return tuple(_piece(*piece, list(whole_solid.values), whole_solid.colors is not None) for piece in pair)
+    pieces = tuple(_piece(*piece, list(whole_solid.values), whole_solid.colors is not None) for piece in pair)
+    try:
+        for piece in pieces:
+            draw(piece.solid)  # as the build will
+    except GreenwareError as e:
+        raise Fault(TOO_THIN, NUDGE) from e
+    return pieces
 
 
 def _weighted(shape) -> bool:
@@ -166,6 +174,9 @@ def _snapped(positions, like=None) -> np.ndarray:
 
 def _drawn(solid):
     """The solid as it is drawn, and its corners as both pieces will hold them."""
+    from greenware.measure.proportions import enclosed_volume
+    from greenware.readback import draw
+
     drawn = draw(solid)
     positions = _snapped(drawn.positions)
     try:
@@ -214,6 +225,8 @@ def _section(positions, triangles, at, w, lean, rough) -> np.ndarray:
 
 def _sheet(positions, triangles, at, w, lean, rough, splinters, facets, seed) -> np.ndarray:
     """A closed block ahead of the break. Its near side is the rough face, and its other sides clear the solid."""
+    from greenware.author.streams import streams
+
     u, v = _across(w)
     section = _section(positions, triangles, at, w, lean, rough)
     everything = [(float(d.min()), float(d.max())) for d in (_dot(positions - at, axis) for axis in (u, v, w))]
@@ -303,6 +316,10 @@ def _border(side: _Side) -> list[tuple[bytes, bytes]]:
 
 def _halves(base, positions, drawn, sheet, at, w):
     """Both pieces, each as (its outside, its broken face)."""
+    from greenware.author.kinds import cut, intersect, mesh
+    from greenware.geom.ops import box_project_uv
+    from greenware.readback import draw
+
     mark = "broken"
     while mark in drawn.values:
         mark += "_"
@@ -316,8 +333,7 @@ def _halves(base, positions, drawn, sheet, at, w):
         try:
             out = draw(op(base, block))
         except GreenwareError as e:
-            raise Fault("the break leaves a face too thin to draw, or parts that touch only along an edge",
-                        NUDGE) from e
+            raise Fault(TOO_THIN, NUDGE) from e
         columns = [_snapped(out.positions, positions), out.normals, out.uv0]
         columns += [out.values.get(name, np.zeros(len(out.positions)))[:, None] for name in drawn.values]
         if drawn.colors is not None:
@@ -373,12 +389,14 @@ def _match(behind: _Side, face: _Side, ahead: _Side) -> None:
             behind.split(place(b), place(a), point)
         else:
             ahead.split(place(a), place(b), point)
-    raise Fault("the two broken faces do not meet all the way round. One of the solid's own faces may lie in the break",
-                NUDGE)
+    raise Fault("the two broken faces do not meet all the way round. One of the solid's own faces may lie in the "
+                "break", NUDGE)
 
 
 def _bodies(corners) -> int:
     """How many separate solids a closed surface holds. A hollow's wall faces inwards and adds none."""
+    from greenware.draw.orient import _coherent_shells, _edge_neighbours
+
     _, ids = np.unique(corners.reshape(-1, 3), axis=0, return_inverse=True)
     peer, same = _edge_neighbours(ids.reshape(-1, 3))
     _, shells = _coherent_shells(peer.reshape(-1, 3) // 3, same.reshape(-1, 3))
@@ -391,6 +409,8 @@ def _volume(corners) -> float:
 
 
 def _piece(outside: _Side, broken: _Side, names: list[str], coloured: bool) -> BrokenPiece:
+    from greenware.author.kinds import mesh
+
     def shape(rows, triangles, plain=False):
         values = None if plain else {name: rows[:, 8 + i] for i, name in enumerate(names)}
         colors = np.clip(rows[:, 8 + len(names):], 0, 1) if coloured and not plain else None
