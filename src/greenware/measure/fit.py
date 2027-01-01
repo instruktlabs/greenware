@@ -2,7 +2,7 @@
 
 Experimental: names and results may change between releases.
 
-All of it reads finished surfaces and changes nothing. Lengths are in metres, as a bundle stores them. Every function but
+All of it reads finished surfaces and changes nothing. Lengths are in metres, as a bundle stores them. Each function but
 `joint_clearance` takes arrays, or the parts that `greenware.read` gives. Greenware calls none of this in a build.
 """
 from __future__ import annotations
@@ -315,12 +315,13 @@ LOOKS = 4000  # positions of the moving part measured at most
 class Clearance:
     """`gap` is the least gap found over the travel, with the moving part at the position `at`: degrees for a hinge,
     metres for a slide. It is 0 where the two touch or pass through each other, and `at` is then where they first
-    meet on the way out from rest. `bound` is a distance they are never nearer than, at any position, so the true least
-    gap is from `bound` to `gap`.
+    meet on the way out from rest, to within 1/4096 of the way. `bound` is a distance they are never nearer than, at
+    any position, so the true least gap is from `bound` to `gap`.
 
     `moving_place` and `fixed_place` are the two places that near each other, with the part moved to `at`.
     `moving_triangle` and `fixed_triangle` are the rows they are in, and `looked` is how many positions were
-    measured."""
+    measured. At 4,000 the search stopped early: then `bound` may be lower than it need be, and an earlier place where
+    they meet may be missed."""
 
     gap: float
     at: float
@@ -463,7 +464,7 @@ class _Travel:
 
     def look(self, position: float, half: float, best: float, tolerance: float):
         """The least gap with the part at `position`, where it is under `best`, and its pair of triangles. Then a
-        distance that no pair is nearer than while the part stays within `half` of there, at most the least gap known."""
+        distance that no pair is nearer than while the part stays within `half` of there, up to the least gap known."""
         keep = self.floor < best
         if not keep.all():  # the least gap known only shrinks, so what it rules out stays out
             self.i, self.j, self.floor = self.i[keep], self.j[keep], self.floor[keep]
@@ -501,9 +502,29 @@ class _Travel:
             least = min(least, best, float(np.maximum(flat, np.maximum(gap - drift[a], left.min(axis=1))).min()))
         return best, pair, least
 
+    def first_touch(self, start: float, end: float, looked: int):
+        """Where the two first touch on the way from `start` to `end`, with the pair of triangles, or None. It leaves
+        out a stretch only when they cannot touch in it, or when it is under 1/4096 of the way. Then how many positions
+        have been looked at."""
+        found, todo, least = None, [(start, end)] if start != end else [], abs(end - start) / 4096
+        while todo and looked < LOOKS:
+            a, b = todo.pop()
+            middle, looked = (a + b) / 2, looked + 1
+            gap, pair, _ = self.look(middle, 0., 2 * TOUCH, TOUCH)
+            if gap <= TOUCH:
+                found, todo = (middle, pair), [(a, middle)] if abs(b - a) > least else []
+            elif abs(b - a) > least and self.look(middle, abs(b - a) / 2, 2 * TOUCH, TOUCH)[2] <= TOUCH:
+                todo += [(middle, b), (a, middle)]
+        return found, looked
+
     def buried(self) -> bool:
         """Whether a piece of one lies in the solid of the other. Then it does so all along, or the two would touch."""
         return any(_Inside(b)(_one_of_each(a)).any() for a, b in ((self.moving, self.fixed), (self.fixed, self.moving)))
+
+
+def _slack(gap: float, tolerance: float) -> float:
+    """How far `bound` may end below `gap`. Under half of it, so that two parts that never touch end above 0."""
+    return min(tolerance, max(gap, TOUCH) / 2)
 
 
 def _one_of_each(faces) -> np.ndarray:
@@ -524,8 +545,8 @@ def travel_clearance(moving, fixed, moves, *, pivot=(0, 0, 0), travel=None, tole
 
     No point moves farther between two positions than its distance from the axis allows, and that distance and its
     height along the axis never change. So each stretch of the travel has a gap it cannot go under, and only a stretch
-    that could still hold a smaller one is looked at again. It stops when `bound` is within `tolerance` of `gap`, or
-    after 4,000 positions, which leaves `bound` lower.
+    that could still hold a smaller one is looked at again. It stops when `bound` is within `tolerance` of `gap` and at
+    least half of it, so a `bound` above 0 says that the two never touch. After 4,000 positions it stops as it is.
     """
     try:
         given = [_faces(*pair, f"{label} ") for pair, label in ((moving, "moving"), (fixed, "fixed"))]
@@ -546,39 +567,34 @@ def travel_clearance(moving, fixed, moves, *, pivot=(0, 0, 0), travel=None, tole
     first = np.linspace(low, high, 17)
     first = np.unique(np.append(first, 0.) if low < 0 < high else first) * unit
     best, pair, at, looked = math.inf, (0, 0), float(first[0]), 0
-    clear = at  # a position nearer to rest, where the two are apart
-    order = sorted(range(len(first)), key=lambda k: (abs(first[k]), k))  # from rest outwards
-    for k in order:
-        gap, found, _ = joint.look(float(first[k]), 0., best, tolerance)
+    for position in sorted(first.tolist(), key=lambda v: (abs(v), v)):  # from rest outwards
+        gap, found, _ = joint.look(position, 0., best, tolerance)
         looked += 1
         if found is not None:
-            best, pair, at = gap, found, float(first[k])
+            best, pair, at = gap, found, position
         if best <= TOUCH:
-            clear = float(first[min(max(k - int(np.sign(at)), 0), len(first) - 1)]) if k != order[0] else at
             break
     todo = [(0., a, b) for a, b in zip(first[:-1].tolist(), first[1:].tolist())] if best > TOUCH else []
     bound = best
-    while todo and todo[0][0] < best - tolerance and looked < LOOKS:
+    while todo and todo[0][0] < best - _slack(best, tolerance) and looked < LOOKS:
         _, a, b = heapq.heappop(todo)
         middle, half = (a + b) / 2, (b - a) / 2
-        gap, found, least = joint.look(middle, half, best, tolerance)
+        gap, found, least = joint.look(middle, half, best, _slack(best, tolerance))
         looked += 1
         if found is not None:
             best, pair, at = gap, found, middle
-            clear = min(a, b, key=abs)
-        if least < best - tolerance:
+        if least < best - _slack(best, tolerance):
             heapq.heappush(todo, (least, a, middle))
             heapq.heappush(todo, (least, middle, b))
         else:
             bound = min(bound, least)
-    for _ in range(12 if best <= TOUCH and clear != at else 0):  # back towards rest, to where the two first meet
-        middle = (clear + at) / 2
-        gap, found, _ = joint.look(middle, 0., math.inf, tolerance)
-        looked += 1
-        if gap <= TOUCH:
-            pair, at = found, middle
-        else:
-            clear = middle
+    if best <= TOUCH:
+        rest = min(max(0., float(first[0])), float(first[-1]))
+        for way in (1, -1):  # out from rest to each side, no farther than where they are known to touch
+            end = min(max(rest + way * abs(at - rest), float(first[0])), float(first[-1]))
+            sooner, looked = joint.first_touch(rest, end, looked)
+            if sooner is not None:
+                at, pair = sooner
     bound = min(bound, best, todo[0][0] if todo else math.inf)
     if best <= TOUCH or joint.buried():
         best = bound = 0.

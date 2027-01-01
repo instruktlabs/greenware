@@ -10,6 +10,7 @@ import greenware
 from greenware import Asset, loft, sweep
 from greenware.draw.mesh import place
 from greenware.geom import profile_circle
+from greenware.measure import colliders
 from greenware.measure.colliders import fill_outline, fit_boxes, fit_capsules
 from greenware.measure.fit import collider_fit
 
@@ -144,7 +145,8 @@ def plate_boxes(pieces):
 def test_a_plate_with_square_corners_is_filled_exactly(outline, sizes, turn):
     outline = np.array(outline) @ place(None, (0, 0, turn))[:2, :2].T
     got = fill_outline(outline, .02, within=.005)
-    assert sorted(tuple(sorted(p["shape"].params["size"][:2])) for p in got) == pytest.approx(sizes, abs=3e-6)
+    assert len(got) == len(sizes)
+    np.testing.assert_allclose(sorted(sorted(p["shape"].params["size"][:2]) for p in got), sizes, atol=3e-6)
     assert shapely.Polygon(outline).symmetric_difference(shapely.union_all(plate_boxes(got))).area < 1e-6
 
 
@@ -166,7 +168,7 @@ def test_a_plate_stands_where_loft_draws_it(axis):
     assert max(s.out for s in got.shapes) < 2e-5 and got.worst < 2e-5
 
 
-def test_what_cannot_be_fitted_says_where_and_what_to_change():
+def test_what_cannot_be_fitted_says_where_and_what_to_change(monkeypatch):
     bar = [(0, 0, 0), (0, 0, .1), (0, 0, .3)]
     with pytest.raises(ValueError, match="radius changes by 0.02 between path points 1 and 2.*Add points"):
         fit_capsules(bar, [.01, .01, .03], within=.005)
@@ -182,6 +184,7 @@ def test_what_cannot_be_fitted_says_where_and_what_to_change():
         fit_boxes(bar, [(.02, .02), (.02, .02), (.06, .02)], within=.005)
     with pytest.raises(ValueError, match="without crossing themselves"):
         fill_outline([(0, 0), (1, 1), (1, 0), (0, 1)], .02, within=.01)
-    with pytest.raises(ValueError, match="more than 64 boxes"):
+    monkeypatch.setattr(colliders, "PIECES", 3)  # 64, which takes some seconds to reach
+    with pytest.raises(ValueError, match="more than 3 boxes"):
         turn = np.arange(64) * 2 * np.pi / 64
-        fill_outline(np.column_stack((np.cos(turn), np.sin(turn))), .02, within=.0004)
+        fill_outline(np.column_stack((np.cos(turn), np.sin(turn))), .02, within=.02)

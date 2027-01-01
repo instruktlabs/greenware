@@ -152,9 +152,9 @@ def fit_boxes(path, size, *, within, up=None, closed=False) -> list[dict]:
     """The fewest boxes along a bent bar, such as a bent strap, a curb or an arch.
 
     `path`, `up` and `closed` are as sweep() takes them, and so is `size`, the bar's (width, height): one pair, or one
-    for each point. At every point of the path the bar's four corners are at most `within` from the long edges of a
-    box. Each box runs from one point of the path to another, and no choice of points gives fewer. Where two meet at a
-    bend, both run on until their outer edges meet.
+    for each point. At every point of the path, the four corners that sweep() draws are at most `within` from the long
+    edges of a box. Each box runs from one point of the path to another, and no choice of points gives fewer. Where two
+    meet at a bend, both run on until their outer edges meet.
     """
     from greenware.author import box
     from greenware.draw.curved import _frames
@@ -165,13 +165,21 @@ def fit_boxes(path, size, *, within, up=None, closed=False) -> list[dict]:
     half = _each(size, "size", len(p), 2, closed) / 2
     if half.min() < LEAST / 2:
         raise ValueError(f"size must be {LEAST} or more everywhere, as asset.collider() needs, got {2 * half.min():g}")
-    across, over = _frames(p, closed, kind="fit_boxes", up=up)[1:3]
+    along, across, over = _frames(p, closed, kind="fit_boxes", up=up)[:3]
     if closed:
-        p, across, over = (np.vstack((v, v[:1])) for v in (p, across, over))
+        p, along, across, over = (np.vstack((v, v[:1])) for v in (p, along, across, over))
     n = len(p)
-    sides = np.array([[1, 1], [1, -1], [-1, 1], [-1, -1]])
-    corners = p[:, None] + (half[:, None] * sides)[..., :1] * across[:, None] + (
-        half[:, None] * sides)[..., 1:] * over[:, None]
+    sides = half[:, None] * [[1, 1], [1, -1], [-1, 1], [-1, -1]]
+    corners = sides[..., :1] * across[:, None] + sides[..., 1:] * over[:, None]
+    # sweep() mitres each bend: it stretches the section there, so that the bar keeps its width along each side.
+    run = np.diff(p, axis=0)
+    run /= np.linalg.norm(run, axis=1)[:, None]
+    into = np.vstack((run[-1:] if closed else run[:1], run))
+    bend = into - along * (along * into).sum(axis=1, keepdims=True)
+    size = np.linalg.norm(bend, axis=1, keepdims=True)
+    bend = np.divide(bend, size, out=np.zeros_like(bend), where=size > 1e-12)
+    stretch = 1 / (along * into).sum(axis=1) - 1
+    corners = p[:, None] + corners + np.einsum("ikx,ix,i,iy->iky", corners, bend, stretch, bend)
     cost, fitted = np.full((n, n), np.inf), np.zeros((n, n, 2))
     turned = np.zeros((n, n, 3, 3))
     for i in range(n - 1):
@@ -210,7 +218,8 @@ def fit_boxes(path, size, *, within, up=None, closed=False) -> list[dict]:
                 bend = turned[i2, j2][:, 2] - frame[:, 2]
                 chord = float(np.linalg.norm(bend))
                 if chord > 1e-9:  # two unit directions this far apart are 2 asin(chord / 2) apart
-                    reach = np.abs(bend @ frame[:, :2]) @ (w, h) / chord
+                    side = bend @ frame[:, :2]
+                    reach = np.abs(side) @ (w, h) / max(float(np.linalg.norm(side)), 1e-12)
                     past[end] = reach * math.tan(min(math.asin(min(1., chord / 2)), math.pi / 4))
         length = float(np.linalg.norm(p[j] - p[i]))
         middle = (p[i] + p[j]) / 2 + frame[:, 2] * (past[1] - past[0]) / 2

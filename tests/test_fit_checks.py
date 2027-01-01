@@ -130,8 +130,8 @@ def test_it_finds_the_post_that_a_swinging_arm_passes_between_two_steps(turn, pi
     assert got.bound <= nearest + 1e-9 and nearest - 1e-9 <= got.gap <= got.bound + 1e-4 + 1e-12
     assert got.at == pytest.approx(41.3, abs=.2)
     # The same look at every fifth degree alone sees them centimetres apart.
-    steps = [travel_clearance(arm, post, hinge(frame[:, 2], (0, 90)), pivot=pivot, travel=(a, a + 1e-6), tolerance=1).gap
-             for a in range(0, 90, 5)]
+    swing = hinge(frame[:, 2], (0, 90))
+    steps = [travel_clearance(arm, post, swing, pivot=pivot, travel=(a, a + 1e-6)).gap for a in range(0, 90, 5)]
     assert min(steps) > .015
 
 
@@ -140,6 +140,14 @@ def test_a_post_in_the_way_reads_0_where_the_arm_first_meets_it():
     assert (got.gap, got.bound) == (0, 0)
     assert got.at == pytest.approx(41.3 - math.degrees(.0006 / .7995), abs=.01)
     assert np.linalg.norm(got.fixed_place[:2]) == pytest.approx(.7995, abs=.0003)
+
+
+def test_it_names_the_first_of_several_posts_in_the_way_on_either_side_of_rest():
+    posts = drawn(pin(.7995, 7.3), pin(.79, 45), pin(.79, -20))  # one of the first looks is at 45
+    got = travel_clearance(drawn(ARM), posts, hinge("z", (-90, 90)))
+    assert got.gap == 0 and got.at == pytest.approx(7.3 - math.degrees(.0006 / .7995), abs=.03)
+    got = travel_clearance(drawn(ARM), posts, hinge("z", (-90, 90)), travel=(-90, 5))
+    assert got.gap == 0 and got.at == pytest.approx(-20 + math.degrees(.0006 / .79), abs=.03)
 
 
 @pytest.mark.parametrize("moves", [hinge("z", (-180, 180)), slide("z", (-.05, .05))])
