@@ -116,7 +116,8 @@ greenware picture --bundle out/ribbon --clay
   turned 1/3 and 2/3 of the way. `discover(ids=["technique:helper-bones"])` gives the shares. Put them
   as explicit columns on every layer that crosses the joint, footwear and shadow mesh included. The
   automatic rules ignore helpers or open the seam. Give the helpers tracks in every clip, also after a
-  retarget: left at rest, they bend worse than no helpers. At a hip or shoulder, share swing and twist
+  retarget: left at rest, they bend worse than no helpers. If the game solves the limb again, as when it plants a
+  foot, work them out after that. At a hip or shoulder, share swing and twist
   separately. The fuller surface can meet itself, so check the crease and add a contact if needed.
 - Spread a forearm's or upper arm's twist along the limb, not at the wrist or elbow. `part_turn(turns, 0, axis=along,
   twist=1/3)` from `greenware.motion.shares` is a roll bone's part, and `turn_shares` weights the skin by distance.

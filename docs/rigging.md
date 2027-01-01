@@ -91,7 +91,8 @@ for move in MOVES:
   rolls too.
 - On a rig you cannot solve again, such as a game's own animation, put a surface bone at the hip as a child of the
   thigh. Turn it about the thigh's length until it lines up with the knee, and move the thigh's weights to it. Keep
-  trusting the knee until it is within about 5 to 15 degrees of straight, then ease to the foot's direction.
+  trusting the knee until it is within about 5 to 15 degrees of straight, then ease to the foot's direction. Work it
+  out [after the last correction](#turn-the-added-bones-last) the game makes to the leg.
 - The hip takes the turn, so share it there with [helper bones](#keep-a-deep-bend-full-with-helper-bones). A limp leg
   can roll right round. Turn the surface by 0.9 times the sine of the angle there, so that it never jumps at half a turn.
 
@@ -130,7 +131,8 @@ the side. Read the turn of a thigh from the bent knee, as `hip_angles` does. The
    length, then check the shortest and the longest legs, and check that the strike still lands where it should on a
    taller opponent.
 3. **Ease the knee with the foot.** When a planted foot is handed from one solver to another, blend the direction of
-   the knee over the same time. A knee that switches at the end jumps in one frame.
+   the knee over the same time. A knee that switches at the end jumps in one frame. A foot that is still high needs
+   [time to come down](motion-checks.md#bring-a-raised-foot-down) as well.
 4. **Then mend the surface**, in the order weights, helper bones, corrective offsets.
 5. **Test every correction again, switched off, after the pose or the roll changes.** On the same fighters a tuck
    under the seat and flesh that lagged behind the outer hip both looked necessary while the thigh was wrung. Once it
@@ -353,6 +355,49 @@ for place in ((.20, .25, 1), (.20, .25, 3), (.05, .23, 3)):
 
 Bake the tracks as for [helper bones](#keep-a-deep-bend-full-with-helper-bones): `part_turn` takes the `xyzw` rows of
 a clip as well. Give clothing over the limb the same shares.
+
+### Turn the added bones last
+
+Helper, roll and surface bones follow another bone. Their tracks in a clip fit the clip's own pose. A game often solves
+the limb again after that, to plant a foot, soften a landing or reach a handle. The joint then has a new angle and the
+added bones still have the old one. Here a clip bends a knee, and the game changes the bend:
+
+```python
+import numpy as np
+from greenware.motion import Skeleton, deform, rotate
+from greenware.motion.shares import turn_shares
+
+KNEE = np.array([0, 0, .3])
+z, around = np.meshgrid(np.linspace(0, .6, 61), np.arange(48) * 2 * np.pi / 48, indexing="ij")
+leg = np.column_stack((.05 * np.cos(around.ravel()), .05 * np.sin(around.ravel()), z.ravel()))
+shares = turn_shares((leg[:, 2] - .2) / .2, 3)
+rig = Skeleton(("upper", "near", "far", "lower"), (None, "upper", "upper", "upper"), [[0, 0, 0], KNEE, KNEE, KNEE])
+
+def skin(knee, added):
+    """The surface with the knee at one bend and the helpers worked out from another."""
+    turns = {"near": added / 3, "far": added * 2 / 3, "lower": knee}
+    pose = rig.pose({name: rotate([1, 0, 0], angle) for name, angle in turns.items()})
+    return deform(leg, np.tile(range(4), (len(leg), 1)), shares, pose)
+
+for clip, solved in ((70, 60), (20, 110), (130, 20)):
+    off = np.linalg.norm(skin(solved, clip) - skin(solved, solved), axis=1).max()
+    print(clip, solved, round(1000 * off), "mm")
+```
+
+| Bend in the clip | Bend after the game's correction | Skin out of place by |
+| --- | --- | --- |
+| 70 degrees | 60 degrees | 6 mm |
+| 20 degrees | 110 degrees | 50 mm |
+| 130 degrees | 20 degrees | 60 mm |
+
+- **Keep one order in every frame.** Play and blend the clips, make every correction to the limb, then turn the added
+  bones, once. Cloth, and anything else that reads the skin, comes after that.
+- **The more skin a bone carries, the worse it gets.** One fighting game gave each thigh a surface bone and turned it
+  before the step that puts the feet down. After a kick that was blocked from too close, the middle of the thigh stood
+  24 to 48 cm away from its own bone, on all 18 fighters. Turned last, it stayed within 1 cm. Those are the game's own
+  measurements.
+- **Test the frames with a correction in them.** A clip played alone cannot show this. Compare the added bones as the
+  game drew them with ones worked out again from the same pose. The difference should be nothing.
 
 ### Raise an arm with its collarbone
 

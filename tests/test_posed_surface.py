@@ -10,6 +10,7 @@ from greenware.measure.posed import cloth_drift, inside_out, new_crossings, pose
 from greenware.motion import Skeleton, deform, rotate
 from greenware.motion.correctives import principal_stretches
 from greenware.motion.shares import turn_shares
+from greenware.ops.discover import discover
 
 GUIDE = (Path(__file__).parents[1] / "docs" / "pose-correctives.md").read_text(encoding="utf-8")
 SIDES, RINGS = 32, 41
@@ -310,6 +311,25 @@ def test_the_guide_runs_and_says_what_its_code_measures():
     assert np.linalg.norm(names["held"] - bend(100), axis=1).max() == pytest.approx(.009, abs=.0005)
     assert (names["drift"].p95, names["drift"].worst) == pytest.approx((.017, .021), abs=.0005)
     assert names["shows"].cm2 == pytest.approx([0, 0, 9.5], abs=.3)
+
+
+def test_the_guide_s_notch_reads_a_known_hollow_and_its_table_is_what_it_gives():
+    section = GUIDE.split("## Tell a fold in the cloth from the body\n")[1].split("\n## ")[0]
+    names = {"np": np, "Skeleton": Skeleton, "deform": deform, "rotate": rotate}
+    code = re.findall(r"^```python\n(.*?)^```", section, re.M | re.S)[0]
+    exec(compile(code, "pose-correctives.md, fold", "exec"), names)
+    notch = names["notch"]
+    assert notch([(0, 2), (-.03, 1), (0, 0)]) == pytest.approx(.03)
+    assert notch([(0, 2), (.03, 1), (0, 0)]) == notch([(0, 2), (1, 1), (2, 0)]) == 0  # neither a bulge nor a slope
+    rows = re.findall(r"^\| (\d+) degrees \| (\d+) mm \| (\d+) mm \| (\d+) mm \|$", section, re.M)
+    assert [int(row[0]) for row in rows] == [30, 60, 90]
+    for degrees, *hollows in (map(int, row) for row in rows):
+        assert [round(1000 * notch(names["worn"](degrees, sooner))) for sooner in (0, 1, 2.5)] == hollows
+
+
+@pytest.mark.parametrize("query", ["shorts bulge over the thigh", "swollen thigh"])
+def test_the_words_for_a_bulge_under_the_shorts_lead_here(query):
+    assert discover(query=query).model_dump()["matches"][0]["id"] == "technique:posed-surface"
 
 
 def test_the_guide_is_right_about_smoothing_a_wider_bend_and_a_sleeve_with_the_skins_own_shares():

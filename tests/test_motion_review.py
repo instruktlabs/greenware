@@ -10,6 +10,7 @@ from greenware.motion.interchange import Rig, performance
 from greenware.motion.review import (BODY_PARTS, WALK_RANGE, Stance, beside_walk, body_centre, carried, catches,
                                      foot_travel, free_fall, from_take, joint_bend, places, rebends, touching, turns,
                                      walk_measures)
+from greenware.ops.discover import discover
 
 GUIDE = (Path(__file__).resolve().parents[1] / "docs/motion-checks.md").read_text(encoding="utf-8")
 SOLE = np.array([[0, .07, 0], [0, -.12, 0], [0, -.19, 0]])  # heel, ball and tip of a foot that faces -Y
@@ -396,6 +397,24 @@ def test_a_walk_outside_the_ranges_is_named_and_the_ranges_are_in_order():
     t = clock(1)
     with pytest.raises(ValueError, match="two landings of this foot"):
         walk_measures(t, foot_travel(t, planted(t)), 0 * t, np.zeros((61, 2, 3)))
+
+
+def test_a_foot_lowered_by_time_takes_as_long_at_every_rate_and_one_lowered_by_picture_does_not():
+    section = GUIDE.split("## Bring a raised foot down\n")[1].split("\n## ")[0]
+    names = {"np": np, "catches": catches}
+    exec(re.findall(r"```python\n(.*?)```", section, re.S)[0], names)
+    rows = re.findall(r"^ *\| (\d+) \| ([\d.]+) s \| ([\d.]+) s \|$", section, re.M)
+    assert [int(row[0]) for row in rows] == [20, 60, 144]
+    for hz, by_picture, by_time in rows:
+        fall = names["come_down"](.9, int(hz))
+        assert abs(np.diff(fall)).max() * int(hz) <= 3.6 + 1e-9 and fall[-1] == 0
+        assert round((len(fall) - 1) / int(hz), 2) == float(by_time)
+        assert round(.9 / .06 / int(hz), 2) == float(by_picture)
+
+
+@pytest.mark.parametrize("query", ["foot snaps to the floor", "foot teleports", "plant a foot"])
+def test_the_words_for_a_foot_that_jumps_lead_here(query):
+    assert discover(query=query).model_dump()["matches"][0]["id"] == "technique:motion-checks"
 
 
 def test_the_guide_s_examples_print_what_it_says_and_its_table_is_the_one_shipped(capsys):
