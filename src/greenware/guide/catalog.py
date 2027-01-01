@@ -1774,6 +1774,27 @@ def _technique_entries() -> list[dict[str, Any]]:
                     "'far': [rest, q_two_thirds]})",
         ),
         _entry(
+            "technique:joint-pose",
+            "technique",
+            "Check a pose before its skin",
+            "Stop a thigh or upper arm twisting against its own knee or elbow, and find hips posed past what a body can do.",
+            tags=("technique", "skeleton", "motion", "joint", "deformation", "character"),
+            aliases=("twisted thigh", "leg twists in a kick", "joint limits", "range of motion", "impossible pose"),
+            contract={
+                "import": "from greenware.motion import two_bone, hip_angles, trunk_angles, past_range",
+                "hinge": "two_bone(root, joint, tip, target=, pole=, hinge=axis) rolls both links with the bend. axis is where a "
+                         "right-handed turn folds the tip link back at rest: [1, 0, 0] for a knee on a figure that faces -Y.",
+                "measure": "hip_angles(rig, pose, pelvis=, thigh=, shin=, foot=) gives forward, out, turn and slack in "
+                           "degrees. slack is the roll of the thigh bone away from its knee and should be near 0. "
+                           "trunk_angles(rig, pose, pelvis=, chest=) gives side and trunk_turn.",
+                "warn": "past_range(angles, limits=None) lists what is outside SUGGESTED_RANGE. It never changes a pose.",
+                "correct": "Open the pelvis into the move with the foot and chest held, and scale the foot's path to the "
+                           "leg. Then mend weights, add helper bones, and try older corrections switched off.",
+            },
+            limitations=("The ranges are suggestions for trained adults.",),
+            example="bend = two_bone(hip, knee, ankle, target=goal, pole=ahead, hinge=[1, 0, 0])",
+        ),
+        _entry(
             "technique:crowds",
             "technique",
             "Crowds and other many-copy scenes",

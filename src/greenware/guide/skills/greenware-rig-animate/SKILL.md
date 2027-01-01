@@ -99,13 +99,19 @@ greenware picture --bundle out/ribbon --clay
 - For a planted hand or foot, inverse-transform the target and pole by the moving parent first.
   Pass the root, joint, tip and these two points in one rest frame to `two_bone`. Its two turns are
   relative. Plot the knee from the side. A pole is a point on the desired side, not a direction.
+  For a knee or an elbow also pass `hinge`, the axis it bends about at rest. Without it the thigh can
+  be rolled far from its own knee, and the skin between them is wrung however good the weights are.
   Inspect `error_m` for overreach and `fallback` for an ambiguous bend. Adjust the pelvis or contact
   if needed. Check heel and toe separately through the stance interval.
 - Use `greenware.motion.deform(positions, joints, weights, pose)` on world bind positions. Joint IDs
   index the same matrix order. Decode packed weights before use. Test a straight limb, the deepest
   bend, midpoints and moving contact, then recheck after delivery. Measure cross-section loss,
   winding, seam gap, clothing crossings and drift in metres. Preserve a comparison in side view.
-- Mend a joint in this order: weights, helper bones, corrective offsets. If good weights still cave in
+- Check the pose before the skin. `hip_angles` and `trunk_angles` measure it and `past_range` warns.
+  `slack` should be near zero. If a hip is past its range, tilt and turn the pelvis into the move and
+  scale the foot's path to the leg. `discover(ids=["technique:joint-pose"])` gives the calls and limits.
+- Mend a joint in this order: pose, weights, helper bones, corrective offsets. After any change of pose,
+  try each later correction switched off, because it may now do harm. If good weights still cave in
   at a deep bend or twist, add two helper bones at the joint's pivot, as children of the parent bone,
   turned 1/3 and 2/3 of the way. `discover(ids=["technique:helper-bones"])` gives the shares. Put them
   as explicit columns on every layer that crosses the joint, footwear and shadow mesh included. The
