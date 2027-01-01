@@ -53,7 +53,7 @@ def test_importing_motion_is_taught_in_one_skill():
 
 
 def test_the_figure_family_example_warns_outside_its_suggestion_and_its_measure_finds_the_fold(workspace):
-    from greenware.measure.patch import region_bends
+    from greenware.measure.bends import region_bends
 
     text = skill_files("greenware-humanoid")["references/figure-families.md"]
     assert "references/figure-families.md" in read_skill("greenware-humanoid")

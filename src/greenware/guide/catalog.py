@@ -1061,29 +1061,26 @@ def _api_entries() -> list[dict[str, Any]]:
             "api",
             "PARAMS",
             "Declare what a PARAMS value allows with `from greenware import declare`, so a value outside it is refused "
-            "at build, never clamped, and the sidecar lists each one; a plain value still works. A family's shared "
-            "values are declared once. suggest= on a number warns outside what usually looks right, and builds. Compare "
-            "the ends of each range, and of each suggested one, with build(program, extremes=12).",
+            "at build, never clamped, and the sidecar lists each one; a plain value still works. Compare the ends of "
+            "each range with build(program, extremes=12).",
             tags=("authoring", "program", "parameters"),
             aliases=("declared parameters", "slider", "range", "shared values", "palette"),
             contract={
                 "default": "what a plain value was: build(p) sees it, and params= at build replaces it",
-                "step": "enforced: a value off the steps from lowest is refused, and a highest off them is a bad "
-                        "declaration. A value within a millionth of a step is taken and built as given, not moved",
-                "suggest": "(from, to) on a number or whole, within its range and around its default. A value outside it "
-                           "is built as given, with a warning",
+                "step": "enforced: a value off the steps from lowest is refused, and so is a highest off them. A "
+                        "value within a millionth of a step is built as given, not moved",
+                "suggest": "(from, to) that usually looks right. Outside it a build warns",
                 "options": "text, numbers, True or False, at most 64. 1 and 1.0 are one option; True and 1 are two",
                 "family": "SKIER = declare.family('skier', ...) in a module beside the programs; each program writes "
                           "PARAMS = {**SKIER, ...}, and its sidecar records the family's module, digest and values. "
-                          "A program that replaces one of them builds with a warning, and its sidecar records it under "
-                          "the family's replaced",
+                          "Replacing one builds with a warning, and the sidecar records it under the family's replaced",
                 "describe": "one line, at most 200 characters",
             },
             limitations=("One bundle's parameters, with the values it was built with: source(program, params=True), "
                          "or the sidecar's params and families.",
                          "A scene warns when its assets took one family with different values or declarations.",
-                         "Changing only a description or a unit changes the fingerprint and the output id, though the "
-                         "geometry is the same: both cover the sidecar."),
+                         "Changing only a description or a unit changes the fingerprint and the output id, not the "
+                         "geometry: both cover the sidecar."),
             example="PARAMS = {'height': declare.number(1.78, 1.5, 2.0, step=0.01, unit='m', describe='standing "
                     "height'), 'skis': declare.choice('race', ['race', 'park']), 'coat': declare.color('#C03020'), "
                     "'seed': declare.seed(7)}\nsource('programs/skier.gw.py', params=True)",
@@ -1640,7 +1637,7 @@ def _signatures(module, *names: str) -> str:
 
 
 def _surface_tools_entry() -> dict[str, Any]:
-    from greenware.measure import diffusion, exposure, fairing, patch, picking, proportions, sculpt, slivers
+    from greenware.measure import diffusion, exposure, fairing, patch, picking, sculpt, slivers
 
     return _entry(
         "technique:surface-tools",
@@ -1649,8 +1646,8 @@ def _surface_tools_entry() -> dict[str, Any]:
         "Find the triangle behind a pixel, pull a surface, carry relief between meshes, mend folds and slivers.",
         tags=("technique", "surface", "repair", "relief", "sliver", "pick"),
         aliases=("surface tools", "pick_surface", "nearest_samples", "edit_surface", "extract_patch", "disk_chart",
-                 "sample_chart", "normal_agreement", "region_bends", "soften_folds", "condition_slivers", "fairing_mask",
-                 "diffuse_field", "exposure", "enclosed_volume", "girth"),
+                 "sample_chart", "normal_agreement", "soften_folds", "condition_slivers", "fairing_mask",
+                 "diffuse_field", "exposure"),
         contract={
             "status": "Experimental: names and results may change between releases.",
             "import": "from greenware.measure import picking (or patch, sculpt, ...). Arrays in and out, as "
@@ -1658,12 +1655,11 @@ def _surface_tools_entry() -> dict[str, Any]:
             "pick": _signatures(picking, "pick_surface"),
             "pull": _signatures(sculpt, "nearest_samples", "edit_surface"),
             "carry relief": _signatures(patch, "extract_patch", "disk_chart", "sample_chart"),
-            "compare a variant": _signatures(patch, "region_bends"),
-            "volume and girth": _signatures(proportions, "enclosed_volume", "girth"),
             "mend": "; ".join((_signatures(patch, "normal_agreement", "soften_folds"),
                                _signatures(slivers, "condition_slivers"), _signatures(fairing, "fairing_mask"))),
             "values": "; ".join((_signatures(diffusion, "diffuse_field"), _signatures(exposure, "exposure"))),
             "seams": "Weld repeated vertices first, or a pull opens the seam.",
+            "bends, volume, girth": "technique:figure-families",
         },
         limitations=("Some need the skin or runner extra. The refusal gives the command.",),
         example="hit = picking.pick_surface(seen, faces, [[320.5, 240.5]])  # seen: x, y in pixels, then depth",
@@ -1699,6 +1695,7 @@ def _deformation_tools_entry() -> dict[str, Any]:
 
 def _technique_entries() -> list[dict[str, Any]]:
     from greenware.guide.texture_examples import examples
+    from greenware.measure import bends, proportions
 
     return [
         _entry(
@@ -1785,7 +1782,7 @@ def _technique_entries() -> list[dict[str, Any]]:
             "Vary faces and bodies from one base without folds, ridges or patches that the first person never had.",
             tags=("technique", "character", "face", "variation", "humanoid"),
             aliases=("character creator", "many characters", "different faces", "different bodies", "body types",
-                     "cast sheet", "lineup", "side by side"),
+                     "cast sheet", "lineup", "side by side", "region_bends", "enclosed_volume", "girth"),
             contract={
                 "base": "Put each correction in the shared base by vertex, never under one person's name. Keep a good "
                         "feature whole and let others choose it: the average of two can fold.",
@@ -1793,14 +1790,14 @@ def _technique_entries() -> list[dict[str, Any]]:
                          "ratio to the skin or hair they were painted for.",
                 "controls": "build(program, extremes=12) moves each control to its ends. Measure those builds, give the "
                             "few controls that fold a suggest= range, and leave the others free.",
-                "check": "patch.region_bends(positions, triangles, {'nose': flags}, height=.0002) on the new person and "
-                         "on one who looks right.",
-                "body": "proportions.enclosed_volume(positions, triangles) against the mass, about a litre a kilogram, and "
-                        "proportions.girth(positions, triangles, at=, along=).tape against a real person's waist or arm.",
+                "check": f"{_signatures(bends, 'region_bends')} on the new person and on one who looks right.",
+                "body": f"{_signatures(proportions, 'enclosed_volume')} against the mass, about a litre a kilogram; "
+                        f"{_signatures(proportions, 'girth')}, whose tape is a waist or an arm.",
                 "cast": "Place everyone in a scene and give picture one view each, with the same ortho_height.",
                 "guide": "references/figure-families.md in the greenware-humanoid skill",
             },
-            limitations=("region_bends finds folds, not a poor likeness or a pale patch. Look at each head at 900 pixels or more.",),
+            limitations=("region_bends finds folds, not a poor likeness or a pale patch. Look at each head at 900 pixels or "
+                         "more.", "The greenware.measure helpers are experimental: names and results may change."),
             example="PARAMS = {'cheek': declare.number(0.0, -0.01, 0.012, unit='m', suggest=(-0.004, 0.004))}",
         ),
         _entry(

@@ -2,7 +2,7 @@
 import numpy as np
 import pytest
 
-from greenware.measure.patch import region_bends
+from greenware.measure.bends import region_bends
 
 
 def roof(angle, rows=6):

@@ -66,7 +66,7 @@ made the bad normal where you can: computing all normals again also rounds your 
 A change that suits one shape can put a crease in the next. Measure the same area on a shape you trust and on the new one.
 
 ```python
-from greenware.measure.patch import region_bends
+from greenware.measure.bends import region_bends
 
 smooth, grid = sheet(41)
 dented = smooth.copy()

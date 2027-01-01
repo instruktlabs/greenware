@@ -66,7 +66,7 @@ Usually a few controls cause every fold, and the rest can stay free. Run this as
 
 ```
 import greenware
-from greenware.measure.patch import region_bends
+from greenware.measure.bends import region_bends
 
 
 def bends(bundle, nose=1.0):

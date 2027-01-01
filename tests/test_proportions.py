@@ -103,3 +103,13 @@ def test_it_refuses_a_direction_with_no_length_and_a_height_with_nothing():
         girth(*tube(), at=(0, 0, 0), along=(0, 0, 0))
     with pytest.raises(ValueError, match="nothing crosses"):
         girth(*tube(), at=(0, 0, 9), along=(0, 0, 1))
+
+
+def test_a_search_finds_each_measure_of_a_figure_with_its_arguments():
+    from greenware.guide.catalog import entries_by_id
+    from greenware.ops.discover import discover
+
+    entry = entries_by_id()["technique:figure-families"]
+    for made in ("bends.region_bends", "proportions.enclosed_volume", "proportions.girth"):
+        assert discover(query=made.partition(".")[2]).matches[0]["id"] == "technique:figure-families", made
+        assert f"{made}(" in str(entry["contract"]), made
