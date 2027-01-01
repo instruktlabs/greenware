@@ -95,7 +95,8 @@ for name, found in made.items():
 
 - Declare height, mass, and the shares of fat and muscle, and let limb and trunk sizes follow from them. Then measure the
   closed body's volume, without clothes. Around a litre for each kilogram is right for a person, so a large difference
-  means the numbers and the shape disagree.
+  means the numbers and the shape disagree. Measure before you take away the skin that clothes hide or cut openings in
+  it: volume needs the whole surface, and a girth needs a closed ring of skin at that height.
 - Measure the waist, neck, thigh and upper arm as a tape would, and hold them against a real person of that height and
   weight. Take the point from the middle of the trunk or from the bone.
 - Change several proportions together: shoulder and hip width, limb length, limb girth, and where fat lies. Scaling one
@@ -128,9 +129,9 @@ print("waist, cm", 100 * girth(body.positions, body.indices, at=(0, 0, 1.02), al
 | A ragged hairline | Scalp geometry and the painted roots that start at different heights |
 | Shading that cuts across the nose | A detail map that is placed by a fixed height. Move it with the nostril |
 
-Look for the last four yourself, because no measure here finds them. A trial compared skin with the skin around it in
-pictures of seven faces, before and after their patches were mended. The mended faces scored no better: a nostril or a
-highlight differs from its surroundings more than a pale patch does.
+Look for pale patches, a ragged hairline and misplaced shading yourself, because no measure here finds them. A trial
+compared skin with the skin around it in pictures of seven faces, before and after their patches were mended. The mended
+faces scored no better: a nostril or a highlight differs from its surroundings more than a pale patch does.
 
 ## Put the cast side by side
 
