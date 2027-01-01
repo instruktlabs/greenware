@@ -107,7 +107,8 @@ It can also save nothing you would notice. In one fighting game, two figures' sh
 **In the moving exchange the median did not change**, with 95% fewer shadow triangles. Time your own busiest scene, in
 [both orders](qa.md#before-you-trust-a-difference), before keeping a second mesh up to date.
 
-In three.js 0.188, put the small mesh on a layer that only the light's camera sees, and let it share the skeleton:
+In three.js 0.188, put the small mesh on a layer that only the light's camera sees, and let it share the skeleton. In
+older versions the WebGL renderer looked at the viewing camera's layers instead, so check yours:
 
 ```js
 caster.bind(body.skeleton, body.bindMatrix)

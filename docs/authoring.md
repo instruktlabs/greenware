@@ -165,8 +165,31 @@ RGBA. Greenware generates tangents and splits mirrored charts, carrying the othe
 with them. Check tangents after transfer from a different baker. The generator uses an angle-weighted
 orthogonal basis and does not promise bit-identical results with every baker.
 
+To check a baked map against its detailed mesh, use `greenware.measure.normal_maps.normal_map_agreement`
+(experimental, with the `skin` extra). A `green` near 0 means that the green channel is flipped.
+
 For a static s&box source export, check the material in the local editor. The normal and occlusion
 controls are baked into the respective images. Skinned and animated bundles need another target.
+
+### Tint a texture to a colour you chose
+
+`base_color` multiplies `base_map`, so a navy tint on a brown weave comes out nearly black. Divide by the
+texture's own average first, in linear light. Here `weave` is the texture as uint8 RGB:
+
+```python
+def linear(c):
+    c = np.asarray(c, float)
+    return np.where(c <= .04045, c / 12.92, ((c + .055) / 1.055) ** 2.4)
+
+mean = linear(weave / 255).reshape(-1, 3).mean(axis=0)
+tint = np.clip(linear(np.array([31, 42, 68]) / 255) / mean, 0, 1)
+a.material("jacket", base_map=weave, base_color=tuple(tint))
+```
+
+On a weave that averages (.344, .248, .159), navy as a plain tint gives (.005, .006, .009). Divided first, it
+gives (.014, .023, .058), which is the colour asked for. Averaging the stored sRGB numbers instead makes it too
+bright. A tint stops at 1, so it cannot lighten: sand on this weave stays the weave's own colour. Paint a lighter
+texture for that.
 
 ### Find a loose part
 
