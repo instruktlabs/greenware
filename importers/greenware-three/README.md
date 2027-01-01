@@ -114,6 +114,25 @@ recover or detect hand edits to joints. Import alongside it and compare first.
 Give moving parents and children explicit keys. Keep game children on the holder and reconnect
 any socket attachments after replacing the asset.
 
+## Figures that move
+
+three.js measures a skinned figure once, in the pose it first draws. A clip that carries the figure away from there
+makes it vanish in the middle of the view, and a click on it misses. The importer makes each figure's bounds follow its
+bones instead. This covers the bundle's clips, your own clips, bones you pose in code, a character moved through its
+placement in a scene and copies from `SkeletonUtils.clone`. Figures outside the view are still skipped.
+
+You do not need to set `frustumCulled = false`. To use bounds of your own, set the mesh's `boundingSphere`. Set it to
+`null` to follow the bones again.
+
+An `ObjectLoader` copy comes back as plain three.js objects. Call `followFigures` on it once:
+
+```js
+import { ObjectLoader } from "three";
+import { followFigures } from "greenware-three";
+
+const reopened = followFigures(new ObjectLoader().parse(saved));
+```
+
 ## Load an asset from a game's content store
 
 If the game already keeps approved bytes, pass a function that reads by file name. It

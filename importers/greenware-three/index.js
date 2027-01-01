@@ -20,12 +20,12 @@
 // A skinned asset (M0-20) arrives as GLTFLoader makes it: SkinnedMeshes under the asset's root node, its bones the
 // root node's children, each bone's own +Y along it. The test clip, `test`, is in the asset object's
 // `animations`, for an AnimationMixer on that object; the sidecar's `skeleton` gives each bone's role and the clip's
-// sample times.
+// sample times. Its bounds follow its bones (followFigures), so it stays visible and clickable wherever they go.
 // A project's own materials are bound by role (M1-12; see README.md): `roles`, given to loadBundle, names them. Each
 // mesh remembers its slot in userData.greenwareSlot: the slot's name, the role name a project maps, and the uuids of
 // the GLB's own plain material and of the material Greenware last put there. A mesh drawing any other material is the
 // project's own choice, and stays.
-import { BufferAttribute, Color, DirectionalLight, DoubleSide, FogExp2, Group, HemisphereLight, LOD, Matrix4, Object3D, Quaternion, Vector3 } from "three";
+import { BufferAttribute, Color, DirectionalLight, DoubleSide, FogExp2, Group, HemisphereLight, LOD, Matrix4, Object3D, Quaternion, Sphere, Vector3 } from "three";
 import { GLTFLoader } from "three/addons/loaders/GLTFLoader.js";
 import { checkEmbedded, embeddedAsset, setupCompression } from "./embedded.js";
 
@@ -111,6 +111,107 @@ function slideTexture(material) {
   };
   material.customProgramCacheKey = () => key + "greenware-uv-slide";
   material.needsUpdate = true;
+}
+
+// How far each bone's skin lies from that bone's own head, by bone index, in the bone's units. Copies of a figure share
+// their geometry, so they share this. A level that blends counts both places of each vertex. Shapes stored as
+// offsets, such as a face's, count as if all of them were fully on.
+const skinReach = new WeakMap();
+function reachOfSkin(mesh) {
+  const g = mesh.geometry, { boneInverses } = mesh.skeleton;
+  const known = skinReach.get(g);
+  if (known && known.bind.equals(mesh.bindMatrix) && known.boneInverses.length === boneInverses.length &&
+      known.boneInverses.every((m, i) => m.equals(boneInverses[i]))) return known.reach;
+  const reach = new Float64Array(boneInverses.length).fill(-1);
+  const toBone = boneInverses.map(m => new Matrix4().multiplyMatrices(m, mesh.bindMatrix));
+  const { skinIndex, skinWeight, position } = g.attributes, v = new Vector3();
+  const shapes = g.morphAttributes.position ?? [], offsets = g.morphTargetsRelative ? shapes : [];
+  const places = g.morphTargetsRelative ? [position] : [position, ...shapes];
+  for (let i = 0; i < position.count; i++) {
+    let moved = 0;
+    for (const offset of offsets) moved += v.fromBufferAttribute(offset, i).length();
+    for (let k = 0; k < 4; k++) {
+      if (!(skinWeight.getComponent(i, k) > 0)) continue;
+      const bone = skinIndex.getComponent(i, k), to = toBone[bone], more = moved && moved * to.getMaxScaleOnAxis();
+      for (const place of places) {
+        reach[bone] = Math.max(reach[bone], v.fromBufferAttribute(place, i).applyMatrix4(to).length() + more);
+      }
+    }
+  }
+  skinReach.set(g, { bind: mesh.bindMatrix.clone(), boneInverses: boneInverses.map(m => m.clone()), reach });
+  return reach;
+}
+
+// The bones that carry a mesh's skin, each after its parent, with the place of that parent in the list. The first is
+// the top one: every vertex hangs from it. Null for a skeleton with more than one root, which Greenware never writes.
+function carriers(mesh) {
+  const { bones } = mesh.skeleton, reach = reachOfSkin(mesh);
+  const at = new Map(bones.map((bone, i) => [bone, i]));
+  const needed = new Set();
+  for (const [bone, i] of at) if (reach[i] >= 0) for (let b = bone; at.has(b); b = b.parent) needed.add(b);
+  const children = new Map();
+  for (const bone of needed) {
+    const parent = needed.has(bone.parent) ? bone.parent : null;
+    children.set(parent, [...children.get(parent) ?? [], bone]);
+  }
+  if (children.get(null)?.length !== 1) return null;
+  let [top] = children.get(null);
+  while (reach[at.get(top)] < 0 && children.get(top)?.length === 1) [top] = children.get(top);
+  const list = [{ bone: top, up: -1, skin: Math.max(0, reach[at.get(top)]) }];
+  for (let i = 0; i < list.length; i++) {
+    for (const bone of children.get(list[i].bone) ?? []) list.push({ bone, up: i, skin: Math.max(0, reach[at.get(bone)]) });
+  }
+  return list;
+}
+
+// three.js measures a skinned mesh once, in the pose it first draws or picks. Its bones then carry it out of that
+// sphere, and it vanishes in the middle of the view and cannot be clicked. Here the sphere follows the bones: its
+// centre is the top bone that carries the skin, and its radius is how far the skin could reach from there with every
+// joint held straight. A vertex lies between the places its bones take it to, so no turn of any joint leaves the sphere.
+const following = new WeakSet(), drawn = new Matrix4();
+function followBones(mesh) {
+  if (following.has(mesh)) return;
+  following.add(mesh);
+  const sphere = new Sphere();
+  let own = null, list = null, skeleton = null, far = null;
+  const measure = () => {
+    if (skeleton !== mesh.skeleton) {
+      skeleton = mesh.skeleton;
+      list = carriers(mesh);
+      far = new Float64Array(list?.length ?? 0);
+    }
+    if (!list) return null;
+    for (let i = 0; i < list.length; i++) far[i] = list[i].skin;
+    for (let i = list.length - 1; i > 0; i--) {
+      const { bone: { position: p, scale: s }, up } = list[i];
+      far[up] = Math.max(far[up], Math.sqrt(p.x * p.x + p.y * p.y + p.z * p.z) +
+        far[i] * Math.max(Math.abs(s.x), Math.abs(s.y), Math.abs(s.z)));
+    }
+    // The bones are in the world. three.js takes the sphere in the mesh's own space and widens it by the mesh's
+    // largest scale, so divide by that, or a figure stretched one way would get far too wide a sphere.
+    const top = list[0].bone.matrixWorld, toMesh = mesh.bindMatrixInverse;
+    sphere.center.setFromMatrixPosition(top).applyMatrix4(toMesh);
+    sphere.radius = far[0] * top.getMaxScaleOnAxis() * drawn.multiplyMatrices(mesh.matrixWorld, toMesh).getMaxScaleOnAxis() /
+      (mesh.matrixWorld.getMaxScaleOnAxis() || 1);
+    return sphere;
+  };
+  Object.defineProperties(mesh, {
+    // A sphere the project sets itself is kept. Setting null goes back to following the bones.
+    boundingSphere: { configurable: true, enumerable: true, get: () => own ?? measure(), set(value) { own = value; } },
+    clone: { configurable: true, writable: true, value(recursive) {
+      const copy = Object.getPrototypeOf(this).clone.call(this, recursive);
+      followBones(copy);
+      copy.boundingSphere = own?.clone() ?? null;
+      return copy;
+    } },
+  });
+}
+
+// Keep every figure under `root` visible and clickable wherever its bones go. loadBundle does this itself. Call it on
+// a copy that ObjectLoader reopened, which comes back without it.
+export function followFigures(root) {
+  root.traverse(o => { if (o.isSkinnedMesh) followBones(o); });
+  return root;
 }
 
 // Slide each level into the next one as the camera moves away, so the change between them does not show. Call it
@@ -616,7 +717,7 @@ async function makeAsset(sidecar, load, roles, previous) {
     console.info(`greenware: ${sidecar.asset}: no material for ${unmapped.join(", ")}: the asset's own plain ones are kept`);
   }
   if (previous) keepChoices(previous, root);
-  return root;
+  return followFigures(root);
 }
 
 // A point or direction from the program's frame (Z up) into glTF's (Y up), as three.js draws.
@@ -708,6 +809,7 @@ async function loadScene(base, filename, raw, side, loader, roles) {
     }
   }
   bindRoles(root, roles);
+  followFigures(root);
   root.updateMatrixWorld(true);
   return root;
 }
